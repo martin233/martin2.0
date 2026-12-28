@@ -15,6 +15,8 @@ Designed for distraction-free, one-handed gym execution with zero barbell depend
 
 ### Fast One-Handed Gym UX (`Today`)
 - **Top-Set `-15%` Back-Off Auto-Calculator:** Entering Set 1 weight on any of the 5 ★ anchors computes the `-15%` back-off load rounded to the nearest `2.5 kg` with a 1-tap **Fill Sets** apply pill.
+- **Smart Double-Progression Engine:** Automatically evaluates completed unswapped working sets against rep ceilings & weekly RIR targets (with blank-RIR fallback & deload awareness), shows `+step kg next` badges, and pre-fills next week's Set 1 ghost target (`+1.25 / +2.5 / +5 kg`).
+- **Auto Session Timer & Iris Workout Wrap-Up:** Silently tracks elapsed workout duration in the `Today` header subtitle (`· 38m`) and opens an Iris **Session Wrap-Up** sheet on the final set with editable duration, working-only tonnage + weekly delta (`+620 kg (+4.5%)`), PRs hit, and Ready-to-Progress exercises.
 - **Collapsible Warm-Up (`W`) Sets:** Tap `+ Warm-up` on any exercise card to expand `W1` / `W2` rows with auto-suggested 50% × 6 and 75% × 3 ramp-up ghost loads (rounded to the exercise's weight step) — strictly isolated from daily set counts, 15-Muscle Weekly Volume, PRs, 5-Anchor 1RM charts, and full working-set rest timers.
 - **Per-Side Plate-Load Calculator:** Built-in metric plate calculator (`25, 20, 15, 10, 5, 2.5, 1.25 kg`) with per-exercise persisted bar/carriage presets (`0, 10, 15, 20 kg`), reachable from both the Exercise `(i)` Iris sheet and the active weight stepper bar.
 - **Busy-Gym "Swap for Today":** Swap a busy machine for the current session only (same-muscle preset or custom name, with 1-tap **Revert to Planned**) without mutating your 7-week plan or polluting Exercise History / PR / 1RM trends.

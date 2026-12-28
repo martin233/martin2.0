@@ -6,13 +6,14 @@ import com.martin.fitness.data.local.ExercisePlanEntity
 import com.martin.fitness.data.local.MesocycleEntity
 import com.martin.fitness.data.local.PostLegFlushLogEntity
 import com.martin.fitness.data.local.SessionExerciseSwapEntity
+import com.martin.fitness.data.local.WorkoutSessionEntity
 import com.martin.fitness.data.local.WorkoutSetLogEntity
 import com.martin.fitness.ui.theme.ThemeSettings
 import kotlinx.serialization.Serializable
 
 @Serializable
 data class MartinBackupSnapshot(
-    val schemaVersion: Int = 2,
+    val schemaVersion: Int = 3,
     val exportedAtMillis: Long,
     val themeSettings: ThemeSettings,
     val mesocycles: List<MesocycleEntity>,
@@ -21,5 +22,6 @@ data class MartinBackupSnapshot(
     val cardioPlyoLogs: List<CardioPlyoLogEntity>,
     val bodyRecoveryLogs: List<BodyRecoveryLogEntity>,
     val postLegFlushLogs: List<PostLegFlushLogEntity>,
-    val sessionExerciseSwaps: List<SessionExerciseSwapEntity> = emptyList()
+    val sessionExerciseSwaps: List<SessionExerciseSwapEntity> = emptyList(),
+    val workoutSessions: List<WorkoutSessionEntity> = emptyList()
 )

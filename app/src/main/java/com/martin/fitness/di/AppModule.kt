@@ -30,7 +30,8 @@ object AppModule {
         ).addMigrations(
             MartinDatabase.MIGRATION_1_2,
             MartinDatabase.MIGRATION_2_3,
-            MartinDatabase.MIGRATION_3_4
+            MartinDatabase.MIGRATION_3_4,
+            MartinDatabase.MIGRATION_4_5
         )
             .fallbackToDestructiveMigration()
             .build()

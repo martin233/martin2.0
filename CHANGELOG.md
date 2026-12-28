@@ -3,6 +3,14 @@
 All notable changes to **Martin 2.0** (`com.martin.fitness`) are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.0] - 2026-12-28
+
+### Added
+- **Smart Double-Progression Engine (`ProgressionCalculator`):** Evaluates completed working sets (`isWarmup == false`) on unswapped exercises against each movement's rep-range ceiling (Set 1 ceiling for Top-Set Anchors; all working sets for straight-set exercises) with RIR gating (`loggedRir >= weekTargetRir`, with blank-RIR fallback) and Deload awareness. Qualifying completed exercises display an emerald `+step kg next` badge on the collapsed card and inside the Exercise `(i)` sheet, and automatically pre-fill the next non-deload week's Set 1 ghost target (`prevWeight + weightStepKg` × lower rep bound) with a `+step kg` progression chip.
+- **Auto Session Timer & Iris Workout Wrap-Up (`SessionWrapUpSheet` + Room `MIGRATION_4_5`):** Silently records `startedAtEpochMs` on the first completed working set, appends live elapsed duration (`· 38m`) quietly to the `Today` header subtitle with zero extra header height, and automatically records `completedAtEpochMs`, `durationSeconds`, and working-only `totalTonnageKg` when the final working set finishes — auto-opening an Iris **Session Wrap-Up** sheet once on completion (and reopenable anytime via the completed subtitle or `Wrap-Up` button) with editable duration (`-5m / +5m`), total working tonnage + weekly delta (`+620 kg (+4.5%)`), sets completed, PRs hit today, and Ready-to-Progress exercises.
+- **Non-Destructive Room `v4 → v5` Migration & Backward-Compatible Backups:** Added `workout_sessions` (`WorkoutSessionEntity`) via `MIGRATION_4_5` preserving all existing W1–W7 sets, warm-ups, swaps, and setup notes, and included `workoutSessions` in JSON backups (`schemaVersion = 3`) with safe defaults for legacy `v1.2.x` and `v1.3.x` imports.
+- Bumped version metadata to `versionCode = 14` and `versionName = "1.4.0"`.
+
 ## [1.3.0] - 2026-12-28
 
 ### Added

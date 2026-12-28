@@ -14,9 +14,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         CardioPlyoLogEntity::class,
         BodyRecoveryLogEntity::class,
         PostLegFlushLogEntity::class,
-        SessionExerciseSwapEntity::class
+        SessionExerciseSwapEntity::class,
+        WorkoutSessionEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -28,6 +29,7 @@ abstract class MartinDatabase : RoomDatabase() {
     abstract fun bodyRecoveryLogDao(): BodyRecoveryLogDao
     abstract fun postLegFlushLogDao(): PostLegFlushLogDao
     abstract fun sessionExerciseSwapDao(): SessionExerciseSwapDao
+    abstract fun workoutSessionDao(): WorkoutSessionDao
 
     companion object {
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -94,6 +96,28 @@ abstract class MartinDatabase : RoomDatabase() {
                     "CREATE UNIQUE INDEX IF NOT EXISTS " +
                         "index_session_exercise_swaps_mesocycleId_weekNumber_dayOfWeek_exercisePlanId " +
                         "ON session_exercise_swaps (mesocycleId, weekNumber, dayOfWeek, exercisePlanId)"
+                )
+            }
+        }
+
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS workout_sessions (" +
+                        "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "mesocycleId INTEGER NOT NULL, " +
+                        "weekNumber INTEGER NOT NULL, " +
+                        "dayOfWeek INTEGER NOT NULL, " +
+                        "startedAtEpochMs INTEGER, " +
+                        "completedAtEpochMs INTEGER, " +
+                        "durationSeconds INTEGER, " +
+                        "totalTonnageKg REAL NOT NULL DEFAULT 0.0" +
+                        ")"
+                )
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS " +
+                        "index_workout_sessions_mesocycleId_weekNumber_dayOfWeek " +
+                        "ON workout_sessions (mesocycleId, weekNumber, dayOfWeek)"
                 )
             }
         }

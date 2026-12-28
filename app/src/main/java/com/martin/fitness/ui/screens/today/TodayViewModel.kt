@@ -7,11 +7,17 @@ import com.martin.fitness.data.local.ExercisePlanEntity
 import com.martin.fitness.data.local.MesocycleEntity
 import com.martin.fitness.data.local.PostLegFlushLogEntity
 import com.martin.fitness.data.local.SessionExerciseSwapEntity
+import com.martin.fitness.data.local.WorkoutSessionEntity
 import com.martin.fitness.data.local.WorkoutSetLogEntity
 import com.martin.fitness.data.repository.FitnessRepository
 import com.martin.fitness.data.repository.SetLogBatchUpdate
 import com.martin.fitness.domain.DefaultProgramSeed
 import com.martin.fitness.domain.HistoricalSetPoint
+import com.martin.fitness.domain.ProgressionCalculator
+import com.martin.fitness.domain.ProgressionRecommendation
+import com.martin.fitness.domain.ProgressionSetSample
+import com.martin.fitness.domain.SessionSetTonnagePoint
+import com.martin.fitness.domain.SessionStatsCalculator
 import com.martin.fitness.domain.TrainingCalculators
 import com.martin.fitness.ui.timer.RestTimerController
 import com.martin.fitness.ui.timer.RestTimerState
@@ -72,6 +78,8 @@ data class TodayExerciseUiItem(
     val suggestedBackOffKg: Double?,
     val hasFillableLastWeekSets: Boolean,
     val hasFillableDeloadSets: Boolean,
+    val progressionRecommendation: ProgressionRecommendation? = null,
+    val progressionBumpFromPrevWeekKg: Double? = null,
     val warmupSets: List<TodayWarmupUiRow>,
     val sets: List<TodaySetUiRow>
 )
@@ -119,6 +127,8 @@ data class TodayUiState(
     val exercises: List<TodayExerciseUiItem> = emptyList(),
     val cardioEntries: List<CardioPlyoLogEntity> = emptyList(),
     val postLegFlush: PostLegFlushLogEntity? = null,
+    val workoutSession: WorkoutSessionEntity? = null,
+    val previousWeekSessionTonnageKg: Double? = null,
     val timerState: RestTimerState = RestTimerState()
 )
 
@@ -131,6 +141,8 @@ class TodayViewModel @Inject constructor(
 
     private val selectedDayFlow = MutableStateFlow(LocalDate.now().dayOfWeek.value.coerceIn(1, 7))
     private val selectedHistoryExerciseFlow = MutableStateFlow<ExercisePlanEntity?>(null)
+    private val _wrapUpAutoOpenEvent = MutableStateFlow<Long?>(null)
+    val wrapUpAutoOpenEvent: StateFlow<Long?> = _wrapUpAutoOpenEvent
 
     init {
         viewModelScope.launch {
@@ -177,7 +189,17 @@ class TodayViewModel @Inject constructor(
                 repository.observeAllSwaps()
             ) { daySwaps, allSwaps -> daySwaps to allSwaps }
 
-            combine(baseDayFlow, dayHistoryFlow, swapsFlow) { bundle, allLoggedSets, (daySwaps, allSwaps) ->
+            val prevSessionFlow = if (prevWeek >= 1) {
+                repository.observeWorkoutSession(meso.id, prevWeek, day)
+            } else {
+                flowOf(null)
+            }
+            val sessionsFlow = combine(
+                repository.observeWorkoutSession(meso.id, activeWeek, day),
+                prevSessionFlow
+            ) { currentSession, prevSession -> currentSession to prevSession }
+
+            combine(baseDayFlow, dayHistoryFlow, swapsFlow, sessionsFlow) { bundle, allLoggedSets, (daySwaps, allSwaps), (currentSession, prevSession) ->
                 val exercises = bundle.exercises
                 val currentLogs = bundle.currentLogs
                 val prevLogs = bundle.prevLogs
@@ -199,6 +221,18 @@ class TodayViewModel @Inject constructor(
                 val loggedByExercise = allLoggedSets
                     .filter { !it.isWarmup && it.setNumber > 0 }
                     .groupBy { it.exerciseId }
+
+                val prevWeekComputedTonnage = prevSession?.totalTonnageKg?.takeIf { it > 0.0 }
+                    ?: SessionStatsCalculator.calculateWorkingTonnageKg(
+                        prevWorkingLogs.map { log ->
+                            SessionSetTonnagePoint(
+                                weightKg = log.weightKg,
+                                reps = log.reps,
+                                isCompleted = log.isCompleted,
+                                isWarmup = log.isWarmup
+                            )
+                        }
+                    ).takeIf { it > 0.0 }
 
                 val uiExercises = exercises.map { exercise ->
                     val activeSwap = daySwapByExercise[exercise.id]
@@ -252,7 +286,51 @@ class TodayViewModel @Inject constructor(
                             }
                         }
 
+                    // Smart Double-Progression lookback: most recent completed non-deload prior week
+                    val priorWeekProgression: ProgressionRecommendation? = if (!isSwappedToday && !spec.isDeload) {
+                        val priorNonDeloadLogs = loggedByExercise[exercise.id].orEmpty()
+                            .filter { hist ->
+                                hist.mesocycleId == meso.id &&
+                                    hist.weekNumber < activeWeek &&
+                                    !TrainingCalculators.weekWaveSpec(hist.weekNumber).isDeload &&
+                                    !hist.isWarmup &&
+                                    hist.isCompleted &&
+                                    SwapSessionKey(hist.mesocycleId, hist.weekNumber, hist.dayOfWeek, hist.exerciseId) !in allSwappedKeys
+                            }
+                        val latestPriorWeek = priorNonDeloadLogs.maxOfOrNull { it.weekNumber }
+                        if (latestPriorWeek != null) {
+                            val weekLogs = priorNonDeloadLogs.filter { it.weekNumber == latestPriorWeek }
+                            ProgressionCalculator.evaluateProgression(
+                                sets = weekLogs.map {
+                                    ProgressionSetSample(
+                                        setNumber = it.setNumber,
+                                        weightKg = it.weightKg,
+                                        reps = it.reps,
+                                        rir = it.rir,
+                                        isCompleted = it.isCompleted,
+                                        isWarmup = it.isWarmup
+                                    )
+                                },
+                                isTopSetAnchor = exercise.isTopSetAnchor,
+                                expectedWorkingSets = TrainingCalculators.effectiveSetsForWeek(
+                                    baseSets = exercise.setsCount,
+                                    weekNumber = latestPriorWeek
+                                ),
+                                repSchemeLabel = exercise.repRangeLabel,
+                                topSetRepRange = exercise.topSetRepRange,
+                                weekNumber = latestPriorWeek,
+                                weightStepKg = weightStepKg,
+                                isSwappedSession = false
+                            )
+                        } else {
+                            null
+                        }
+                    } else {
+                        null
+                    }
+
                     val warmupTargetWeight = set1Log?.weightKg?.takeIf { it > 0.0 }
+                        ?: priorWeekProgression?.suggestedNextWeightKg
                         ?: prevSet1Log?.weightKg?.takeIf { it > 0.0 }
                     val warmupRows = warmupsByExercise[exercise.id].orEmpty()
                         .sortedByDescending { it.setNumber } // -1 (W1), -2 (W2), -3 (W3)...
@@ -324,7 +402,9 @@ class TodayViewModel @Inject constructor(
                             null
                         }
 
+                        val applyPriorBumpToSet1 = setNum == 1 && log?.isCompleted != true && priorWeekProgression != null
                         val ghostWeightKg = when {
+                            applyPriorBumpToSet1 -> priorWeekProgression!!.suggestedNextWeightKg
                             isBackOff && backOffSuggestion != null -> backOffSuggestion
                             deloadSuggested != null -> deloadSuggested
                             cascadedWeightKg != null -> cascadedWeightKg
@@ -332,6 +412,7 @@ class TodayViewModel @Inject constructor(
                             else -> null
                         }
                         val ghostReps = when {
+                            applyPriorBumpToSet1 -> priorWeekProgression!!.targetLowerReps
                             cascadedReps != null -> cascadedReps
                             prev?.reps != null && prev.reps > 0 -> prev.reps
                             else -> null
@@ -393,6 +474,30 @@ class TodayViewModel @Inject constructor(
                         "${TrainingCalculators.formatWeight(best.weightKg!!)}×${best.reps}"
                     }
 
+                    val currentProgressionRec = if (isAllCompleted) {
+                        ProgressionCalculator.evaluateProgression(
+                            sets = setRows.map { row ->
+                                ProgressionSetSample(
+                                    setNumber = row.setNumber,
+                                    weightKg = row.weightKg,
+                                    reps = row.reps,
+                                    rir = row.rir,
+                                    isCompleted = row.isCompleted,
+                                    isWarmup = false
+                                )
+                            },
+                            isTopSetAnchor = exercise.isTopSetAnchor,
+                            expectedWorkingSets = effectiveSets,
+                            repSchemeLabel = exercise.repRangeLabel,
+                            topSetRepRange = exercise.topSetRepRange,
+                            weekNumber = activeWeek,
+                            weightStepKg = weightStepKg,
+                            isSwappedSession = isSwappedToday
+                        )
+                    } else {
+                        null
+                    }
+
                     val hasFillableLastWeek = !isSwappedToday && setRows.any { row ->
                         !row.isCompleted && (row.previousWeekWeightKg != null || row.previousWeekReps != null)
                     }
@@ -413,6 +518,8 @@ class TodayViewModel @Inject constructor(
                         suggestedBackOffKg = backOffSuggestion,
                         hasFillableLastWeekSets = hasFillableLastWeek,
                         hasFillableDeloadSets = hasFillableDeload,
+                        progressionRecommendation = currentProgressionRec,
+                        progressionBumpFromPrevWeekKg = if (set1Log?.isCompleted != true) priorWeekProgression?.bumpKg else null,
                         warmupSets = warmupRows,
                         sets = setRows
                     )
@@ -425,7 +532,9 @@ class TodayViewModel @Inject constructor(
                     activeWeek = activeWeek,
                     exercises = uiExercises,
                     cardioEntries = cardioEntries,
-                    postLegFlush = flush
+                    postLegFlush = flush,
+                    workoutSession = currentSession,
+                    previousWeekSessionTonnageKg = prevWeekComputedTonnage
                 )
             }
         }
@@ -561,6 +670,14 @@ class TodayViewModel @Inject constructor(
     ) {
         val state = uiState.value
         val meso = state.mesocycle ?: return
+        val wasWorkoutComplete = state.exercises.isNotEmpty() && state.exercises.all { it.isAllCompleted }
+        val allOtherSetsCompleted = state.exercises.all { exItem ->
+            exItem.sets.all { row ->
+                (exItem.exercise.id == exercise.id && row.setNumber == setNumber) || row.isCompleted
+            }
+        }
+        val isNowCompletingWorkout = isCompleted && !wasWorkoutComplete && allOtherSetsCompleted && state.exercises.isNotEmpty()
+
         viewModelScope.launch {
             repository.upsertSetLog(
                 mesocycleId = meso.id,
@@ -573,13 +690,44 @@ class TodayViewModel @Inject constructor(
                 rir = rir,
                 isCompleted = isCompleted
             )
+            if (isCompleted) {
+                repository.markSessionStartedIfNeeded(
+                    mesocycleId = meso.id,
+                    weekNumber = state.activeWeek,
+                    dayOfWeek = state.selectedDayOfWeek
+                )
+            }
+            if (isNowCompletingWorkout) {
+                val tonnagePoints = state.exercises.flatMap { exItem ->
+                    exItem.sets.map { row ->
+                        if (exItem.exercise.id == exercise.id && row.setNumber == setNumber) {
+                            SessionSetTonnagePoint(
+                                weightKg = weightKg,
+                                reps = reps,
+                                isCompleted = true,
+                                isWarmup = false
+                            )
+                        } else {
+                            SessionSetTonnagePoint(
+                                weightKg = row.weightKg,
+                                reps = row.reps,
+                                isCompleted = row.isCompleted,
+                                isWarmup = false
+                            )
+                        }
+                    }
+                }
+                val totalTonnage = SessionStatsCalculator.calculateWorkingTonnageKg(tonnagePoints)
+                repository.markSessionCompleted(
+                    mesocycleId = meso.id,
+                    weekNumber = state.activeWeek,
+                    dayOfWeek = state.selectedDayOfWeek,
+                    totalTonnageKg = totalTonnage
+                )
+                _wrapUpAutoOpenEvent.value = System.currentTimeMillis()
+            }
         }
         if (startRestTimer && isCompleted) {
-            val allOtherSetsCompleted = state.exercises.all { exItem ->
-                exItem.sets.all { row ->
-                    (exItem.exercise.id == exercise.id && row.setNumber == setNumber) || row.isCompleted
-                }
-            }
             if (allOtherSetsCompleted && state.exercises.isNotEmpty()) {
                 // Entire workout is complete — dismiss any running rest timer instead of starting a new one
                 restTimerController.dismiss()
@@ -593,6 +741,23 @@ class TodayViewModel @Inject constructor(
                     restTimerController.start(restDuration, exercise.name)
                 }
             }
+        }
+    }
+
+    fun consumeWrapUpAutoOpen() {
+        _wrapUpAutoOpenEvent.value = null
+    }
+
+    fun updateSessionDurationMinutes(minutes: Int) {
+        val state = uiState.value
+        val meso = state.mesocycle ?: return
+        viewModelScope.launch {
+            repository.updateSessionDuration(
+                mesocycleId = meso.id,
+                weekNumber = state.activeWeek,
+                dayOfWeek = state.selectedDayOfWeek,
+                durationSeconds = (minutes.coerceIn(1, 240)) * 60
+            )
         }
     }
 

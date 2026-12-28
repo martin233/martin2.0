@@ -96,7 +96,9 @@ import com.martin.fitness.domain.DefaultProgramSeed
 import com.martin.fitness.domain.LandingSymmetry
 import com.martin.fitness.domain.PlateCalculator
 import com.martin.fitness.domain.PlyoContactStatus
+import com.martin.fitness.domain.SessionStatsCalculator
 import com.martin.fitness.domain.TrainingCalculators
+import kotlinx.coroutines.delay
 import com.martin.fitness.ui.components.AdaptiveBottomSheet
 import com.martin.fitness.ui.components.AdaptiveCheckbox
 import com.martin.fitness.ui.components.AdaptiveSwitch
@@ -125,19 +127,54 @@ fun TodayScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val historySheetState by viewModel.historySheetState.collectAsStateWithLifecycle()
+    val wrapUpAutoOpenEvent by viewModel.wrapUpAutoOpenEvent.collectAsStateWithLifecycle()
     val style = LocalAppStyle.current
     val dayMeta = DefaultProgramSeed.dayMeta(state.selectedDayOfWeek)
     val waveSpec = TrainingCalculators.weekWaveSpec(state.activeWeek)
     val listState = rememberLazyListState()
     val view = LocalView.current
 
+    var showWrapUpSheet by remember { mutableStateOf(false) }
+    LaunchedEffect(wrapUpAutoOpenEvent) {
+        if (wrapUpAutoOpenEvent != null) {
+            showWrapUpSheet = true
+            viewModel.consumeWrapUpAutoOpen()
+        }
+    }
+
+    val activeSession = state.workoutSession
+    val isSessionRunning = activeSession?.startedAtEpochMs != null && activeSession.completedAtEpochMs == null
+    var liveNowMs by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(isSessionRunning, activeSession?.startedAtEpochMs) {
+        if (isSessionRunning) {
+            while (true) {
+                liveNowMs = System.currentTimeMillis()
+                delay(30_000L)
+            }
+        }
+    }
+
     val pageTitle = "${dayMeta.fullDayName} · ${dayMeta.splitTitle}"
     val totalDaySets = state.exercises.sumOf { it.effectiveSetCount }
     val completedDaySets = state.exercises.sumOf { ex -> ex.sets.count { it.isCompleted } }
+    val isWorkoutComplete = totalDaySets > 0 && completedDaySets >= totalDaySets
+
+    val sessionDurationSeconds: Int? = when {
+        activeSession?.durationSeconds != null -> activeSession.durationSeconds
+        activeSession?.startedAtEpochMs != null -> ((liveNowMs - activeSession.startedAtEpochMs) / 1_000L)
+            .toInt()
+            .coerceAtLeast(60)
+        else -> null
+    }
+    val elapsedLabel = sessionDurationSeconds?.let { SessionStatsCalculator.formatDurationShort(it) }
+
     val pageSubtitle = buildString {
         append("Week ${state.activeWeek} of 7 · ${waveSpec.rirTarget}")
         if (totalDaySets > 0) {
             append(" · $completedDaySets/$totalDaySets sets")
+        }
+        if (elapsedLabel != null) {
+            append(" · $elapsedLabel")
         }
         if (waveSpec.isDeload) {
             append(" · Deload")
@@ -177,7 +214,13 @@ fun TodayScreen(
         ) {
             if (largeTitle != null) {
                 item(key = "iris_large_title") {
-                    Box(modifier = Modifier.clickable(onClick = onOpenWeekPicker)) {
+                    Box(
+                        modifier = Modifier.clickable(
+                            onClick = {
+                                if (isWorkoutComplete) showWrapUpSheet = true else onOpenWeekPicker()
+                            }
+                        )
+                    ) {
                         largeTitle()
                     }
                 }
@@ -276,7 +319,6 @@ fun TodayScreen(
             }
 
             // Workout Complete Banner when all lifting sets for the day are finished
-            val isWorkoutComplete = totalDaySets > 0 && completedDaySets >= totalDaySets
             if (isWorkoutComplete) {
                 item(key = "workout_complete_${state.selectedDayOfWeek}_${state.activeWeek}") {
                     val totalVolumeKg = state.exercises.sumOf { ex ->
@@ -297,6 +339,7 @@ fun TodayScreen(
                             activeWeek = state.activeWeek,
                             nextDayLabel = "${nextDayMeta.shortLabel} · ${nextDayMeta.splitTitle}",
                             showAdvanceWeek = state.selectedDayOfWeek >= 6 && state.activeWeek < 7,
+                            onOpenWrapUp = { showWrapUpSheet = true },
                             onNextDay = { viewModel.selectDay(nextDay) },
                             onAdvanceWeek = {
                                 viewModel.selectWeek(state.activeWeek + 1)
@@ -429,6 +472,25 @@ fun TodayScreen(
         },
         onDismiss = { toolsSheetExerciseId = null }
     )
+
+    val liveTonnageKg = state.exercises.sumOf { ex ->
+        ex.sets
+            .filter { it.isCompleted }
+            .sumOf { row -> (row.weightKg ?: 0.0) * (row.reps ?: 0) }
+    }
+    SessionWrapUpSheet(
+        visible = showWrapUpSheet,
+        dayTitle = pageTitle,
+        activeWeek = state.activeWeek,
+        completedSets = completedDaySets,
+        totalSets = totalDaySets,
+        durationSeconds = sessionDurationSeconds ?: 0,
+        totalTonnageKg = liveTonnageKg,
+        previousWeekTonnageKg = state.previousWeekSessionTonnageKg,
+        exercises = state.exercises,
+        onUpdateDurationMinutes = viewModel::updateSessionDurationMinutes,
+        onDismiss = { showWrapUpSheet = false }
+    )
 }
 
 private enum class SetInputField { WEIGHT, REPS, RIR }
@@ -445,6 +507,7 @@ private fun WorkoutCompleteBannerCard(
     activeWeek: Int,
     nextDayLabel: String,
     showAdvanceWeek: Boolean,
+    onOpenWrapUp: () -> Unit,
     onNextDay: () -> Unit,
     onAdvanceWeek: () -> Unit
 ) {
@@ -513,6 +576,23 @@ private fun WorkoutCompleteBannerCard(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             val pillShape = if (style.isColorOsFluid) IrisTheme.shapes.pill else RoundedCornerShape(12.dp)
+            Box(
+                modifier = Modifier
+                    .height(36.dp)
+                    .clip(pillShape)
+                    .background(emerald.copy(alpha = if (isDark) 0.22f else 0.16f))
+                    .adaptivePress(shape = pillShape, withGlow = true, onClick = onOpenWrapUp)
+                    .padding(horizontal = 12.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "Wrap-Up",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (style.isColorOsFluid) IrisTheme.colors.content else MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1
+                )
+            }
             Box(
                 modifier = Modifier
                     .weight(1f)
@@ -682,12 +762,24 @@ private fun TodayExerciseCard(
                         maxLines = 1
                     )
                 }
-                Icon(
-                    imageVector = Icons.Rounded.ExpandMore,
-                    contentDescription = "Expand exercise",
-                    tint = if (style.isColorOsFluid) IrisTheme.colors.contentSecondary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp)
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    if (item.progressionRecommendation != null) {
+                        SemanticBadge(
+                            text = "+${TrainingCalculators.formatWeight(item.progressionRecommendation.bumpKg)} kg next",
+                            containerColor = semantics.optimalGreenContainer,
+                            contentColor = semantics.optimalGreenOnContainer
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.Rounded.ExpandMore,
+                        contentDescription = "Expand exercise",
+                        tint = if (style.isColorOsFluid) IrisTheme.colors.contentSecondary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
             }
             return@MartinCard
         }
@@ -1122,6 +1214,7 @@ private fun TodayExerciseCard(
                 SetInputRow(
                     row = setRow,
                     weightStepKg = weightStepKg,
+                    progressionBumpKg = if (setRow.setNumber == 1) item.progressionBumpFromPrevWeekKg else null,
                     isRowFocused = focusedSetNumber == setRow.setNumber,
                     focusedField = if (focusedSetNumber == setRow.setNumber) focusedField else SetInputField.WEIGHT,
                     onFocusField = { field, focused ->
@@ -1168,6 +1261,7 @@ private fun TodayExerciseCard(
 private fun SetInputRow(
     row: TodaySetUiRow,
     weightStepKg: Double,
+    progressionBumpKg: Double?,
     isRowFocused: Boolean,
     focusedField: SetInputField,
     onFocusField: (SetInputField, Boolean) -> Unit,
@@ -1322,6 +1416,13 @@ private fun SetInputRow(
                         containerColor = semantics.topSetAmberContainer,
                         contentColor = semantics.topSetAmberOnContainer,
                         leadingDotColor = semantics.topSetAmber
+                    )
+                }
+                if (progressionBumpKg != null) {
+                    SemanticBadge(
+                        text = "+${TrainingCalculators.formatWeight(progressionBumpKg)} kg",
+                        containerColor = semantics.optimalGreenContainer,
+                        contentColor = semantics.optimalGreenOnContainer
                     )
                 }
             }
@@ -2858,6 +2959,33 @@ private fun ExerciseToolsBottomSheet(
                 )
             }
 
+            if (item.progressionRecommendation != null) {
+                val rec = item.progressionRecommendation
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(cardShape)
+                        .background(semantics.optimalGreenContainer)
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Ready to Progress (+${TrainingCalculators.formatWeight(rec.bumpKg)} kg next)",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = semantics.optimalGreenOnContainer
+                        )
+                        Text(
+                            text = "${rec.reason} · Next target: ${TrainingCalculators.formatWeight(rec.suggestedNextWeightKg)} kg × ${rec.targetLowerReps}+",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = semantics.optimalGreenOnContainer.copy(alpha = 0.85f)
+                        )
+                    }
+                }
+            }
+
             if (focusPlatesFirst) {
                 plateCalculatorSection()
                 swapForTodaySection()
@@ -2866,6 +2994,320 @@ private fun ExerciseToolsBottomSheet(
                 setupAndNotesSection()
                 plateCalculatorSection()
                 swapForTodaySection()
+            }
+        }
+    }
+}
+
+@Composable
+private fun SessionWrapUpSheet(
+    visible: Boolean,
+    dayTitle: String,
+    activeWeek: Int,
+    completedSets: Int,
+    totalSets: Int,
+    durationSeconds: Int,
+    totalTonnageKg: Double,
+    previousWeekTonnageKg: Double?,
+    exercises: List<TodayExerciseUiItem>,
+    onUpdateDurationMinutes: (Int) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val style = LocalAppStyle.current
+    val semantics = LocalSemanticColors.current
+    val haptics = LocalHapticFeedback.current
+
+    AdaptiveBottomSheet(
+        visible = visible,
+        onDismissRequest = onDismiss,
+        showHandle = true
+    ) {
+        val accent = if (style.isColorOsFluid) IrisTheme.colors.accent else MaterialTheme.colorScheme.primary
+        val fieldBg = if (style.isColorOsFluid) IrisTheme.colors.field else MaterialTheme.colorScheme.surfaceContainerHigh
+        val elevatedBg = if (style.isColorOsFluid) IrisTheme.colors.surfaceElevated else MaterialTheme.colorScheme.surfaceContainer
+        val primaryInk = MaterialTheme.colorScheme.onSurface
+        val secondaryInk = if (style.isColorOsFluid) IrisTheme.colors.contentSecondary else MaterialTheme.colorScheme.onSurfaceVariant
+        val cardShape = if (style.isColorOsFluid) IrisTheme.shapes.small else RoundedCornerShape(14.dp)
+        val pillShape = if (style.isColorOsFluid) IrisTheme.shapes.pill else RoundedCornerShape(14.dp)
+
+        val currentMinutes = ((durationSeconds + 30) / 60).coerceAtLeast(1)
+        val tonnageDelta = remember(totalTonnageKg, previousWeekTonnageKg) {
+            SessionStatsCalculator.calculateTonnageDelta(totalTonnageKg, previousWeekTonnageKg)
+        }
+        val tonnageFormatted = if (totalTonnageKg >= 1000.0) {
+            String.format(java.util.Locale.US, "%,.0f kg", totalTonnageKg)
+        } else {
+            "${TrainingCalculators.formatWeight(totalTonnageKg)} kg"
+        }
+
+        val prsToday = remember(exercises) {
+            exercises.mapNotNull { ex ->
+                val bestPr = ex.sets
+                    .filter { it.isPr && it.weightKg != null && it.reps != null }
+                    .maxByOrNull { TrainingCalculators.calculateEpley1Rm(it.weightKg!!, it.reps!!) }
+                bestPr?.let { ex.displayName to "${TrainingCalculators.formatWeight(it.weightKg!!)} kg × ${it.reps}" }
+            }
+        }
+        val readyToProgress = remember(exercises) {
+            exercises.mapNotNull { ex ->
+                ex.progressionRecommendation?.let { rec -> ex.displayName to rec }
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(top = 6.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(semantics.optimalGreenContainer),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.EmojiEvents,
+                        contentDescription = null,
+                        tint = semantics.optimalGreen,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+                Column {
+                    Text(
+                        text = "Session Wrap-Up",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = primaryInk
+                    )
+                    Text(
+                        text = "$dayTitle · Week $activeWeek of 7",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = secondaryInk
+                    )
+                }
+            }
+
+            // Duration card with 1-tap +/-5m edit
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(cardShape)
+                    .background(fieldBg)
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Timer,
+                        contentDescription = null,
+                        tint = accent,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Column {
+                        Text(
+                            text = "Duration",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = secondaryInk
+                        )
+                        Text(
+                            text = SessionStatsCalculator.formatDurationShort(currentMinutes * 60),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = primaryInk
+                        )
+                    }
+                }
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .clip(pillShape)
+                            .background(elevatedBg)
+                            .adaptivePress(
+                                shape = pillShape,
+                                onClick = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onUpdateDurationMinutes((currentMinutes - 5).coerceAtLeast(1))
+                                }
+                            )
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                    ) {
+                        Text("-5m", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = primaryInk)
+                    }
+                    Box(
+                        modifier = Modifier
+                            .clip(pillShape)
+                            .background(elevatedBg)
+                            .adaptivePress(
+                                shape = pillShape,
+                                onClick = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onUpdateDurationMinutes((currentMinutes + 5).coerceAtMost(240))
+                                }
+                            )
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                    ) {
+                        Text("+5m", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = primaryInk)
+                    }
+                }
+            }
+
+            // Working Tonnage & Sets Completed row
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .weight(1.3f)
+                        .clip(cardShape)
+                        .background(fieldBg)
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = "Working Tonnage",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = secondaryInk
+                    )
+                    Text(
+                        text = tonnageFormatted,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = primaryInk
+                    )
+                    if (tonnageDelta != null) {
+                        val positive = tonnageDelta.deltaKg >= 0.0
+                        SemanticBadge(
+                            text = tonnageDelta.formatSummary(),
+                            containerColor = if (positive) semantics.optimalGreenContainer else semantics.sprintRoseContainer,
+                            contentColor = if (positive) semantics.optimalGreenOnContainer else semantics.sprintRoseOnContainer
+                        )
+                    }
+                }
+                Column(
+                    modifier = Modifier
+                        .weight(0.9f)
+                        .clip(cardShape)
+                        .background(fieldBg)
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = "Sets Completed",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = secondaryInk
+                    )
+                    Text(
+                        text = "$completedSets/$totalSets",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = primaryInk
+                    )
+                    Text(
+                        text = "Warm-ups excluded",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = secondaryInk
+                    )
+                }
+            }
+
+            // PRs Hit Today
+            if (prsToday.isNotEmpty()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(cardShape)
+                        .background(semantics.topSetAmberContainer)
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = "PRs Hit Today (${prsToday.size})",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = semantics.topSetAmberOnContainer
+                    )
+                    prsToday.forEach { (name, summary) ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = name,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = semantics.topSetAmberOnContainer,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = summary,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = semantics.topSetAmberOnContainer
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Ready to Progress Next Week
+            if (readyToProgress.isNotEmpty()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(cardShape)
+                        .background(semantics.optimalGreenContainer)
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = "Ready to Progress Next Week (${readyToProgress.size})",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = semantics.optimalGreenOnContainer
+                    )
+                    readyToProgress.forEach { (name, rec) ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = name,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = semantics.optimalGreenOnContainer,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = "+${TrainingCalculators.formatWeight(rec.bumpKg)} kg → ${TrainingCalculators.formatWeight(rec.suggestedNextWeightKg)} kg",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = semantics.optimalGreenOnContainer
+                            )
+                        }
+                    }
+                }
             }
         }
     }

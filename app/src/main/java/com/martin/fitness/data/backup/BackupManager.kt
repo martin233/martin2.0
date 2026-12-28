@@ -25,7 +25,7 @@ class BackupManager(
     suspend fun exportToUri(uri: Uri): Result<String> = withContext(Dispatchers.IO) {
         runCatching {
             val snapshot = MartinBackupSnapshot(
-                schemaVersion = 2,
+                schemaVersion = 3,
                 exportedAtMillis = System.currentTimeMillis(),
                 themeSettings = themePreferences.themeSettingsFlow.first(),
                 mesocycles = database.mesocycleDao().getAll(),
@@ -34,7 +34,8 @@ class BackupManager(
                 cardioPlyoLogs = database.cardioPlyoLogDao().getAll(),
                 bodyRecoveryLogs = database.bodyRecoveryLogDao().getAll(),
                 postLegFlushLogs = database.postLegFlushLogDao().getAll(),
-                sessionExerciseSwaps = database.sessionExerciseSwapDao().getAll()
+                sessionExerciseSwaps = database.sessionExerciseSwapDao().getAll(),
+                workoutSessions = database.workoutSessionDao().getAll()
             )
             val encoded = json.encodeToString(snapshot)
             context.contentResolver.openOutputStream(uri)?.use { stream ->
@@ -57,6 +58,7 @@ class BackupManager(
             }
 
             database.withTransaction {
+                database.workoutSessionDao().deleteAll()
                 database.sessionExerciseSwapDao().deleteAll()
                 database.postLegFlushLogDao().deleteAll()
                 database.bodyRecoveryLogDao().deleteAll()
@@ -72,6 +74,7 @@ class BackupManager(
                 database.bodyRecoveryLogDao().insertAllReplace(snapshot.bodyRecoveryLogs)
                 database.postLegFlushLogDao().insertAll(snapshot.postLegFlushLogs)
                 database.sessionExerciseSwapDao().insertAll(snapshot.sessionExerciseSwaps)
+                database.workoutSessionDao().insertAll(snapshot.workoutSessions)
             }
 
             themePreferences.applySettings(snapshot.themeSettings)

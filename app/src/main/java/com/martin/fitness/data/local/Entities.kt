@@ -172,3 +172,25 @@ data class SessionExerciseSwapEntity(
     val swappedExerciseName: String,
     val notes: String = ""
 )
+
+@Serializable
+@Entity(
+    tableName = "workout_sessions",
+    indices = [
+        Index(
+            value = ["mesocycleId", "weekNumber", "dayOfWeek"],
+            unique = true
+        )
+    ]
+)
+data class WorkoutSessionEntity(
+    @PrimaryKey(autoGenerate = true)
+    val id: Long = 0L,
+    val mesocycleId: Long,
+    val weekNumber: Int,
+    val dayOfWeek: Int,
+    val startedAtEpochMs: Long? = null,
+    val completedAtEpochMs: Long? = null,
+    val durationSeconds: Int? = null,
+    val totalTonnageKg: Double = 0.0
+)

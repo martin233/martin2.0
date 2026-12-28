@@ -317,3 +317,43 @@ interface SessionExerciseSwapDao {
     @Query("DELETE FROM session_exercise_swaps")
     suspend fun deleteAll()
 }
+
+@Dao
+interface WorkoutSessionDao {
+    @Query(
+        "SELECT * FROM workout_sessions " +
+            "WHERE mesocycleId = :mesocycleId AND weekNumber = :weekNumber AND dayOfWeek = :dayOfWeek " +
+            "LIMIT 1"
+    )
+    fun observeForDay(
+        mesocycleId: Long,
+        weekNumber: Int,
+        dayOfWeek: Int
+    ): Flow<WorkoutSessionEntity?>
+
+    @Query(
+        "SELECT * FROM workout_sessions " +
+            "WHERE mesocycleId = :mesocycleId AND weekNumber = :weekNumber AND dayOfWeek = :dayOfWeek " +
+            "LIMIT 1"
+    )
+    suspend fun findForDay(
+        mesocycleId: Long,
+        weekNumber: Int,
+        dayOfWeek: Int
+    ): WorkoutSessionEntity?
+
+    @Query("SELECT * FROM workout_sessions ORDER BY id ASC")
+    suspend fun getAll(): List<WorkoutSessionEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entity: WorkoutSessionEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(entities: List<WorkoutSessionEntity>)
+
+    @Query("DELETE FROM workout_sessions WHERE mesocycleId = :mesocycleId")
+    suspend fun deleteForMesocycle(mesocycleId: Long)
+
+    @Query("DELETE FROM workout_sessions")
+    suspend fun deleteAll()
+}
