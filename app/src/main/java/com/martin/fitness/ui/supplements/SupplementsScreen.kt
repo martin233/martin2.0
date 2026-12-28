@@ -1092,7 +1092,7 @@ private fun SupplementEditorSheet(
                                         shape = pillShape,
                                         backgroundColor = if (selected) accent else fieldBg,
                                         contourStyle = if (selected) ColorOsContourStyle.ACCENT_PRIMARY else ColorOsContourStyle.RECESSED_PILL,
-                                        motionMode = ColorOsMotionMode.FLOATING_2D,
+                                        motionMode = ColorOsMotionMode.VERTICAL_LIST_SAFE,
                                         haptic = IrisHaptic.Selection,
                                         withGlow = true,
                                         onClick = {
@@ -1178,7 +1178,7 @@ private fun SupplementEditorSheet(
                                     shape = pillShape,
                                     backgroundColor = fieldBg,
                                     contourStyle = ColorOsContourStyle.RECESSED_PILL,
-                                    motionMode = ColorOsMotionMode.FLOATING_2D,
+                                    motionMode = ColorOsMotionMode.VERTICAL_LIST_SAFE,
                                     haptic = IrisHaptic.Tick,
                                     withGlow = true,
                                     onClick = {
@@ -1502,7 +1502,7 @@ private fun SheetOptionPill(
                 shape = pillShape,
                 backgroundColor = if (selected) accent else fieldBg,
                 contourStyle = if (selected) ColorOsContourStyle.ACCENT_PRIMARY else ColorOsContourStyle.RECESSED_PILL,
-                motionMode = ColorOsMotionMode.FLOATING_2D,
+                motionMode = ColorOsMotionMode.HORIZONTAL_ROW_SAFE,
                 haptic = IrisHaptic.Selection,
                 withGlow = true,
                 onClick = onClick

@@ -3,6 +3,12 @@
 All notable changes to **Martin 2.0** (`com.martin.fitness`) are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.9.1] - 2026-12-28
+
+### Fixed
+- **Horizontal Chip Scrolling in `SupplementsScreen` Editor Sheet:** Switched `SheetOptionPill` (`Time Slot`, `Schedule`, `Context Tag`) from `ColorOsMotionMode.FLOATING_2D` to `ColorOsMotionMode.HORIZONTAL_ROW_SAFE` so horizontal chip rows scroll freely without ColorOS `touchMotion` hijacking horizontal drags, and switched Custom Days (`M–S`) & quick refill (`+30 / +60 / +90`) chips to `VERTICAL_LIST_SAFE`.
+- Bumped version metadata to `versionCode = 24` and `versionName = "1.9.1"`.
+
 ## [1.9.0] - 2026-12-28
 
 ### Added
