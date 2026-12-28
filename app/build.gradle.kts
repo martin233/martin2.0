@@ -31,14 +31,14 @@ val (githubRepoOwner, githubRepoName) = resolveGitHubRepoCoordinates(rootDir)
 
 android {
     namespace = "com.martin.fitness"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.martin.fitness"
         minSdk = 26
-        targetSdk = 35
-        versionCode = 19
-        versionName = "1.6.1"
+        targetSdk = 36
+        versionCode = 20
+        versionName = "1.7.0"
 
         buildConfigField("String", "GITHUB_REPO_OWNER", "\"$githubRepoOwner\"")
         buildConfigField("String", "GITHUB_REPO_NAME", "\"$githubRepoName\"")
@@ -112,7 +112,7 @@ dependencies {
 
     implementation(project(":iris-ui"))
 
-    implementation("androidx.core:core-ktx:1.15.0")
+    implementation("androidx.core:core-ktx:1.17.0")
     implementation("androidx.core:core-splashscreen:1.0.1")
     implementation("androidx.activity:activity-compose:1.10.1")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")

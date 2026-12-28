@@ -19,6 +19,7 @@ import com.martin.fitness.domain.ProgressionSetSample
 import com.martin.fitness.domain.SessionSetTonnagePoint
 import com.martin.fitness.domain.SessionStatsCalculator
 import com.martin.fitness.domain.TrainingCalculators
+import com.martin.fitness.ui.notifications.ActiveWorkoutLiveState
 import com.martin.fitness.ui.timer.RestTimerController
 import com.martin.fitness.ui.timer.RestTimerState
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -551,6 +552,37 @@ class TodayViewModel @Inject constructor(
         initialValue = TodayUiState()
     )
 
+    init {
+        // Sync unified Android 16 / ColorOS Live Pill with active workout state on meaningful transitions only
+        viewModelScope.launch {
+            dayDataFlow
+                .map { state ->
+                    val session = state.workoutSession
+                    val isLive = session?.startedAtEpochMs != null && session.completedAtEpochMs == null
+                    val totalSets = state.exercises.sumOf { it.effectiveSetCount }
+                    if (!isLive || totalSets <= 0) {
+                        ActiveWorkoutLiveState(isActive = false)
+                    } else {
+                        val dayMeta = DefaultProgramSeed.dayMeta(state.selectedDayOfWeek)
+                        val completedSets = state.exercises.sumOf { ex -> ex.sets.count { it.isCompleted } }
+                        val nextEx = state.exercises.firstOrNull { !it.isAllCompleted }?.displayName
+                        ActiveWorkoutLiveState(
+                            isActive = true,
+                            dayTitle = "${dayMeta.fullDayName} · ${dayMeta.splitTitle}",
+                            startedAtEpochMs = session.startedAtEpochMs!!,
+                            completedWorkingSets = completedSets,
+                            totalWorkingSets = totalSets,
+                            nextExerciseName = nextEx
+                        )
+                    }
+                }
+                .distinctUntilChanged()
+                .collect { liveWorkout ->
+                    restTimerController.syncActiveWorkoutSession(liveWorkout)
+                }
+        }
+    }
+
     val historySheetState: StateFlow<ExerciseHistorySheetState?> = selectedHistoryExerciseFlow
         .flatMapLatest { exercise ->
             if (exercise == null) {
@@ -713,7 +745,25 @@ class TodayViewModel @Inject constructor(
                     exercise.restSeconds
                 }
                 if (restDuration > 0) {
-                    restTimerController.start(restDuration, exercise.name)
+                    val dayMeta = DefaultProgramSeed.dayMeta(state.selectedDayOfWeek)
+                    val exUi = state.exercises.firstOrNull { it.exercise.id == exercise.id }
+                    val nextSetNum = exUi?.sets
+                        ?.firstOrNull { !it.isCompleted && it.setNumber != setNumber }
+                        ?.setNumber
+                    val nextSetLabel = if (nextSetNum != null) {
+                        "Set $nextSetNum"
+                    } else {
+                        val nextExName = state.exercises
+                            .firstOrNull { it.exercise.id != exercise.id && !it.isAllCompleted }
+                            ?.displayName
+                        nextExName ?: "Next Exercise"
+                    }
+                    restTimerController.start(
+                        seconds = restDuration,
+                        exerciseName = exUi?.displayName ?: exercise.name,
+                        nextSetLabel = nextSetLabel,
+                        dayTitle = "${dayMeta.fullDayName} · ${dayMeta.splitTitle}"
+                    )
                 }
             }
         }
@@ -774,6 +824,7 @@ class TodayViewModel @Inject constructor(
         }
         val totalTonnage = SessionStatsCalculator.calculateWorkingTonnageKg(tonnagePoints)
         restTimerController.dismiss()
+        restTimerController.clearActiveWorkoutSession()
         viewModelScope.launch {
             repository.finishWorkoutSession(
                 mesocycleId = meso.id,
@@ -789,6 +840,7 @@ class TodayViewModel @Inject constructor(
         val state = uiState.value
         val meso = state.mesocycle ?: return
         restTimerController.dismiss()
+        restTimerController.clearActiveWorkoutSession()
         viewModelScope.launch {
             repository.cancelAndClearWorkout(
                 mesocycleId = meso.id,

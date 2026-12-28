@@ -29,6 +29,7 @@ import dev.irisui.effects.touchGlow
 import dev.irisui.effects.touchMotion
 
 enum class ColorOsContourStyle {
+    NONE,
     PRIMARY_CARD,
     RECESSED_PILL,
     COMPLETED_EMERALD,
@@ -58,9 +59,10 @@ fun Modifier.colorOsContour(
     accentFocusColor: Color = Color.Unspecified,
     focused: Boolean = false
 ): Modifier = composed {
-    if (!LocalAppStyle.current.isColorOsFluid) return@composed this
+    if (!LocalAppStyle.current.isColorOsFluid || style == ColorOsContourStyle.NONE) return@composed this
 
     val strokeWidth: Dp = when (style) {
+        ColorOsContourStyle.NONE -> 0.dp
         ColorOsContourStyle.PRIMARY_CARD -> if (isDark) 0.9.dp else 0.75.dp
         ColorOsContourStyle.RECESSED_PILL -> 0.65.dp
         ColorOsContourStyle.COMPLETED_EMERALD -> 0.9.dp
@@ -70,6 +72,7 @@ fun Modifier.colorOsContour(
 
     val baseBrush = remember(style, isDark) {
         when (style) {
+            ColorOsContourStyle.NONE -> Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
             ColorOsContourStyle.PRIMARY_CARD -> if (isDark) {
                 Brush.verticalGradient(
                     0.0f to Color.White.copy(alpha = 0.15f),

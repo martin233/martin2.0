@@ -7,6 +7,7 @@ import com.martin.fitness.data.local.MartinDatabase
 import com.martin.fitness.data.repository.FitnessRepository
 import com.martin.fitness.data.update.AppUpdater
 import com.martin.fitness.data.update.UpdatePreferences
+import com.martin.fitness.ui.notifications.NotificationPreferences
 import com.martin.fitness.ui.theme.ThemePreferences
 import com.martin.fitness.ui.timer.RestTimerController
 import dagger.Module
@@ -59,8 +60,15 @@ object AppModule {
 
     @Provides
     @Singleton
-    fun provideRestTimerController(@ApplicationContext context: Context): RestTimerController =
-        RestTimerController(context)
+    fun provideNotificationPreferences(@ApplicationContext context: Context): NotificationPreferences =
+        NotificationPreferences(context)
+
+    @Provides
+    @Singleton
+    fun provideRestTimerController(
+        @ApplicationContext context: Context,
+        notificationPreferences: NotificationPreferences
+    ): RestTimerController = RestTimerController(context, notificationPreferences)
 
     @Provides
     @Singleton

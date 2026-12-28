@@ -8,10 +8,13 @@ import com.martin.fitness.data.local.MesocycleEntity
 import com.martin.fitness.data.repository.FitnessRepository
 import com.martin.fitness.data.update.AppUpdater
 import com.martin.fitness.data.update.DownloadState
+import com.martin.fitness.ui.notifications.NotificationPreferences
+import com.martin.fitness.ui.notifications.NotificationSettings
 import com.martin.fitness.ui.theme.DarkMode
 import com.martin.fitness.ui.theme.ThemePreferences
 import com.martin.fitness.ui.theme.ThemeSettings
 import com.martin.fitness.ui.theme.UiStyle
+import com.martin.fitness.ui.timer.RestTimerController
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -23,8 +26,10 @@ import javax.inject.Inject
 
 data class SettingsUiState(
     val themeSettings: ThemeSettings = ThemeSettings(),
+    val notificationSettings: NotificationSettings = NotificationSettings(),
     val mesocycle: MesocycleEntity? = null,
     val statusMessage: String? = null,
+    val testPillFeedback: String? = null,
     val githubToken: String = "",
     val downloadState: DownloadState = DownloadState.Idle
 )
@@ -33,27 +38,33 @@ data class SettingsUiState(
 class SettingsViewModel @Inject constructor(
     private val repository: FitnessRepository,
     private val themePreferences: ThemePreferences,
+    private val notificationPreferences: NotificationPreferences,
     private val backupManager: BackupManager,
-    private val appUpdater: AppUpdater
+    private val appUpdater: AppUpdater,
+    private val restTimerController: RestTimerController
 ) : ViewModel() {
 
     private val statusMessageFlow = MutableStateFlow<String?>(null)
 
     private val coreFlow = combine(
         themePreferences.themeSettingsFlow,
+        notificationPreferences.notificationSettingsFlow,
         repository.observeActiveMesocycle(),
         statusMessageFlow
-    ) { theme, meso, msg -> Triple(theme, meso, msg) }
+    ) { theme, notif, meso, msg -> CoreBundle(theme, notif, meso, msg) }
 
     val uiState: StateFlow<SettingsUiState> = combine(
         coreFlow,
         appUpdater.settingsFlow,
-        appUpdater.downloadState
-    ) { (theme, meso, msg), updateSettings, downloadState ->
+        appUpdater.downloadState,
+        restTimerController.testPillFeedback
+    ) { core, updateSettings, downloadState, testFeedback ->
         SettingsUiState(
-            themeSettings = theme,
-            mesocycle = meso,
-            statusMessage = msg,
+            themeSettings = core.theme,
+            notificationSettings = core.notif,
+            mesocycle = core.meso,
+            statusMessage = core.msg,
+            testPillFeedback = testFeedback,
             githubToken = updateSettings.githubToken,
             downloadState = downloadState
         )
@@ -77,6 +88,26 @@ class SettingsViewModel @Inject constructor(
 
     fun setKeepScreenAwake(enabled: Boolean) {
         viewModelScope.launch { themePreferences.setKeepScreenAwake(enabled) }
+    }
+
+    fun setLiveWorkoutPillEnabled(enabled: Boolean) {
+        viewModelScope.launch { notificationPreferences.setLiveWorkoutPillEnabled(enabled) }
+    }
+
+    fun setLiveRestTimerPillEnabled(enabled: Boolean) {
+        viewModelScope.launch { notificationPreferences.setLiveRestTimerPillEnabled(enabled) }
+    }
+
+    fun setShowLockscreenDetails(enabled: Boolean) {
+        viewModelScope.launch { notificationPreferences.setShowLockscreenDetails(enabled) }
+    }
+
+    fun triggerTestLivePill() {
+        restTimerController.triggerTestLivePill(durationSeconds = 15)
+    }
+
+    fun onNotificationPermissionGranted() {
+        restTimerController.onNotificationPermissionGranted()
     }
 
     fun startNewMesocycle() {
@@ -152,4 +183,11 @@ class SettingsViewModel @Inject constructor(
             appUpdater.checkForUpdates(silent = false)
         }
     }
+
+    private data class CoreBundle(
+        val theme: ThemeSettings,
+        val notif: NotificationSettings,
+        val meso: MesocycleEntity?,
+        val msg: String?
+    )
 }

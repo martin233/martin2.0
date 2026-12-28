@@ -48,7 +48,9 @@ import com.martin.fitness.domain.CardioSessionType
 import com.martin.fitness.domain.DefaultProgramSeed
 import com.martin.fitness.domain.LandingSymmetry
 import com.martin.fitness.domain.PlyoContactStatus
-import com.martin.fitness.domain.TendonStatus
+import com.martin.fitness.domain.PlyoLandingFeel
+import com.martin.fitness.domain.PlyoMode
+import com.martin.fitness.domain.PlyoSimplifiedMapper
 import com.martin.fitness.domain.TrainingCalculators
 import com.martin.fitness.ui.components.AdaptiveSegmentedTabs
 import com.martin.fitness.ui.components.AdaptiveSwitch
@@ -248,20 +250,15 @@ private fun PlyoPrimerLogCard(
     val wave = TrainingCalculators.weekWaveSpec(activeWeek)
     val contacts = TrainingCalculators.evaluatePlyoContacts(entry.plyoSets, entry.plyoReps)
 
-    val isDepthMode = entry.modality == PLYO_MODE_DEPTH_BOX ||
-        (entry.modality != PLYO_MODE_BOX_JUMP && (entry.dropHeightCm ?: 0) > 0)
-    val modeOptions = listOf(PLYO_MODE_BOX_JUMP, PLYO_MODE_DEPTH_BOX)
-    val modeIndex = if (isDepthMode) 1 else 0
+    val currentMode = PlyoSimplifiedMapper.resolveMode(entry.modality, entry.dropHeightCm)
+    val isDepthMode = currentMode == PlyoMode.DEPTH_TO_BOX
+    val modeOptions = PlyoMode.entries.map { it.label }
+    val modeIndex = PlyoMode.entries.indexOf(currentMode).coerceAtLeast(0)
 
-    val landingFeelOptions = listOf("Crisp", "Sloppy", "Stop / Sore")
-    val landingFeelIndex = when {
-        entry.landingSymmetry == LandingSymmetry.TA_DAM_STOP ||
-            entry.tendonStatus == TendonStatus.SORE_STOP -> 2
-        entry.landingSymmetry == LandingSymmetry.SLIGHT_DRIFT ||
-            entry.tendonStatus == TendonStatus.MILD_STIFFNESS -> 1
-        else -> 0
-    }
-    val isStopSelected = landingFeelIndex == 2
+    val currentFeel = PlyoSimplifiedMapper.resolveLandingFeel(entry.landingSymmetry, entry.tendonStatus)
+    val landingFeelOptions = PlyoLandingFeel.entries.map { it.label }
+    val landingFeelIndex = PlyoLandingFeel.entries.indexOf(currentFeel).coerceAtLeast(0)
+    val isStopSelected = currentFeel == PlyoLandingFeel.STOP_SORE
 
     var dropText by remember(entry.id, entry.dropHeightCm) {
         mutableStateOf(entry.dropHeightCm?.takeIf { it > 0 }?.toString() ?: "")
@@ -341,23 +338,16 @@ private fun PlyoPrimerLogCard(
             options = modeOptions,
             selectedIndex = modeIndex,
             onSelectedChange = { idx ->
-                val depth = idx == 1
-                if (depth) {
-                    onUpdate(
-                        entry.copy(
-                            modality = PLYO_MODE_DEPTH_BOX,
-                            dropHeightCm = entry.dropHeightCm?.takeIf { it > 0 }
-                        )
-                    )
-                } else {
+                val selectedMode = PlyoMode.entries.getOrNull(idx) ?: return@AdaptiveSegmentedTabs
+                if (selectedMode == PlyoMode.BOX_JUMP) {
                     dropText = ""
-                    onUpdate(
-                        entry.copy(
-                            modality = PLYO_MODE_BOX_JUMP,
-                            dropHeightCm = 0
-                        )
-                    )
                 }
+                onUpdate(
+                    entry.copy(
+                        modality = selectedMode.label,
+                        dropHeightCm = PlyoSimplifiedMapper.dropHeightForMode(selectedMode, entry.dropHeightCm)
+                    )
+                )
             }
         )
 
@@ -371,7 +361,7 @@ private fun PlyoPrimerLogCard(
                     onValueChange = { raw ->
                         val clean = raw.filter { it.isDigit() }
                         dropText = clean
-                        onUpdate(entry.copy(modality = PLYO_MODE_DEPTH_BOX, dropHeightCm = clean.toIntOrNull()))
+                        onUpdate(entry.copy(modality = PlyoMode.DEPTH_TO_BOX.label, dropHeightCm = clean.toIntOrNull()))
                     },
                     placeholder = "cm",
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -471,13 +461,10 @@ private fun PlyoPrimerLogCard(
             options = landingFeelOptions,
             selectedIndex = landingFeelIndex,
             onSelectedChange = { idx ->
-                val (symmetry, tendon) = when (idx) {
-                    2 -> LandingSymmetry.TA_DAM_STOP to TendonStatus.SORE_STOP
-                    1 -> LandingSymmetry.SLIGHT_DRIFT to TendonStatus.MILD_STIFFNESS
-                    else -> LandingSymmetry.CRISP_BUM to TendonStatus.FRESH
-                }
+                val feel = PlyoLandingFeel.entries.getOrNull(idx) ?: return@AdaptiveSegmentedTabs
+                val (symmetry, tendon) = PlyoSimplifiedMapper.toDbFields(feel)
                 haptics.performHapticFeedback(
-                    if (idx == 2) HapticFeedbackType.LongPress else HapticFeedbackType.TextHandleMove
+                    if (feel == PlyoLandingFeel.STOP_SORE) HapticFeedbackType.LongPress else HapticFeedbackType.TextHandleMove
                 )
                 onUpdate(entry.copy(landingSymmetry = symmetry, tendonStatus = tendon))
             }
@@ -514,9 +501,6 @@ private fun PlyoPrimerLogCard(
         }
     }
 }
-
-private const val PLYO_MODE_BOX_JUMP = "Box Jump"
-private const val PLYO_MODE_DEPTH_BOX = "Depth → Box"
 
 @Composable
 private fun Zone2LogCard(

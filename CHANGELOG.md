@@ -3,6 +3,21 @@
 All notable changes to **Martin 2.0** (`com.martin.fitness`) are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.7.0] - 2026-12-28
+
+### Added & Changed
+- **Android 16 / ColorOS Live Pill & Lockscreen Notifications (`compileSdk = 36`, `targetSdk = 36`, `androidx.core:core-ktx:1.17.0`):**
+  - Added `POST_PROMOTED_NOTIFICATIONS` permission and a dedicated `IMPORTANCE_DEFAULT` silent live channel (`martin_live_workout_channel`) meeting every Android 16 promoted ongoing requirement (`setOngoing(true)`, `setRequestPromotedOngoing(true)` + `"android.requestPromotedOngoing"`, `NotificationCompat.ProgressStyle`, `VISIBILITY_PUBLIC` / `VISIBILITY_PRIVATE`, zero `RemoteViews`/`colorized`/`groupSummary`, and `setDeleteIntent` dismissal respect).
+  - Coordinated **Resting Mode** (`Rest · <Exercise>`, live countdown chronometer with `-15s`, `+15s`, `Skip` actions & coarse ~5s `ProgressStyle` updates) and **Active Workout Mode** (`<DayTitle>`, live elapsed chronometer, `X/18 sets · Next: <Exercise>`, `ProgressStyle` completion bar & `Open` action) through one unified live pill with zero competing notifications.
+  - Omitted `setShortCriticalText` whenever `setUsesChronometer(true)` is actively ticking so status-bar and lockscreen pills show the live ticking clock (falling back to `"Paused"` only when paused), guarded `startForeground(..., FOREGROUND_SERVICE_TYPE_SPECIAL_USE)` against `ForegroundServiceStartNotAllowedException` with direct `notify()` fallback, and wired clean teardown on `Save & End Workout` and `Cancel & Clear Workout`.
+  - Added **`Test Live Pill (15s)`** with live API 36+ `hasPromotableCharacteristics()` + `canPostPromotedNotifications()` diagnostics.
+- **Reworked ColorOS 17 `SettingsScreen` (5 Grouped Preference Sections):**
+  - Replaced bulky stacked cards with 5 scannable ColorOS-contoured preference groups (`Live Pill & Notifications` with DataStore toggles & auto-refreshing permission/promotion status, `Appearance & Display`, `Training & Mesocycle`, `Backup & Export`, and `App Updates & About` with an expandable `Advanced: GitHub Token` row) and edge-to-edge inset safety under `targetSdk = 36`.
+- **Verified Sheet Contrast, Update UI & Simplified Plyo Mapper:**
+  - Extracted pure Kotlin `PlyoSimplifiedMapper` for `Box Jump` (`dropCm = 0`) vs `Depth → Box` and `Landing & Feel` (`Crisp` · `Sloppy` · `Stop / Sore`) mapping with full unit test coverage alongside `LiveNotificationContentCalculatorTest`.
+  - Zero Room database schema changes (stays on Room `v6`).
+- Bumped version metadata to `versionCode = 20` and `versionName = "1.7.0"`.
+
 ## [1.6.1] - 2026-12-28
 
 ### Fixed & Polished
