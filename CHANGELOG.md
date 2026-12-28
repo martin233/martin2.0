@@ -3,6 +3,14 @@
 All notable changes to **Martin 2.0** (`com.martin.fitness`) are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.9.2] - 2026-12-28
+
+### Changed
+- **Redesigned Adaptive App Icon (`ic_launcher_foreground.xml`, `ic_launcher_background.xml`, `ic_launcher_monochrome.xml`):**
+  - Replaced the launcher icon with a layered **3D faceted platinum "M"** in the foreground, a rising **luminous gradient stock-green trendline arrow** behind it, and a slanted **`V2`** emblem nestled in the chamfered lower-right pocket with an emerald accent bar.
+  - Updated the obsidian background with subtle linear/radial emerald lighting and matched the Android 13–16 **Themed Monochrome** icon layer with zero overlap inside the 66dp circular safe zone.
+- Bumped version metadata to `versionCode = 25` and `versionName = "1.9.2"`.
+
 ## [1.9.1] - 2026-12-28
 
 ### Fixed
