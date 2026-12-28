@@ -98,6 +98,7 @@ import com.martin.fitness.ui.components.AdaptiveCheckbox
 import com.martin.fitness.ui.components.AdaptiveSwitch
 import com.martin.fitness.ui.components.AdaptiveTabScaffold
 import com.martin.fitness.ui.components.CompactNumberPillField
+import com.martin.fitness.ui.components.IrisSetCheckButton
 import com.martin.fitness.ui.components.MartinCard
 import com.martin.fitness.ui.components.SemanticBadge
 import com.martin.fitness.ui.components.WeekWaveBanner
@@ -383,6 +384,7 @@ private fun TodayExerciseCard(
     }
 
     val isCollapsed = item.isAllCompleted && !manuallyExpanded
+    val isDark = LocalIsDarkTheme.current
     val weightStepKg = exercise.weightStepKg.takeIf { it > 0.0 } ?: 2.5
 
     val restLabel = if (exercise.topSetRestSeconds != null) {
@@ -391,10 +393,17 @@ private fun TodayExerciseCard(
         "${exercise.restSeconds}s rest"
     }
 
+    val completedCardTint = if (item.isAllCompleted) {
+        semantics.optimalGreen.copy(alpha = if (isDark) 0.18f else 0.13f)
+    } else {
+        Color.Unspecified
+    }
+
     MartinCard(
         modifier = Modifier.animateContentSize(),
+        containerColor = completedCardTint,
         borderColor = when {
-            isCollapsed -> semantics.optimalGreen.copy(alpha = 0.55f)
+            item.isAllCompleted -> semantics.optimalGreen.copy(alpha = 0.55f)
             exercise.isTopSetAnchor -> semantics.topSetAmber.copy(alpha = 0.65f)
             exercise.supersetGroup != null -> semantics.supersetIndigo.copy(alpha = 0.6f)
             else -> MaterialTheme.colorScheme.outlineVariant
@@ -411,38 +420,26 @@ private fun TodayExerciseCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.CheckCircle,
-                        contentDescription = "Exercise completed",
-                        tint = semantics.optimalGreen,
-                        modifier = Modifier.size(20.dp)
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = exercise.name,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (style.isColorOsFluid) IrisTheme.colors.content else MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = exercise.name,
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (style.isColorOsFluid) IrisTheme.colors.content else MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = buildString {
-                                append("${item.completedSetCount}/${item.effectiveSetCount}")
-                                if (item.bestTodaySummary != null) {
-                                    append(" · Best: ${item.bestTodaySummary}")
-                                }
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (style.isColorOsFluid) IrisTheme.colors.contentSecondary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1
-                        )
-                    }
+                    Text(
+                        text = buildString {
+                            append("${item.completedSetCount}/${item.effectiveSetCount}")
+                            if (item.bestTodaySummary != null) {
+                                append(" · Best: ${item.bestTodaySummary}")
+                            }
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (style.isColorOsFluid) IrisTheme.colors.contentSecondary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
+                    )
                 }
                 Icon(
                     imageVector = Icons.Rounded.ExpandMore,
@@ -930,7 +927,7 @@ private fun TodayExerciseCard(
                 textAlign = TextAlign.Center,
                 modifier = Modifier.weight(0.85f)
             )
-            Spacer(Modifier.width(32.dp))
+            Spacer(Modifier.width(40.dp))
         }
 
         // Set Rows
@@ -1211,15 +1208,10 @@ private fun SetInputRow(
                     highlighted = isRowFocused && focusedField == SetInputField.RIR,
                     modifier = Modifier.weight(0.85f)
                 )
-                Box(
-                    modifier = Modifier.size(32.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    AdaptiveCheckbox(
-                        checked = row.isCompleted,
-                        onCheckedChange = onToggleCompleted
-                    )
-                }
+                IrisSetCheckButton(
+                    checked = row.isCompleted,
+                    onCheckedChange = onToggleCompleted
+                )
             }
 
             // Contextual quick-stepper bar (Weight/Reps with step toggle, or 1-tap RIR 0..4 pills when RIR is focused)

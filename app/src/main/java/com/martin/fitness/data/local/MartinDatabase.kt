@@ -15,7 +15,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         BodyRecoveryLogEntity::class,
         PostLegFlushLogEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -35,6 +35,32 @@ abstract class MartinDatabase : RoomDatabase() {
                 )
                 db.execSQL(
                     "ALTER TABLE exercise_plans ADD COLUMN machineNote TEXT NOT NULL DEFAULT ''"
+                )
+            }
+        }
+
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "UPDATE exercise_plans SET " +
+                        "name = '65° Smith Machine Shoulder Press', " +
+                        "setupCue = 'Set bench near 65° (one notch below vertical) centered under Smith bar so it tracks just in front of chin/upper chest. Grip slightly wider than shoulders with stacked wrists, elbows angled ~30° forward in the scapular plane, and press smoothly without lumbar arch.', " +
+                        "swapAlternativesPipe = 'High-Incline Shoulder Press 65° (Machine)|Seated Dumbbell Shoulder Press 65°|Plate-Loaded Converging Overhead Press' " +
+                        "WHERE id = 102 AND name = 'High-Incline Shoulder Press 65° (Machine)'"
+                )
+                db.execSQL(
+                    "UPDATE exercise_plans SET " +
+                        "name = 'Dual-Cable Chest Fly', " +
+                        "setupCue = 'Set dual pulleys at mid-chest height (seated on upright bench or staggered standing stance). Keep chest proud with a slight fixed elbow bend, sweep inner biceps together across mid-sternum, and pause briefly in the deep lengthened stretch.', " +
+                        "swapAlternativesPipe = 'Pec Deck Fly (Machine)|Converging Pec Fly Machine' " +
+                        "WHERE id = 103 AND name = 'Pec Deck Fly (Machine)'"
+                )
+                db.execSQL(
+                    "UPDATE exercise_plans SET " +
+                        "name = 'Cross-Body Dual-Cable Rear Delt Fly', " +
+                        "setupCue = 'Set dual pulleys at shoulder height and grab opposite bare cables/cuffs (left hand right cable, right hand left cable). Step back into tension, keep scapulae quiet (avoid hard pinching), and sweep arms out & back along a ~45° rear-delt line until humerus aligns with torso.', " +
+                        "swapAlternativesPipe = 'Reverse Pec Deck Neutral Grip|Chest-Supported Rear Delt Machine Fly' " +
+                        "WHERE id = 204 AND name = 'Reverse Pec Deck Neutral Grip'"
                 )
             }
         }

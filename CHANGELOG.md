@@ -3,6 +3,17 @@
 All notable changes to **Martin 2.0** (`com.martin.fitness`) are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.6] - 2026-12-28
+
+### Changed & Polished
+- **Program Swaps (`DefaultProgramSeed` + Room `MIGRATION_2_3`):**
+  - Switched `High-Incline Shoulder Press 65° (Machine)` → **`65° Smith Machine Shoulder Press`** (Mon Push).
+  - Switched `Pec Deck Fly (Machine)` → **`Dual-Cable Chest Fly`** (Mon Push) and `Reverse Pec Deck Neutral Grip` → **`Cross-Body Dual-Cable Rear Delt Fly`** (Tue Pull).
+  - Added Room `version = 3` (`MIGRATION_2_3`) so existing installs update those 3 slots automatically without losing any logged sets.
+- **Translucent Green Completed Cards (`Today`):** Completed exercise cards now tint smoothly with translucent `optimalGreen` (`18%` alpha in dark / `13%` in light) matching Iris's surface transparency instead of displaying a small green check icon.
+- **Tactile `40.dp` Iris Set-Check Button (`Today`):** Replaced the small checkbox on set rows with a `40.dp × 40.dp` `IrisSetCheckButton` squircle matching the exact height & corner radius of the `kg / Reps / RIR` pills, with Iris `touchMotion`, `touchGlow`, `IrisHaptic.Selection`, and a smooth spring transition to `optimalGreen` when checked.
+- Bumped version metadata to `versionCode = 11` and `versionName = "1.2.6"`.
+
 ## [1.2.5] - 2026-12-28
 
 ### Added & Improved
@@ -116,6 +127,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - 4-tab gym UX (`Today`, `Cardio & Plyo`, `PRs & Volume`, `Plan & Cues`) featuring one-handed `-2.5/+2.5 kg` and `-1/+1 rep` quick-steppers, 1-tap **Fill Last Week**, Exercise History bottom sheet with 1RM trend sparkline, automatic Epley 1RM `PR` badges, Wed Plyo `ta-dam STOP` red alert gate, drift-free foreground chronometer `RestTimerService`, 5-Anchor Compose `Canvas` chart, 15-Muscle audit, 12-week skip-proof body log, `Keep Screen Awake` toggle, and SAF JSON Backup Export/Import.
 - Athletic obsidian/emerald Adaptive Icon (with monochrome themed layer), Android 12+ `core-splashscreen`, and R8-minified release packaging.
 
+[1.2.6]: https://github.com/martin233/martin2.0/compare/v1.2.5...v1.2.6
 [1.2.5]: https://github.com/martin233/martin2.0/compare/v1.2.4...v1.2.5
 [1.2.4]: https://github.com/martin233/martin2.0/compare/v1.2.3...v1.2.4
 [1.2.3]: https://github.com/martin233/martin2.0/compare/v1.2.1...v1.2.3

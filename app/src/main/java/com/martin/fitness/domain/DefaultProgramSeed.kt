@@ -169,14 +169,14 @@ object DefaultProgramSeed {
             id = 102L,
             dayOfWeek = 1,
             orderIndex = 2,
-            name = "High-Incline Shoulder Press 65° (Machine)",
+            name = "65° Smith Machine Shoulder Press",
             muscleGroup = MuscleGroup.FRONT_DELTS,
             setsCount = 2,
             repRangeLabel = "2×8–10",
             restSeconds = 120,
-            setupCue = "Set back pad near 65° (slightly off vertical) to align with the scapular plane (~30° forward of torso). Lower to ear/chin level with stacked wrists and drive up without lumbar hyperextension.",
+            setupCue = "Set bench near 65° (one notch below vertical) centered under Smith bar so it tracks just in front of chin/upper chest. Grip slightly wider than shoulders with stacked wrists, elbows angled ~30° forward in the scapular plane, and press smoothly without lumbar arch.",
             swapAlternatives = listOf(
-                "65° Smith Machine Shoulder Press",
+                "High-Incline Shoulder Press 65° (Machine)",
                 "Seated Dumbbell Shoulder Press 65°",
                 "Plate-Loaded Converging Overhead Press"
             )
@@ -185,15 +185,15 @@ object DefaultProgramSeed {
             id = 103L,
             dayOfWeek = 1,
             orderIndex = 3,
-            name = "Pec Deck Fly (Machine)",
+            name = "Dual-Cable Chest Fly",
             muscleGroup = MuscleGroup.CHEST,
             setsCount = 3,
             repRangeLabel = "3×10–12",
             isLengthenedPartialsEligible = true,
             restSeconds = 90,
-            setupCue = "Seat height so handles sit at mid-chest height. Keep chest proud, slight fixed elbow bend, sweep inner biceps together rather than clapping hands; pause briefly in the deep stretch.",
+            setupCue = "Set dual pulleys at mid-chest height (seated on upright bench or staggered standing stance). Keep chest proud with a slight fixed elbow bend, sweep inner biceps together across mid-sternum, and pause briefly in the deep lengthened stretch.",
             swapAlternatives = listOf(
-                "Seated Dual-Cable Mid-Chest Fly",
+                "Pec Deck Fly (Machine)",
                 "Converging Pec Fly Machine"
             )
         ),
@@ -298,15 +298,15 @@ object DefaultProgramSeed {
             id = 204L,
             dayOfWeek = 2,
             orderIndex = 4,
-            name = "Reverse Pec Deck Neutral Grip",
+            name = "Cross-Body Dual-Cable Rear Delt Fly",
             muscleGroup = MuscleGroup.REAR_DELTS,
             setsCount = 3,
             repRangeLabel = "3×12–15",
             isLengthenedPartialsEligible = true,
             restSeconds = 60,
-            setupCue = "Set seat so handles align slightly below shoulder height, neutral palms-in grip. Keep scapulae quiet (avoid hard pinching) and sweep arms back in a wide arc until humerus aligns with torso.",
+            setupCue = "Set dual pulleys at shoulder height and grab opposite bare cables/cuffs (left hand right cable, right hand left cable). Step back into tension, keep scapulae quiet (avoid hard pinching), and sweep arms out & back along a ~45° rear-delt line until humerus aligns with torso.",
             swapAlternatives = listOf(
-                "Cross-Body Dual-Cable Rear Delt Fly",
+                "Reverse Pec Deck Neutral Grip",
                 "Chest-Supported Rear Delt Machine Fly"
             )
         ),

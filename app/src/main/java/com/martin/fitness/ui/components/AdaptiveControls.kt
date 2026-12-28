@@ -1,5 +1,7 @@
 package com.martin.fitness.ui.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -17,6 +19,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -49,11 +52,14 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.martin.fitness.ui.theme.LocalAppStyle
 import com.martin.fitness.ui.theme.LocalIsDarkTheme
+import com.martin.fitness.ui.theme.LocalSemanticColors
 import dev.irisui.buttons.IconButtonStyle
 import dev.irisui.buttons.IrisIconButton
+import dev.irisui.core.IrisIcon
 import dev.irisui.core.IrisText
 import dev.irisui.core.IrisTheme
 import dev.irisui.effects.GlassDefaults
+import dev.irisui.effects.IrisHaptic
 import dev.irisui.effects.TouchDragAxes
 import dev.irisui.effects.glass
 import dev.irisui.effects.irisClickable
@@ -154,6 +160,71 @@ fun AdaptiveCheckbox(
             onCheckedChange = onCheckedChange,
             modifier = modifier,
             enabled = enabled
+        )
+    }
+}
+
+/**
+ * Tactile 40.dp Iris squircle set-completion button matching the exact height and corner radius
+ * of `CompactNumberPillField` for effortless one-handed gym tapping.
+ */
+@Composable
+fun IrisSetCheckButton(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val style = LocalAppStyle.current
+    val semantics = LocalSemanticColors.current
+    if (!style.isColorOsFluid) {
+        Checkbox(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            modifier = modifier
+        )
+        return
+    }
+
+    val colors = IrisTheme.colors
+    val shape = IrisTheme.shapes.small
+    val bg by animateColorAsState(
+        targetValue = if (checked) semantics.optimalGreen else colors.field,
+        animationSpec = spring(dampingRatio = 0.85f, stiffness = 420f),
+        label = "setCheckBg"
+    )
+    val iconTint by animateColorAsState(
+        targetValue = if (checked) Color.White else colors.contentTertiary,
+        animationSpec = spring(dampingRatio = 0.85f, stiffness = 420f),
+        label = "setCheckTint"
+    )
+
+    Box(
+        modifier = modifier
+            .size(40.dp)
+            .touchMotion(
+                shape = shape,
+                dragAxes = TouchDragAxes.None,
+                claimAxes = TouchDragAxes.None,
+                highlightAlpha = 0f
+            )
+            .clip(shape)
+            .background(bg)
+            .then(
+                if (!checked) Modifier.border(1.dp, colors.contentTertiary.copy(alpha = 0.55f), shape)
+                else Modifier
+            )
+            .touchGlow(strength = 0.22f, radius = 64.dp)
+            .irisClickable(
+                onClick = { onCheckedChange(!checked) },
+                haptic = IrisHaptic.Selection
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        IrisIcon(
+            imageVector = Icons.Rounded.Check,
+            contentDescription = if (checked) "Set completed" else "Mark set complete",
+            tint = iconTint,
+            size = 20.dp
         )
     }
 }
