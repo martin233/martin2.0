@@ -3,6 +3,21 @@
 All notable changes to **Martin 2.0** (`com.martin.fitness`) are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] - 2026-12-28
+
+### Added
+- **Sticky ColorOS 17 Live Alert Rest Timer:** Moved the active rest timer out of the top of the `Today` list into a persistent floating dark-glossy ColorOS 17 Live Alert capsule (`FloatingRestTimerOverlay`) docked smoothly above the floating bottom bar, keeping countdown controls (`-15s`, `Pause/Resume`, `+15s`, `Dismiss`) reachable from any scroll position or tab.
+- **Lock-Screen Rest Timer Pause & Completion Alert:** Added a `Pause/Resume` action to `RestTimerService`'s ongoing lock-screen notification and a dedicated high-priority **"Rest Complete"** alert notification channel (`IMPORTANCE_HIGH` with vibration) when the countdown reaches `0:00`.
+- **1-Tap Machine Swap Chips (`Today`):** Surfaced each exercise's `swapAlternatives` as ColorOS elastic pill chips inside the expandable `(i)` cue card so you can swap a busy machine in place without leaving your workout (preserving the original exercise in the swap list).
+- **1-Tap Week 7 Deload Fill (`-15%`):** Added a 1-tap **`-15%`** (`Fill Deload`) action on `Today` exercises during Week 7 that atomically fills uncompleted sets with `-15%` deload weights rounded to the nearest `2.5 kg`.
+- **Planned vs. Completed Volume Audit Toggle (`PRs & Volume`):** Added a ColorOS segmented pill toggle (**Planned Split** | **Completed (W#)**) inside the 15-Muscle Weekly Set Audit card to inspect actual completed sets for the active week against optimal bounds.
+- **Optional Multi-PC Release Keystore:** Added git-ignored `keystore.properties` support in `app/build.gradle.kts` (with automatic `debug` keystore fallback) for consistent release signing across multiple PCs.
+
+### Improved
+- **Targeted History Queries & Atomic Batch Writes:** Replaced full-table `observeAllLoggedSets()` on `Today` with `observeHistoryForExercises(exerciseIds)` and batched multi-set fills (`Fill Sets`, `Last Wk`, `Deload -15%`) inside a single Room `withTransaction`.
+- **Developer & ADB Documentation:** Consolidated `README.md`, added ADB USB debugging and multi-PC keystore notes to `docs/DEVELOPMENT.md`, updated JDK (`17/21`) and SDK build-tools (`34.0.0`) prerequisites, and added Keep a Changelog comparison links.
+- Bumped version metadata to `versionCode = 6` and `versionName = "1.2.0"`.
+
 ## [1.1.3] - 2026-12-28
 
 ### Polished
@@ -63,6 +78,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - 4-tab gym UX (`Today`, `Cardio & Plyo`, `PRs & Volume`, `Plan & Cues`) featuring one-handed `-2.5/+2.5 kg` and `-1/+1 rep` quick-steppers, 1-tap **Fill Last Week**, Exercise History bottom sheet with 1RM trend sparkline, automatic Epley 1RM `PR` badges, Wed Plyo `ta-dam STOP` red alert gate, drift-free foreground chronometer `RestTimerService`, 5-Anchor Compose `Canvas` chart, 15-Muscle audit, 12-week skip-proof body log, `Keep Screen Awake` toggle, and SAF JSON Backup Export/Import.
 - Athletic obsidian/emerald Adaptive Icon (with monochrome themed layer), Android 12+ `core-splashscreen`, and R8-minified release packaging.
 
+[1.2.0]: https://github.com/martin233/martin2.0/compare/v1.1.3...v1.2.0
 [1.1.3]: https://github.com/martin233/martin2.0/compare/v1.1.2...v1.1.3
 [1.1.2]: https://github.com/martin233/martin2.0/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/martin233/martin2.0/compare/v1.1.0...v1.1.1
