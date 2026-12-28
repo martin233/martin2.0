@@ -3,6 +3,18 @@
 All notable changes to **Martin 2.0** (`com.martin.fitness`) are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.8.0] - 2026-12-28
+
+### Added
+- **Unfinished Workout Inactivity Reminder (`WorkManager`, Zero Room Schema Changes):**
+  - Added DataStore preferences (`unfinishedWorkoutReminderEnabled = true`, `unfinishedWorkoutTimeoutMinutes = 30` with `20m / 30m / 45m / 60m` pills) and separated `lastSetLoggedEpochMs` from `reminderAnchorEpochMs` so tapping **`Still Training (+Xm)`** pushes out the next reminder without inflating suggested finish duration.
+  - Added battery-safe `UnfinishedWorkoutReminderWorker` (standard `CoroutineWorker` with Hilt `@EntryPoint`) and `UnfinishedWorkoutReminderScheduler` (`ExistingWorkPolicy.REPLACE`, unique work `"martin_unfinished_workout_reminder"`) posting high-priority alert notifications on a dedicated `martin_workout_reminder_channel` (separate from the silent Live Pill channel) while suppressing only for an actively ticking rest timer.
+  - **Smart Finish Review Handoff:** Tapping the reminder or **`Finish Workout`** opens `Today` (waiting on cold start until the matching week/day exercises load so tonnage/sets are never `0/0`) and launches `SessionWrapUpSheet` pre-filled with the suggested duration from your last logged set (`"Suggested from last logged set"`, still fully editable via `-5m / -1m / numeric / +1m / +5m`).
+  - **`Still Training (+Xm)` Action (`WorkoutReminderActionReceiver`):** Dismisses the reminder, updates the snooze anchor, and reschedules `WorkManager` cleanly with `pendingResult.finish()` inside `finally`.
+  - **Settings Controls:** Added `Unfinished Workout Reminder` switch + `20m · 30m · 45m · 60m` single-line ColorOS pill selector inside `Settings` → **Live Pill & Notifications** (rescheduling active workouts using exact remaining inactivity time).
+- Zero Room database schema changes (remains on Room `v6`).
+- Bumped version metadata to `versionCode = 21` and `versionName = "1.8.0"`.
+
 ## [1.7.0] - 2026-12-28
 
 ### Added & Changed

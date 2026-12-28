@@ -107,6 +107,7 @@ import com.martin.fitness.domain.SessionStatsCalculator
 import com.martin.fitness.domain.TrainingCalculators
 import com.martin.fitness.domain.WorkoutSessionLifecycle
 import com.martin.fitness.domain.WorkoutSessionPhase
+import com.martin.fitness.ui.PendingFinishReviewRequest
 import kotlinx.coroutines.delay
 import com.martin.fitness.ui.components.AdaptiveBottomSheet
 import com.martin.fitness.ui.components.AdaptiveCheckbox
@@ -135,6 +136,8 @@ fun TodayScreen(
     selectedDayOfWeek: Int,
     isManualDayOverride: Boolean,
     keepScreenAwake: Boolean,
+    pendingFinishReview: PendingFinishReviewRequest? = null,
+    onConsumePendingFinishReview: () -> Unit = {},
     onResetDayToToday: () -> Unit,
     onSelectDay: (Int) -> Unit,
     onOpenCardioTab: () -> Unit,
@@ -155,12 +158,41 @@ fun TodayScreen(
     val view = LocalView.current
 
     var showWrapUpSheet by remember { mutableStateOf(false) }
+    var wrapUpSuggestedMinutesOverride by remember { mutableStateOf<Int?>(null) }
+    var wrapUpDurationCaption by remember { mutableStateOf<String?>(null) }
     var showSessionMenuSheet by remember { mutableStateOf(false) }
     var showCancelConfirmDialog by remember { mutableStateOf(false) }
     LaunchedEffect(wrapUpAutoOpenEvent) {
         if (wrapUpAutoOpenEvent != null) {
+            wrapUpSuggestedMinutesOverride = null
+            wrapUpDurationCaption = null
             showWrapUpSheet = true
             viewModel.consumeWrapUpAutoOpen()
+        }
+    }
+
+    // Cold-start safe handoff from the Unfinished Workout Reminder notification:
+    // Wait until TodayUiState has fully loaded the matching (week, day) and exercises
+    // before opening SessionWrapUpSheet so tonnage & completed sets are never 0/0.
+    LaunchedEffect(
+        pendingFinishReview,
+        state.isLoading,
+        state.mesocycle?.id,
+        state.activeWeek,
+        state.selectedDayOfWeek,
+        state.exercises.size
+    ) {
+        val req = pendingFinishReview ?: return@LaunchedEffect
+        val ready = !state.isLoading &&
+            state.mesocycle != null &&
+            state.activeWeek == req.targetWeek &&
+            state.selectedDayOfWeek == req.targetDayOfWeek &&
+            state.exercises.isNotEmpty()
+        if (ready) {
+            wrapUpSuggestedMinutesOverride = req.suggestedDurationMinutes
+            wrapUpDurationCaption = if (req.fromInactivityReminder) "Suggested from last logged set" else null
+            showWrapUpSheet = true
+            onConsumePendingFinishReview()
         }
     }
 
@@ -303,8 +335,16 @@ fun TodayScreen(
                             completedSets = completedDaySets,
                             totalSets = totalDaySets,
                             onStartWorkout = viewModel::startWorkout,
-                            onFinishClick = { showWrapUpSheet = true },
-                            onOpenCompletedSummary = { showWrapUpSheet = true },
+                            onFinishClick = {
+                                wrapUpSuggestedMinutesOverride = null
+                                wrapUpDurationCaption = null
+                                showWrapUpSheet = true
+                            },
+                            onOpenCompletedSummary = {
+                                wrapUpSuggestedMinutesOverride = null
+                                wrapUpDurationCaption = null
+                                showWrapUpSheet = true
+                            },
                             onOpenMenu = { showSessionMenuSheet = true }
                         )
                     }
@@ -531,18 +571,28 @@ fun TodayScreen(
         completedSets = completedDaySets,
         totalSets = totalDaySets,
         proposedDurationSeconds = liveElapsedSeconds.coerceAtLeast(60),
+        suggestedDurationMinutesOverride = wrapUpSuggestedMinutesOverride,
+        durationSuggestionCaption = wrapUpDurationCaption,
         totalTonnageKg = liveTonnageKg,
         previousWeekTonnageKg = state.previousWeekSessionTonnageKg,
         exercises = state.exercises,
         onSaveAndEnd = { editedMinutes ->
             viewModel.finishWorkout(editedMinutes)
             showWrapUpSheet = false
+            wrapUpSuggestedMinutesOverride = null
+            wrapUpDurationCaption = null
         },
         onUpdateCompletedDuration = { editedMinutes ->
             viewModel.updateSessionDurationMinutes(editedMinutes)
             showWrapUpSheet = false
+            wrapUpSuggestedMinutesOverride = null
+            wrapUpDurationCaption = null
         },
-        onDismiss = { showWrapUpSheet = false }
+        onDismiss = {
+            showWrapUpSheet = false
+            wrapUpSuggestedMinutesOverride = null
+            wrapUpDurationCaption = null
+        }
     )
 
     SessionActionMenuSheet(
@@ -3558,6 +3608,8 @@ private fun SessionWrapUpSheet(
     completedSets: Int,
     totalSets: Int,
     proposedDurationSeconds: Int,
+    suggestedDurationMinutesOverride: Int? = null,
+    durationSuggestionCaption: String? = null,
     totalTonnageKg: Double,
     previousWeekTonnageKg: Double?,
     exercises: List<TodayExerciseUiItem>,
@@ -3568,9 +3620,9 @@ private fun SessionWrapUpSheet(
     val style = LocalAppStyle.current
     val semantics = LocalSemanticColors.current
 
-    val initialMinutes = ((proposedDurationSeconds + 30) / 60).coerceIn(1, 240)
-    var editedMinutes by remember(visible) { mutableStateOf(initialMinutes) }
-    var minutesInputText by remember(visible) { mutableStateOf(initialMinutes.toString()) }
+    val initialMinutes = (suggestedDurationMinutesOverride ?: ((proposedDurationSeconds + 30) / 60)).coerceIn(1, 240)
+    var editedMinutes by remember(visible, suggestedDurationMinutesOverride) { mutableStateOf(initialMinutes) }
+    var minutesInputText by remember(visible, suggestedDurationMinutesOverride) { mutableStateOf(initialMinutes.toString()) }
 
     fun applyMinutes(next: Int) {
         val clamped = next.coerceIn(1, 240)
@@ -3679,12 +3731,24 @@ private fun SessionWrapUpSheet(
                             tint = accent,
                             modifier = Modifier.size(18.dp)
                         )
-                        Text(
-                            text = "Workout Duration",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = secondaryInk
-                        )
+                        Column {
+                            Text(
+                                text = "Workout Duration",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = secondaryInk
+                            )
+                            if (!durationSuggestionCaption.isNullOrBlank()) {
+                                Text(
+                                    text = durationSuggestionCaption,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = accent,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
                     }
                     Text(
                         text = SessionStatsCalculator.formatDurationShort(editedMinutes * 60),

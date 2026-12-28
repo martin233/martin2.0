@@ -8,6 +8,7 @@ import com.martin.fitness.data.repository.FitnessRepository
 import com.martin.fitness.data.update.AppUpdater
 import com.martin.fitness.data.update.UpdatePreferences
 import com.martin.fitness.ui.notifications.NotificationPreferences
+import com.martin.fitness.ui.notifications.UnfinishedWorkoutReminderScheduler
 import com.martin.fitness.ui.theme.ThemePreferences
 import com.martin.fitness.ui.timer.RestTimerController
 import dagger.Module
@@ -65,10 +66,20 @@ object AppModule {
 
     @Provides
     @Singleton
+    fun provideUnfinishedWorkoutReminderScheduler(
+        @ApplicationContext context: Context,
+        notificationPreferences: NotificationPreferences,
+        repository: FitnessRepository
+    ): UnfinishedWorkoutReminderScheduler =
+        UnfinishedWorkoutReminderScheduler(context, notificationPreferences, repository)
+
+    @Provides
+    @Singleton
     fun provideRestTimerController(
         @ApplicationContext context: Context,
-        notificationPreferences: NotificationPreferences
-    ): RestTimerController = RestTimerController(context, notificationPreferences)
+        notificationPreferences: NotificationPreferences,
+        reminderScheduler: UnfinishedWorkoutReminderScheduler
+    ): RestTimerController = RestTimerController(context, notificationPreferences, reminderScheduler)
 
     @Provides
     @Singleton

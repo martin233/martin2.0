@@ -19,6 +19,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -62,10 +63,12 @@ fun MartinApp(
     themeSettings: ThemeSettings,
     activeWeek: Int,
     manualDayOverride: Int?,
+    pendingFinishReview: PendingFinishReviewRequest? = null,
     updateDownloadState: DownloadState,
     timerState: RestTimerState,
     onSelectDayFromPlan: (Int) -> Unit,
     onResetDayToToday: () -> Unit,
+    onConsumePendingFinishReview: () -> Unit = {},
     onAdjustTimer: (Int) -> Unit,
     onToggleTimerPause: () -> Unit,
     onDismissTimer: () -> Unit,
@@ -110,6 +113,12 @@ fun MartinApp(
         navigateToTab(MainTab.TODAY)
     }
 
+    LaunchedEffect(pendingFinishReview) {
+        if (pendingFinishReview != null) {
+            navigateToTab(MainTab.TODAY)
+        }
+    }
+
     val tabChrome = IrisTabChrome(
         activeWeek = activeWeek,
         currentTab = currentTab,
@@ -134,6 +143,8 @@ fun MartinApp(
                         selectedDayOfWeek = resolvedDay.effectiveDayOfWeek,
                         isManualDayOverride = resolvedDay.isManualOverride,
                         keepScreenAwake = themeSettings.keepScreenAwake,
+                        pendingFinishReview = pendingFinishReview,
+                        onConsumePendingFinishReview = onConsumePendingFinishReview,
                         onResetDayToToday = onResetDayToToday,
                         onSelectDay = selectDayAndOpenToday,
                         onOpenCardioTab = { navigateToTab(MainTab.CARDIO_PLYO) },
@@ -245,6 +256,8 @@ fun MartinApp(
                                 selectedDayOfWeek = resolvedDay.effectiveDayOfWeek,
                                 isManualDayOverride = resolvedDay.isManualOverride,
                                 keepScreenAwake = themeSettings.keepScreenAwake,
+                                pendingFinishReview = pendingFinishReview,
+                                onConsumePendingFinishReview = onConsumePendingFinishReview,
                                 onResetDayToToday = onResetDayToToday,
                                 onSelectDay = selectDayAndOpenToday,
                                 onOpenCardioTab = { navigateToTab(MainTab.CARDIO_PLYO) },

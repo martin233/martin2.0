@@ -10,6 +10,7 @@ import com.martin.fitness.data.update.AppUpdater
 import com.martin.fitness.data.update.DownloadState
 import com.martin.fitness.ui.notifications.NotificationPreferences
 import com.martin.fitness.ui.notifications.NotificationSettings
+import com.martin.fitness.ui.notifications.UnfinishedWorkoutReminderScheduler
 import com.martin.fitness.ui.theme.DarkMode
 import com.martin.fitness.ui.theme.ThemePreferences
 import com.martin.fitness.ui.theme.ThemeSettings
@@ -41,7 +42,8 @@ class SettingsViewModel @Inject constructor(
     private val notificationPreferences: NotificationPreferences,
     private val backupManager: BackupManager,
     private val appUpdater: AppUpdater,
-    private val restTimerController: RestTimerController
+    private val restTimerController: RestTimerController,
+    private val reminderScheduler: UnfinishedWorkoutReminderScheduler
 ) : ViewModel() {
 
     private val statusMessageFlow = MutableStateFlow<String?>(null)
@@ -100,6 +102,24 @@ class SettingsViewModel @Inject constructor(
 
     fun setShowLockscreenDetails(enabled: Boolean) {
         viewModelScope.launch { notificationPreferences.setShowLockscreenDetails(enabled) }
+    }
+
+    fun setUnfinishedWorkoutReminderEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            notificationPreferences.setUnfinishedWorkoutReminderEnabled(enabled)
+            if (enabled) {
+                reminderScheduler.rescheduleIfWorkoutActive()
+            } else {
+                reminderScheduler.cancelReminder(clearActivity = false)
+            }
+        }
+    }
+
+    fun setUnfinishedWorkoutTimeoutMinutes(minutes: Int) {
+        viewModelScope.launch {
+            notificationPreferences.setUnfinishedWorkoutTimeoutMinutes(minutes)
+            reminderScheduler.rescheduleIfWorkoutActive()
+        }
     }
 
     fun triggerTestLivePill() {

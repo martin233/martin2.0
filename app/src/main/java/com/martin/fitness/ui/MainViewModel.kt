@@ -7,6 +7,7 @@ import com.martin.fitness.data.update.AppUpdateRelease
 import com.martin.fitness.data.update.AppUpdater
 import com.martin.fitness.data.update.DownloadState
 import com.martin.fitness.domain.WorkoutSessionLifecycle
+import com.martin.fitness.ui.notifications.UnfinishedWorkoutReminderScheduler
 import com.martin.fitness.ui.theme.DarkMode
 import com.martin.fitness.ui.theme.ThemePreferences
 import com.martin.fitness.ui.theme.ThemeSettings
@@ -25,12 +26,20 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 import javax.inject.Inject
 
+data class PendingFinishReviewRequest(
+    val targetWeek: Int,
+    val targetDayOfWeek: Int,
+    val suggestedDurationMinutes: Int,
+    val fromInactivityReminder: Boolean = true
+)
+
 @HiltViewModel
 class MainViewModel @Inject constructor(
     private val repository: FitnessRepository,
     private val themePreferences: ThemePreferences,
     private val appUpdater: AppUpdater,
-    private val restTimerController: RestTimerController
+    private val restTimerController: RestTimerController,
+    private val reminderScheduler: UnfinishedWorkoutReminderScheduler
 ) : ViewModel() {
 
     init {
@@ -48,6 +57,37 @@ class MainViewModel @Inject constructor(
 
     private val _manualDayOverride = MutableStateFlow<Int?>(null)
     val manualDayOverride: StateFlow<Int?> = _manualDayOverride.asStateFlow()
+
+    private val _pendingFinishReview = MutableStateFlow<PendingFinishReviewRequest?>(null)
+    val pendingFinishReview: StateFlow<PendingFinishReviewRequest?> = _pendingFinishReview.asStateFlow()
+
+    fun handleReminderFinishIntent(
+        weekNumber: Int,
+        dayOfWeek: Int,
+        suggestedDurationMinutes: Int
+    ) {
+        reminderScheduler.dismissReminderNotification()
+        val safeWeek = weekNumber.coerceIn(1, 7)
+        val safeDay = dayOfWeek.coerceIn(1, 7)
+        val safeSuggested = suggestedDurationMinutes.coerceIn(1, 240)
+        selectDayOverride(safeDay)
+        viewModelScope.launch {
+            val activeMeso = repository.observeActiveMesocycle().firstOrNull()
+            if (activeMeso != null && activeMeso.activeWeek != safeWeek) {
+                repository.setActiveWeek(activeMeso.id, safeWeek)
+            }
+            _pendingFinishReview.value = PendingFinishReviewRequest(
+                targetWeek = safeWeek,
+                targetDayOfWeek = safeDay,
+                suggestedDurationMinutes = safeSuggested,
+                fromInactivityReminder = true
+            )
+        }
+    }
+
+    fun consumePendingFinishReview() {
+        _pendingFinishReview.value = null
+    }
 
     fun selectDayOverride(dayOfWeek: Int) {
         val todayDow = LocalDate.now().dayOfWeek.value.coerceIn(1, 7)

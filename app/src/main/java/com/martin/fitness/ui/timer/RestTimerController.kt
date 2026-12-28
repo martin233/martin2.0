@@ -14,6 +14,7 @@ import com.martin.fitness.ui.notifications.LivePillMode
 import com.martin.fitness.ui.notifications.NotificationPreferences
 import com.martin.fitness.ui.notifications.NotificationSettings
 import com.martin.fitness.ui.notifications.TestLivePillState
+import com.martin.fitness.ui.notifications.UnfinishedWorkoutReminderScheduler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -79,6 +80,7 @@ internal object RestTimerClockMath {
 class RestTimerController(
     private val context: Context,
     private val notificationPreferences: NotificationPreferences? = null,
+    private val reminderScheduler: UnfinishedWorkoutReminderScheduler? = null,
     private val elapsedRealtimeProvider: () -> Long = { SystemClock.elapsedRealtime() },
     private val wallClockProvider: () -> Long = { System.currentTimeMillis() }
 ) {
@@ -145,6 +147,9 @@ class RestTimerController(
         launchTicker()
         RestTimerService.clearCompletionAlert(context)
         refreshLiveNotification()
+        if (activeWorkoutState.isActive) {
+            scope.launch { reminderScheduler?.onWorkoutActivityAnchor() }
+        }
     }
 
     fun adjust(deltaSeconds: Int) {
@@ -452,6 +457,9 @@ class RestTimerController(
         // Seamless transition: if an active workout session is live, fall back to Active Workout Live Pill;
         // otherwise tear down the ongoing live pill completely.
         refreshLiveNotification()
+        if (activeWorkoutState.isActive) {
+            scope.launch { reminderScheduler?.onWorkoutActivityAnchor() }
+        }
         if (canPostNotifications()) {
             RestTimerService.postCompletionAlert(context, exerciseName)
         }

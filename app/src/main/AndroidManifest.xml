@@ -50,6 +50,10 @@
         </provider>
 
         <receiver
+            android:name=".ui.notifications.WorkoutReminderActionReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".widget.MartinGlanceWidgetReceiver"
             android:exported="true"
             android:label="Martin 2.0 Today">

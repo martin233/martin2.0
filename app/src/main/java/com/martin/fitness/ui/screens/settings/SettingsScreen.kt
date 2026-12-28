@@ -87,6 +87,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.martin.fitness.BuildConfig
 import com.martin.fitness.data.update.DownloadState
+import com.martin.fitness.domain.UnfinishedWorkoutReminderCalculator
 import com.martin.fitness.ui.components.AdaptiveDialog
 import com.martin.fitness.ui.components.AdaptiveSegmentedTabs
 import com.martin.fitness.ui.components.AdaptiveSwitch
@@ -343,7 +344,60 @@ fun SettingsScreen(
 
                         SettingsGroupDivider()
 
-                        // Row 6: Test Live Pill (15s)
+                        // Row 6: Unfinished Workout Inactivity Reminder
+                        SettingsToggleRow(
+                            icon = Icons.Rounded.NotificationsActive,
+                            iconTint = semantics.topSetAmber,
+                            title = "Unfinished Workout Reminder",
+                            subtitle = "Ping if no set is logged while a session is active",
+                            checked = state.notificationSettings.unfinishedWorkoutReminderEnabled,
+                            onCheckedChange = viewModel::setUnfinishedWorkoutReminderEnabled
+                        )
+
+                        AnimatedVisibility(visible = state.notificationSettings.unfinishedWorkoutReminderEnabled) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp)
+                                    .padding(bottom = 12.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                UnfinishedWorkoutReminderCalculator.TIMEOUT_OPTIONS_MINUTES.forEach { mins ->
+                                    val selected = state.notificationSettings.unfinishedWorkoutTimeoutMinutes == mins
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(36.dp)
+                                            .colorOsInteractiveSurface(
+                                                shape = pillShape,
+                                                backgroundColor = if (selected) accent else fieldBg,
+                                                contourStyle = if (selected) ColorOsContourStyle.ACCENT_PRIMARY else ColorOsContourStyle.RECESSED_PILL,
+                                                motionMode = ColorOsMotionMode.VERTICAL_LIST_SAFE,
+                                                haptic = IrisHaptic.Selection,
+                                                withGlow = true,
+                                                onClick = { viewModel.setUnfinishedWorkoutTimeoutMinutes(mins) }
+                                            ),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = "${mins}m",
+                                            style = MaterialTheme.typography.labelLarge.copy(
+                                                fontWeight = FontWeight.SemiBold,
+                                                fontFeatureSettings = "tnum"
+                                            ),
+                                            color = if (selected) Color.White else primaryInk,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        SettingsGroupDivider()
+
+                        // Row 7: Test Live Pill (15s)
                         SettingsActionRow(
                             icon = Icons.Rounded.PlayCircleOutline,
                             iconTint = accent,

@@ -1,6 +1,7 @@
 package com.martin.fitness
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -15,6 +16,7 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.martin.fitness.ui.MainViewModel
 import com.martin.fitness.ui.MartinApp
+import com.martin.fitness.ui.notifications.UnfinishedWorkoutReminderScheduler
 import com.martin.fitness.ui.theme.MartinTheme
 import com.martin.fitness.ui.timer.RestTimerController
 import dagger.hilt.android.AndroidEntryPoint
@@ -41,11 +43,13 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         requestNotificationPermissionIfNeeded()
+        handleLaunchIntent(intent)
 
         setContent {
             val themeSettings by mainViewModel.themeSettings.collectAsStateWithLifecycle()
             val activeWeek by mainViewModel.activeWeek.collectAsStateWithLifecycle()
             val manualDayOverride by mainViewModel.manualDayOverride.collectAsStateWithLifecycle()
+            val pendingFinishReview by mainViewModel.pendingFinishReview.collectAsStateWithLifecycle()
             val updateDownloadState by mainViewModel.downloadState.collectAsStateWithLifecycle()
             val timerState by mainViewModel.timerState.collectAsStateWithLifecycle()
 
@@ -54,10 +58,12 @@ class MainActivity : ComponentActivity() {
                     themeSettings = themeSettings,
                     activeWeek = activeWeek,
                     manualDayOverride = manualDayOverride,
+                    pendingFinishReview = pendingFinishReview,
                     updateDownloadState = updateDownloadState,
                     timerState = timerState,
                     onSelectDayFromPlan = mainViewModel::selectDayOverride,
                     onResetDayToToday = mainViewModel::resetDayToToday,
+                    onConsumePendingFinishReview = mainViewModel::consumePendingFinishReview,
                     onAdjustTimer = mainViewModel::adjustTimer,
                     onToggleTimerPause = mainViewModel::toggleTimerPause,
                     onDismissTimer = mainViewModel::dismissTimer,
@@ -67,6 +73,30 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleLaunchIntent(intent)
+    }
+
+    private fun handleLaunchIntent(intent: Intent?) {
+        if (intent == null) return
+        if (!intent.getBooleanExtra(UnfinishedWorkoutReminderScheduler.EXTRA_OPEN_FINISH_REVIEW, false)) return
+        val suggestedMin = intent.getIntExtra(UnfinishedWorkoutReminderScheduler.EXTRA_SUGGESTED_DURATION_MIN, 30)
+        val day = intent.getIntExtra(
+            UnfinishedWorkoutReminderScheduler.EXTRA_REMINDER_DAY_OF_WEEK,
+            java.time.LocalDate.now().dayOfWeek.value
+        )
+        val week = intent.getIntExtra(UnfinishedWorkoutReminderScheduler.EXTRA_REMINDER_WEEK, 1)
+        // Clear extra so configuration changes don't re-trigger the finish sheet
+        intent.removeExtra(UnfinishedWorkoutReminderScheduler.EXTRA_OPEN_FINISH_REVIEW)
+        mainViewModel.handleReminderFinishIntent(
+            weekNumber = week,
+            dayOfWeek = day,
+            suggestedDurationMinutes = suggestedMin
+        )
     }
 
     override fun onResume() {

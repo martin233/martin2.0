@@ -16,6 +16,7 @@ import com.martin.fitness.domain.CardioSessionType
 import com.martin.fitness.domain.DefaultProgramSeed
 import com.martin.fitness.domain.LandingSymmetry
 import com.martin.fitness.domain.TendonStatus
+import com.martin.fitness.domain.TrainingCalculators
 import com.martin.fitness.widget.MartinWidgetUpdater
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -35,6 +36,14 @@ data class SetLogBatchUpdate(
     val reps: Int?,
     val rir: Double?,
     val isCompleted: Boolean
+)
+
+data class ActiveWorkoutReminderContext(
+    val session: WorkoutSessionEntity,
+    val startedAtEpochMs: Long,
+    val dayTitle: String,
+    val completedWorkingSets: Int,
+    val totalWorkingSets: Int
 )
 
 class FitnessRepository(
@@ -590,6 +599,30 @@ class FitnessRepository(
         val existing = workoutSessionDao.findForDay(mesocycleId, weekNumber, dayOfWeek) ?: return@withContext
         workoutSessionDao.upsert(
             existing.copy(durationSeconds = durationSeconds.coerceIn(60, 14_400))
+        )
+    }
+
+    suspend fun findActiveWorkoutReminderContext(): ActiveWorkoutReminderContext? = withContext(Dispatchers.IO) {
+        val session = workoutSessionDao.findMostRecentActive() ?: return@withContext null
+        val startedAt = session.startedAtEpochMs ?: return@withContext null
+        val exercises = exercisePlanDao.getAll().filter { it.isActive && it.dayOfWeek == session.dayOfWeek }
+        val totalWorkingSets = exercises.sumOf { ex ->
+            TrainingCalculators.effectiveSetsForWeek(ex.setsCount, session.weekNumber)
+        }
+        val completedWorkingSets = workoutSetLogDao.getAll().count { log ->
+            log.mesocycleId == session.mesocycleId &&
+                log.weekNumber == session.weekNumber &&
+                log.dayOfWeek == session.dayOfWeek &&
+                !log.isWarmup &&
+                log.isCompleted
+        }
+        val dayMeta = DefaultProgramSeed.dayMeta(session.dayOfWeek)
+        ActiveWorkoutReminderContext(
+            session = session,
+            startedAtEpochMs = startedAt,
+            dayTitle = "${dayMeta.fullDayName} · ${dayMeta.splitTitle}",
+            completedWorkingSets = completedWorkingSets,
+            totalWorkingSets = totalWorkingSets
         )
     }
 

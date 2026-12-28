@@ -362,6 +362,13 @@ interface WorkoutSessionDao {
     ): Flow<List<WorkoutSessionEntity>>
 
     @Query(
+        "SELECT * FROM workout_sessions " +
+            "WHERE startedAtEpochMs IS NOT NULL AND completedAtEpochMs IS NULL " +
+            "ORDER BY startedAtEpochMs DESC LIMIT 1"
+    )
+    suspend fun findMostRecentActive(): WorkoutSessionEntity?
+
+    @Query(
         "DELETE FROM workout_sessions " +
             "WHERE mesocycleId = :mesocycleId AND weekNumber = :weekNumber AND dayOfWeek = :dayOfWeek"
     )

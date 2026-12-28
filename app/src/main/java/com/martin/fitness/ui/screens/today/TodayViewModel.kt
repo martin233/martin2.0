@@ -20,6 +20,7 @@ import com.martin.fitness.domain.SessionSetTonnagePoint
 import com.martin.fitness.domain.SessionStatsCalculator
 import com.martin.fitness.domain.TrainingCalculators
 import com.martin.fitness.ui.notifications.ActiveWorkoutLiveState
+import com.martin.fitness.ui.notifications.UnfinishedWorkoutReminderScheduler
 import com.martin.fitness.ui.timer.RestTimerController
 import com.martin.fitness.ui.timer.RestTimerState
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -137,7 +138,8 @@ data class TodayUiState(
 @HiltViewModel
 class TodayViewModel @Inject constructor(
     private val repository: FitnessRepository,
-    private val restTimerController: RestTimerController
+    private val restTimerController: RestTimerController,
+    private val reminderScheduler: UnfinishedWorkoutReminderScheduler
 ) : ViewModel() {
 
     private val selectedDayFlow = MutableStateFlow(LocalDate.now().dayOfWeek.value.coerceIn(1, 7))
@@ -728,6 +730,7 @@ class TodayViewModel @Inject constructor(
                     weekNumber = state.activeWeek,
                     dayOfWeek = state.selectedDayOfWeek
                 )
+                reminderScheduler.onSetLogged()
             }
             if (isNowCompletingWorkout && state.workoutSession?.completedAtEpochMs == null) {
                 // Open SessionWrapUpSheet in pre-commit review mode BEFORE committing completedAtEpochMs
@@ -782,6 +785,7 @@ class TodayViewModel @Inject constructor(
                 weekNumber = state.activeWeek,
                 dayOfWeek = state.selectedDayOfWeek
             )
+            reminderScheduler.onWorkoutActivityAnchor()
         }
     }
 
@@ -794,6 +798,7 @@ class TodayViewModel @Inject constructor(
                 weekNumber = state.activeWeek,
                 dayOfWeek = state.selectedDayOfWeek
             )
+            reminderScheduler.onWorkoutActivityAnchor()
         }
     }
 
@@ -806,6 +811,7 @@ class TodayViewModel @Inject constructor(
                 weekNumber = state.activeWeek,
                 dayOfWeek = state.selectedDayOfWeek
             )
+            reminderScheduler.onWorkoutActivityAnchor()
         }
     }
 
@@ -826,6 +832,7 @@ class TodayViewModel @Inject constructor(
         restTimerController.dismiss()
         restTimerController.clearActiveWorkoutSession()
         viewModelScope.launch {
+            reminderScheduler.cancelReminder(clearActivity = true)
             repository.finishWorkoutSession(
                 mesocycleId = meso.id,
                 weekNumber = state.activeWeek,
@@ -842,6 +849,7 @@ class TodayViewModel @Inject constructor(
         restTimerController.dismiss()
         restTimerController.clearActiveWorkoutSession()
         viewModelScope.launch {
+            reminderScheduler.cancelReminder(clearActivity = true)
             repository.cancelAndClearWorkout(
                 mesocycleId = meso.id,
                 weekNumber = state.activeWeek,
@@ -953,6 +961,9 @@ class TodayViewModel @Inject constructor(
                 isCompleted = isCompleted,
                 isWarmup = true
             )
+            if (isCompleted) {
+                reminderScheduler.onSetLogged()
+            }
         }
     }
 
