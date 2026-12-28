@@ -6,6 +6,7 @@ import com.martin.fitness.data.local.CardioPlyoLogEntity
 import com.martin.fitness.data.local.ExercisePlanEntity
 import com.martin.fitness.data.local.MesocycleEntity
 import com.martin.fitness.data.local.PostLegFlushLogEntity
+import com.martin.fitness.data.local.SessionExerciseSwapEntity
 import com.martin.fitness.data.local.WorkoutSetLogEntity
 import com.martin.fitness.domain.CardioSessionType
 import com.martin.fitness.domain.LandingSymmetry
@@ -62,7 +63,10 @@ class BackupSerializationTest {
                     isLengthenedPartialsEligible = false,
                     restSeconds = 150,
                     topSetRestSeconds = 180,
-                    setupCue = "Pin scapulae down & back."
+                    setupCue = "Pin scapulae down & back.",
+                    weightStepKg = 2.5,
+                    machineNote = "Seat #4",
+                    carriageWeightKg = 20.0
                 )
             ),
             workoutSetLogs = listOf(
@@ -72,12 +76,27 @@ class BackupSerializationTest {
                     weekNumber = 5,
                     dayOfWeek = 1,
                     exerciseId = 101L,
+                    setNumber = -1,
+                    weightKg = 52.5,
+                    reps = 6,
+                    rir = null,
+                    isCompleted = true,
+                    completedAtMillis = 1_750_000_100_000L,
+                    isWarmup = true
+                ),
+                WorkoutSetLogEntity(
+                    id = 2L,
+                    mesocycleId = 1L,
+                    weekNumber = 5,
+                    dayOfWeek = 1,
+                    exerciseId = 101L,
                     setNumber = 1,
                     weightKg = 105.0,
                     reps = 6,
                     rir = 1.0,
                     isCompleted = true,
-                    completedAtMillis = 1_750_000_123_000L
+                    completedAtMillis = 1_750_000_123_000L,
+                    isWarmup = false
                 )
             ),
             cardioPlyoLogs = listOf(
@@ -117,6 +136,17 @@ class BackupSerializationTest {
                     treadmillDone = true,
                     couchStretchDone = true
                 )
+            ),
+            sessionExerciseSwaps = listOf(
+                SessionExerciseSwapEntity(
+                    id = 1L,
+                    mesocycleId = 1L,
+                    weekNumber = 5,
+                    dayOfWeek = 1,
+                    exercisePlanId = 101L,
+                    swappedExerciseName = "Dumbbell Incline Press 30°",
+                    notes = "Converging machine busy"
+                )
             )
         )
 
@@ -124,5 +154,68 @@ class BackupSerializationTest {
         val decoded = json.decodeFromString<MartinBackupSnapshot>(encoded)
 
         assertEquals(original, decoded)
+    }
+
+    @Test
+    fun legacyV12BackupJson_importsCleanlyWithSafeDefaults() {
+        val legacyJson = """
+            {
+              "schemaVersion": 1,
+              "exportedAtMillis": 1750000000000,
+              "themeSettings": {
+                "uiStyle": "COLOR_OS_FLUID",
+                "darkMode": "DARK",
+                "amoledBlack": true,
+                "keepScreenAwake": false
+              },
+              "mesocycles": [
+                {
+                  "id": 1,
+                  "name": "Mesocycle 1",
+                  "startDateEpochDay": 20450,
+                  "activeWeek": 3,
+                  "isActive": true
+                }
+              ],
+              "exercisePlans": [
+                {
+                  "id": 101,
+                  "dayOfWeek": 1,
+                  "orderIndex": 1,
+                  "name": "Incline Converging Chest Press 30°",
+                  "muscleGroup": "CHEST",
+                  "setsCount": 3,
+                  "repRangeLabel": "1×5–7 Top + 2×8–10 Back-Off",
+                  "restSeconds": 150,
+                  "setupCue": "Pin scapulae down & back."
+                }
+              ],
+              "workoutSetLogs": [
+                {
+                  "id": 1,
+                  "mesocycleId": 1,
+                  "weekNumber": 3,
+                  "dayOfWeek": 1,
+                  "exerciseId": 101,
+                  "setNumber": 1,
+                  "weightKg": 95.0,
+                  "reps": 6,
+                  "rir": 2.0,
+                  "isCompleted": true
+                }
+              ],
+              "cardioPlyoLogs": [],
+              "bodyRecoveryLogs": [],
+              "postLegFlushLogs": []
+            }
+        """.trimIndent()
+
+        val decoded = json.decodeFromString<MartinBackupSnapshot>(legacyJson)
+
+        assertEquals(1, decoded.schemaVersion)
+        assertEquals(0.0, decoded.exercisePlans.first().carriageWeightKg, 0.001)
+        assertEquals(2.5, decoded.exercisePlans.first().weightStepKg, 0.001)
+        assertEquals(false, decoded.workoutSetLogs.first().isWarmup)
+        assertEquals(emptyList<SessionExerciseSwapEntity>(), decoded.sessionExerciseSwaps)
     }
 }

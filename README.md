@@ -15,9 +15,12 @@ Designed for distraction-free, one-handed gym execution with zero barbell depend
 
 ### Fast One-Handed Gym UX (`Today`)
 - **Top-Set `-15%` Back-Off Auto-Calculator:** Entering Set 1 weight on any of the 5 ★ anchors computes the `-15%` back-off load rounded to the nearest `2.5 kg` with a 1-tap **Fill Sets** apply pill.
-- **Quick-Steppers & Fill Last Week:** Compact `-2.5 / +2.5 kg` and `-1 / +1 rep` thumb steppers paired with direct decimal/numeric fields, previous week ghost values (`Last: 100×6`), and 1-tap **Fill Last Week** per exercise.
-- **Interactive Exercise History & Live `PR` Badges:** Tap any exercise title for a `ModalBottomSheet` showing all past sessions across mesocycles, Best All-Time Set, and a Compose `Canvas` 1RM trend sparkline; completed sets that beat previous best Epley 1RM automatically earn a gold **`PR`** pill.
-- **Drift-Free Foreground Service Rest Timer:** Backed by a monotonic `SystemClock.elapsedRealtime()` end-timestamp and `RestTimerService` (`specialUse` foreground service) posting an ongoing `NotificationCompat` countdown chronometer on the lock screen and ColorOS status bar / Live Alerts with **`+15s`** and **`Skip`** actions, automatic teardown, and haptic vibration at `0:00`.
+- **Collapsible Warm-Up (`W`) Sets:** Tap `+ Warm-up` on any exercise card to expand `W1` / `W2` rows with auto-suggested 50% × 6 and 75% × 3 ramp-up ghost loads (rounded to the exercise's weight step) — strictly isolated from daily set counts, 15-Muscle Weekly Volume, PRs, 5-Anchor 1RM charts, and full working-set rest timers.
+- **Per-Side Plate-Load Calculator:** Built-in metric plate calculator (`25, 20, 15, 10, 5, 2.5, 1.25 kg`) with per-exercise persisted bar/carriage presets (`0, 10, 15, 20 kg`), reachable from both the Exercise `(i)` Iris sheet and the active weight stepper bar.
+- **Busy-Gym "Swap for Today":** Swap a busy machine for the current session only (same-muscle preset or custom name, with 1-tap **Revert to Planned**) without mutating your 7-week plan or polluting Exercise History / PR / 1RM trends.
+- **Quick-Steppers, Auto-Cascade & 1-Tap Ghost Commit:** Compact weight (`1.25 / 2.5 / 5 kg`), rep, and 1-tap `0..4` RIR pills paired with borderless rounded pill inputs, Set 1 → Sets 2..N auto-cascade, persistent 1-line machine notes, auto-collapse on completion, and Workout Complete summary banner.
+- **Interactive Exercise History & Live `PR` Badges:** Tap any exercise title for an Iris bottom sheet showing all past sessions across mesocycles, Best All-Time Set, and a Compose `Canvas` 1RM trend sparkline; completed sets that beat previous best Epley 1RM automatically earn a gold **`PR`** pill.
+- **Drift-Free Foreground Service Rest Timer:** Backed by a monotonic `SystemClock.elapsedRealtime()` end-timestamp and `RestTimerService` (`specialUse` foreground service) posting an ongoing `NotificationCompat` countdown chronometer on the lock screen and ColorOS status bar / Live Alerts with **`+15s`**, **`Pause/Resume`**, and **`Skip`** actions, 6-second auto-dismiss on completion, and haptic vibration at `0:00`.
 - **Keep Screen Awake:** Optional DataStore toggle applying `FLAG_KEEP_SCREEN_ON` strictly while viewing `Today`.
 
 ### Conditioning, Plyometrics & Analytics
@@ -33,7 +36,7 @@ Switch live from the top bar palette button or **Plan & Cues → Appearance** (p
 
 | Preset | Aesthetic & Geometry |
 | --- | --- |
-| **ColorOS Fluid** *(default)* | **Native OPPO ColorOS System-App Aesthetic** — Neutral `#F6F6F6` light canvas with pure borderless `#FFFFFF` `22.dp` cards & `#F2F2F4` pill inputs (`#0A0B0E` / `#191B1F` dark, `#000000` / `#121214` AMOLED), Haze `1.5.1` progressive blur, wide `16.dp`-margin floating dock (`62.dp` height, filled active vs hollow outlined inactive icons, zero blue selection bubble), single merged `32.sp` header with compact `42.dp` circular top-right buttons & modal Week Picker, elastic luminous press physics, and Live Alert dark glossy rest timer capsule. |
+| **ColorOS Fluid** *(default)* | **Native ColorOS 17 Iris UI Kit (`iris/`)** — Neutral light / `#0A0B0E` dark / `#000000` AMOLED Pure Black canvas with borderless `IrisCard` surfaces & soft-filled rounded pill inputs, native `RenderEffect` progressive blur & `IrisBottomNavPill`, single merged `32.sp` collapsing Large Title with circular glass `W#` + palette actions, `IrisOverscrollFactory` bounce physics, native Iris sheets/switches/segmented tabs, and a frosted single-row Live Alert rest timer capsule. |
 | **Material You** | Android 12+ (`API 31+`) dynamic wallpaper color scheme with M3 fallback, `16.dp` tonal cards (`0.dp` border), standard M3 `NavigationBar`. |
 | **Stealth Gym** | Deep obsidian `#0F172A` canvas, `#1E293B` cards, `12.dp` corners, `1.dp` borders, emerald `#145346` accent, compact bottom bar. |
 

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.martin.fitness.data.local.BodyRecoveryLogEntity
 import com.martin.fitness.data.local.MesocycleEntity
 import com.martin.fitness.data.repository.FitnessRepository
+import com.martin.fitness.domain.CompletedSetVolumePoint
 import com.martin.fitness.domain.TrainingCalculators
 import com.martin.fitness.domain.VolumeAuditResult
 import com.martin.fitness.domain.VolumeSetItem
@@ -78,20 +79,28 @@ class PrsVolumeViewModel @Inject constructor(
 
                 combine(
                     basePrsFlow,
-                    repository.observeCompletedSetsForWeek(meso.id, activeWeek)
-                ) { bundle, completedSets ->
+                    repository.observeCompletedSetsForWeek(meso.id, activeWeek),
+                    repository.observeSwapsForMesocycle(meso.id)
+                ) { bundle, completedSets, mesoSwaps ->
                     val allExercises = bundle.allExercises
                     val anchorExercises = bundle.anchorExercises
                     val topSetLogs = bundle.topSetLogs
                     val bodyLogs = bundle.bodyLogs
                     val zone2Logs = bundle.zone2Logs
 
-                    val logsByExercise = topSetLogs.groupBy { it.exerciseId }
+                    val swappedAnchorWeeks = mesoSwaps
+                        .map { it.weekNumber to it.exercisePlanId }
+                        .toSet()
+
+                    val logsByExercise = topSetLogs
+                        .filter { !it.isWarmup && it.setNumber == 1 }
+                        .groupBy { it.exerciseId }
 
                     val anchorUiList = anchorExercises.map { anchor ->
                         val exLogs = logsByExercise[anchor.id].orEmpty()
                         val byWeek = buildMap {
                             for (week in 1..7) {
+                                if ((week to anchor.id) in swappedAnchorWeeks) continue
                                 val log = exLogs.firstOrNull { it.weekNumber == week }
                                 val w = log?.weightKg
                                 val r = log?.reps
@@ -127,10 +136,15 @@ class PrsVolumeViewModel @Inject constructor(
                     )
 
                     val exerciseById = allExercises.associateBy { it.id }
-                    val completedItems = completedSets.mapNotNull { log ->
-                        exerciseById[log.exerciseId]?.let { ex -> VolumeSetItem(ex.muscleGroup, 1) }
+                    val completedPoints = completedSets.mapNotNull { log ->
+                        exerciseById[log.exerciseId]?.let { ex ->
+                            CompletedSetVolumePoint(
+                                muscleGroup = ex.muscleGroup,
+                                isWarmup = log.isWarmup
+                            )
+                        }
                     }
-                    val completedAudit = TrainingCalculators.auditWeeklyVolume(completedItems)
+                    val completedAudit = TrainingCalculators.auditCompletedWorkingSets(completedPoints)
 
                     val deltas = TrainingCalculators.calculateSkipProofWeightDeltas(
                         bodyLogs.map { WeeklyWeightPoint(it.weekNumber, it.fastedWeightKg) }

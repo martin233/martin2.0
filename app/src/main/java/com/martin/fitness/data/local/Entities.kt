@@ -47,7 +47,8 @@ data class ExercisePlanEntity(
     val swapAlternativesPipe: String = "",
     val isActive: Boolean = true,
     val weightStepKg: Double = 2.5,
-    val machineNote: String = ""
+    val machineNote: String = "",
+    val carriageWeightKg: Double = 0.0
 ) {
     fun swapAlternativesList(): List<String> =
         swapAlternativesPipe.split("|").map { it.trim() }.filter { it.isNotEmpty() }
@@ -76,7 +77,8 @@ data class WorkoutSetLogEntity(
     val reps: Int? = null,
     val rir: Double? = null,
     val isCompleted: Boolean = false,
-    val completedAtMillis: Long? = null
+    val completedAtMillis: Long? = null,
+    val isWarmup: Boolean = false
 )
 
 @Serializable
@@ -148,4 +150,25 @@ data class PostLegFlushLogEntity(
     val dayOfWeek: Int,
     val treadmillDone: Boolean = false,
     val couchStretchDone: Boolean = false
+)
+
+@Serializable
+@Entity(
+    tableName = "session_exercise_swaps",
+    indices = [
+        Index(
+            value = ["mesocycleId", "weekNumber", "dayOfWeek", "exercisePlanId"],
+            unique = true
+        )
+    ]
+)
+data class SessionExerciseSwapEntity(
+    @PrimaryKey(autoGenerate = true)
+    val id: Long = 0L,
+    val mesocycleId: Long,
+    val weekNumber: Int,
+    val dayOfWeek: Int,
+    val exercisePlanId: Long,
+    val swappedExerciseName: String,
+    val notes: String = ""
 )

@@ -83,7 +83,7 @@ interface WorkoutSetLogDao {
 
     @Query(
         "SELECT * FROM workout_set_logs " +
-            "WHERE mesocycleId = :mesocycleId AND setNumber = 1 " +
+            "WHERE mesocycleId = :mesocycleId AND setNumber = 1 AND isWarmup = 0 " +
             "ORDER BY weekNumber ASC"
     )
     fun observeTopSetsForMesocycle(mesocycleId: Long): Flow<List<WorkoutSetLogEntity>>
@@ -102,21 +102,21 @@ interface WorkoutSetLogDao {
 
     @Query(
         "SELECT * FROM workout_set_logs " +
-            "WHERE weightKg IS NOT NULL AND reps IS NOT NULL " +
+            "WHERE weightKg IS NOT NULL AND reps IS NOT NULL AND isWarmup = 0 " +
             "ORDER BY mesocycleId ASC, weekNumber ASC, setNumber ASC"
     )
     fun observeAllLoggedSets(): Flow<List<WorkoutSetLogEntity>>
 
     @Query(
         "SELECT * FROM workout_set_logs " +
-            "WHERE exerciseId IN (:exerciseIds) AND weightKg IS NOT NULL AND reps IS NOT NULL " +
+            "WHERE exerciseId IN (:exerciseIds) AND weightKg IS NOT NULL AND reps IS NOT NULL AND isWarmup = 0 " +
             "ORDER BY mesocycleId ASC, weekNumber ASC, setNumber ASC"
     )
     fun observeHistoryForExercises(exerciseIds: List<Long>): Flow<List<WorkoutSetLogEntity>>
 
     @Query(
         "SELECT * FROM workout_set_logs " +
-            "WHERE mesocycleId = :mesocycleId AND weekNumber = :weekNumber AND isCompleted = 1 " +
+            "WHERE mesocycleId = :mesocycleId AND weekNumber = :weekNumber AND isCompleted = 1 AND isWarmup = 0 " +
             "ORDER BY exerciseId ASC, setNumber ASC"
     )
     fun observeCompletedForWeek(
@@ -126,10 +126,21 @@ interface WorkoutSetLogDao {
 
     @Query(
         "SELECT * FROM workout_set_logs " +
-            "WHERE exerciseId = :exerciseId AND weightKg IS NOT NULL AND reps IS NOT NULL " +
+            "WHERE exerciseId = :exerciseId AND weightKg IS NOT NULL AND reps IS NOT NULL AND isWarmup = 0 " +
             "ORDER BY mesocycleId DESC, weekNumber DESC, setNumber ASC"
     )
     fun observeHistoryForExercise(exerciseId: Long): Flow<List<WorkoutSetLogEntity>>
+
+    @Query(
+        "DELETE FROM workout_set_logs " +
+            "WHERE mesocycleId = :mesocycleId AND weekNumber = :weekNumber AND exerciseId = :exerciseId AND setNumber = :setNumber"
+    )
+    suspend fun deleteSet(
+        mesocycleId: Long,
+        weekNumber: Int,
+        exerciseId: Long,
+        setNumber: Int
+    )
 
     @Query("SELECT * FROM workout_set_logs ORDER BY id ASC")
     suspend fun getAll(): List<WorkoutSetLogEntity>
@@ -250,5 +261,59 @@ interface PostLegFlushLogDao {
     suspend fun deleteForMesocycle(mesocycleId: Long)
 
     @Query("DELETE FROM post_leg_flush_logs")
+    suspend fun deleteAll()
+}
+
+@Dao
+interface SessionExerciseSwapDao {
+    @Query(
+        "SELECT * FROM session_exercise_swaps " +
+            "WHERE mesocycleId = :mesocycleId AND weekNumber = :weekNumber AND dayOfWeek = :dayOfWeek"
+    )
+    fun observeForDay(
+        mesocycleId: Long,
+        weekNumber: Int,
+        dayOfWeek: Int
+    ): Flow<List<SessionExerciseSwapEntity>>
+
+    @Query(
+        "SELECT * FROM session_exercise_swaps " +
+            "WHERE mesocycleId = :mesocycleId"
+    )
+    fun observeForMesocycle(mesocycleId: Long): Flow<List<SessionExerciseSwapEntity>>
+
+    @Query(
+        "SELECT * FROM session_exercise_swaps " +
+            "WHERE exercisePlanId = :exercisePlanId"
+    )
+    fun observeForExercise(exercisePlanId: Long): Flow<List<SessionExerciseSwapEntity>>
+
+    @Query("SELECT * FROM session_exercise_swaps ORDER BY id ASC")
+    fun observeAll(): Flow<List<SessionExerciseSwapEntity>>
+
+    @Query("SELECT * FROM session_exercise_swaps ORDER BY id ASC")
+    suspend fun getAll(): List<SessionExerciseSwapEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entity: SessionExerciseSwapEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(entities: List<SessionExerciseSwapEntity>)
+
+    @Query(
+        "DELETE FROM session_exercise_swaps " +
+            "WHERE mesocycleId = :mesocycleId AND weekNumber = :weekNumber AND dayOfWeek = :dayOfWeek AND exercisePlanId = :exercisePlanId"
+    )
+    suspend fun deleteForSession(
+        mesocycleId: Long,
+        weekNumber: Int,
+        dayOfWeek: Int,
+        exercisePlanId: Long
+    )
+
+    @Query("DELETE FROM session_exercise_swaps WHERE mesocycleId = :mesocycleId")
+    suspend fun deleteForMesocycle(mesocycleId: Long)
+
+    @Query("DELETE FROM session_exercise_swaps")
     suspend fun deleteAll()
 }

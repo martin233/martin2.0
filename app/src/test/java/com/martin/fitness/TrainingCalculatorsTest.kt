@@ -1,7 +1,9 @@
 package com.martin.fitness
 
 import androidx.compose.ui.unit.dp
+import com.martin.fitness.domain.CompletedSetVolumePoint
 import com.martin.fitness.domain.HistoricalSetPoint
+import com.martin.fitness.domain.MuscleGroup
 import com.martin.fitness.domain.PlyoContactStatus
 import com.martin.fitness.domain.TrainingCalculators
 import com.martin.fitness.domain.WeeklyWeightPoint
@@ -184,6 +186,55 @@ class TrainingCalculatorsTest {
         // 7. Invalid current inputs -> false
         assertFalse(TrainingCalculators.isNewPr(0.0, 8, history))
         assertFalse(TrainingCalculators.isNewPr(105.0, 0, history))
+    }
+
+    @Test
+    fun warmupSets_areExcludedFromVolumePrsAnd1RmRampRoundingWorks() {
+        val historyWithWarmups = listOf(
+            HistoricalSetPoint(weightKg = 100.0, reps = 6, isWarmup = false), // Epley = 120.0
+            HistoricalSetPoint(weightKg = 200.0, reps = 10, isWarmup = true)  // Warm-up must be ignored
+        )
+
+        // A warm-up set itself can NEVER be flagged as a PR even if heavier than history
+        assertFalse(
+            TrainingCalculators.isNewPr(
+                currentWeight = 150.0,
+                currentReps = 8,
+                historicalSets = historyWithWarmups,
+                isWarmup = true
+            )
+        )
+
+        // A working set beats real history (120.0) and ignores the bogus 200x10 warm-up in history
+        assertTrue(
+            TrainingCalculators.isNewPr(
+                currentWeight = 105.0,
+                currentReps = 6,
+                historicalSets = historyWithWarmups,
+                isWarmup = false
+            )
+        )
+
+        // Warm-up sets are strictly excluded from completed weekly volume audit
+        val audit = TrainingCalculators.auditCompletedWorkingSets(
+            listOf(
+                CompletedSetVolumePoint(MuscleGroup.CHEST, isWarmup = true),
+                CompletedSetVolumePoint(MuscleGroup.CHEST, isWarmup = true),
+                CompletedSetVolumePoint(MuscleGroup.CHEST, isWarmup = false),
+                CompletedSetVolumePoint(MuscleGroup.CHEST, isWarmup = false),
+                CompletedSetVolumePoint(MuscleGroup.LATS, isWarmup = true),
+                CompletedSetVolumePoint(MuscleGroup.LATS, isWarmup = false)
+            )
+        )
+        assertEquals(3, audit.totalWeeklySets)
+        assertEquals(2, audit.perMuscle.first { it.muscleGroup == MuscleGroup.CHEST }.sets)
+        assertEquals(1, audit.perMuscle.first { it.muscleGroup == MuscleGroup.LATS }.sets)
+
+        // Ramp-up rounding: 50% of 85 kg (42.5) with 2.5 step -> 42.5; 75% of 85 kg (63.75) -> 65.0
+        assertEquals(42.5, TrainingCalculators.calculateWarmupWeight(85.0, 0.50, 2.5), 0.001)
+        assertEquals(65.0, TrainingCalculators.calculateWarmupWeight(85.0, 0.75, 2.5), 0.001)
+        // Cable isolation with 1.25 kg step: 50% of 22.5 (11.25) -> 11.25
+        assertEquals(11.25, TrainingCalculators.calculateWarmupWeight(22.5, 0.50, 1.25), 0.001)
     }
 
     @Test

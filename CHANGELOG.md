@@ -3,6 +3,15 @@
 All notable changes to **Martin 2.0** (`com.martin.fitness`) are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.0] - 2026-12-28
+
+### Added
+- **Collapsible Warm-Up (`W`) Sets (`Today` + Room `MIGRATION_3_4`):** Added a subtle `+ Warm-up` toggle on every exercise card that expands compact `W1`, `W2` rows with auto-suggested 50% × 6 and 75% × 3 ramp-up ghost weights (rounded to the exercise's weight step), `+ Add W`, and 1-tap delete (`×`). Warm-up sets (`isWarmup = true`, stored with negative `setNumber`) are strictly excluded from daily set counts, auto-collapse checks, 15-Muscle Weekly Volume, PR detection, 5-Anchor Epley 1RM trends, and the full working-set rest timer.
+- **Per-Side Plate-Load Calculator (`PlateCalculator`):** Added a pure Kotlin metric plate-load calculator (`25, 20, 15, 10, 5, 2.5, 1.25 kg`) with per-exercise persisted bar/carriage weight presets (`0, 10, 15, 20 kg`; defaults to `20 kg` for Smith/Barbell and `0 kg` for plate-loaded machines) and remainder/below-carriage warnings. Accessible both in the Exercise `(i)` Iris bottom sheet and via a compact plate-icon button on the active weight quick-stepper bar.
+- **Busy-Gym "Swap for Today" (Session-Only Substitute):** Added `SessionExerciseSwapEntity` (`session_exercise_swaps`) and a **"Swap for Today"** section inside the Exercise `(i)` Iris bottom sheet to pick a same-muscle substitute or type a custom machine for the current session only (with 1-tap **Revert to Planned**). Leaves the 7-week template untouched, displays a subtle `Swapped` badge on `Today`, and isolates swapped-session sets from Exercise History, PR detection, and 5-Anchor 1RM charts.
+- **Non-Destructive Room `v3 → v4` Migration & Backward-Compatible JSON Backups:** Preserves all existing W1–W7 logs on upgrade, exports/imports `sessionExerciseSwaps`, `isWarmup`, and `carriageWeightKg`, and imports legacy `v1.2.x` JSON backups cleanly.
+- Bumped version metadata to `versionCode = 13` and `versionName = "1.3.0"`.
+
 ## [1.2.7] - 2026-12-28
 
 ### Fixed & Polished

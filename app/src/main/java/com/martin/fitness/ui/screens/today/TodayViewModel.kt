@@ -6,9 +6,11 @@ import com.martin.fitness.data.local.CardioPlyoLogEntity
 import com.martin.fitness.data.local.ExercisePlanEntity
 import com.martin.fitness.data.local.MesocycleEntity
 import com.martin.fitness.data.local.PostLegFlushLogEntity
+import com.martin.fitness.data.local.SessionExerciseSwapEntity
 import com.martin.fitness.data.local.WorkoutSetLogEntity
 import com.martin.fitness.data.repository.FitnessRepository
 import com.martin.fitness.data.repository.SetLogBatchUpdate
+import com.martin.fitness.domain.DefaultProgramSeed
 import com.martin.fitness.domain.HistoricalSetPoint
 import com.martin.fitness.domain.TrainingCalculators
 import com.martin.fitness.ui.timer.RestTimerController
@@ -47,8 +49,21 @@ data class TodaySetUiRow(
     val ghostReps: Int? = null
 )
 
+data class TodayWarmupUiRow(
+    val setNumber: Int, // negative: -1 = W1, -2 = W2, ...
+    val warmupIndex: Int, // 1, 2, ...
+    val weightKg: Double?,
+    val reps: Int?,
+    val isCompleted: Boolean,
+    val ghostWeightKg: Double?,
+    val ghostReps: Int
+)
+
 data class TodayExerciseUiItem(
     val exercise: ExercisePlanEntity,
+    val displayName: String,
+    val activeSwap: SessionExerciseSwapEntity?,
+    val sameMuscleAlternatives: List<String>,
     val effectiveSetCount: Int,
     val completedSetCount: Int,
     val isAllCompleted: Boolean,
@@ -57,6 +72,7 @@ data class TodayExerciseUiItem(
     val suggestedBackOffKg: Double?,
     val hasFillableLastWeekSets: Boolean,
     val hasFillableDeloadSets: Boolean,
+    val warmupSets: List<TodayWarmupUiRow>,
     val sets: List<TodaySetUiRow>
 )
 
@@ -156,7 +172,12 @@ class TodayViewModel @Inject constructor(
                 .distinctUntilChanged()
                 .flatMapLatest { ids -> repository.observeHistoryForExercises(ids) }
 
-            combine(baseDayFlow, dayHistoryFlow) { bundle, allLoggedSets ->
+            val swapsFlow = combine(
+                repository.observeSwapsForDay(meso.id, activeWeek, day),
+                repository.observeAllSwaps()
+            ) { daySwaps, allSwaps -> daySwaps to allSwaps }
+
+            combine(baseDayFlow, dayHistoryFlow, swapsFlow) { bundle, allLoggedSets, (daySwaps, allSwaps) ->
                 val exercises = bundle.exercises
                 val currentLogs = bundle.currentLogs
                 val prevLogs = bundle.prevLogs
@@ -164,40 +185,110 @@ class TodayViewModel @Inject constructor(
                 val flush = bundle.flush
 
                 val spec = TrainingCalculators.weekWaveSpec(activeWeek)
-                val currentByKey = currentLogs.associateBy { it.exerciseId to it.setNumber }
-                val prevByKey = prevLogs.associateBy { it.exerciseId to it.setNumber }
-                val loggedByExercise = allLoggedSets.groupBy { it.exerciseId }
+                val currentWorkingLogs = currentLogs.filter { !it.isWarmup && it.setNumber > 0 }
+                val currentWarmupLogs = currentLogs.filter { it.isWarmup || it.setNumber < 0 }
+                val prevWorkingLogs = prevLogs.filter { !it.isWarmup && it.setNumber > 0 }
+
+                val currentByKey = currentWorkingLogs.associateBy { it.exerciseId to it.setNumber }
+                val prevByKey = prevWorkingLogs.associateBy { it.exerciseId to it.setNumber }
+                val warmupsByExercise = currentWarmupLogs.groupBy { it.exerciseId }
+                val daySwapByExercise = daySwaps.associateBy { it.exercisePlanId }
+                val allSwappedKeys = allSwaps.map {
+                    SwapSessionKey(it.mesocycleId, it.weekNumber, it.dayOfWeek, it.exercisePlanId)
+                }.toSet()
+                val loggedByExercise = allLoggedSets
+                    .filter { !it.isWarmup && it.setNumber > 0 }
+                    .groupBy { it.exerciseId }
 
                 val uiExercises = exercises.map { exercise ->
+                    val activeSwap = daySwapByExercise[exercise.id]
+                    val displayName = activeSwap?.swappedExerciseName ?: exercise.name
+                    val isSwappedToday = activeSwap != null
+                    val weightStepKg = exercise.weightStepKg.takeIf { it > 0.0 } ?: 2.5
+
+                    val sameMuscleAlts = buildList {
+                        exercise.swapAlternativesList().forEach { add(it) }
+                        DefaultProgramSeed.exercises
+                            .filter { it.muscleGroup == exercise.muscleGroup && !it.name.equals(exercise.name, ignoreCase = true) }
+                            .forEach { seedEx ->
+                                if (none { it.equals(seedEx.name, ignoreCase = true) }) {
+                                    add(seedEx.name)
+                                }
+                            }
+                    }.filter { !it.equals(displayName, ignoreCase = true) }
+
                     val effectiveSets = TrainingCalculators.effectiveSetsForWeek(
                         baseSets = exercise.setsCount,
                         weekNumber = activeWeek
                     )
                     val set1Log = currentByKey[exercise.id to 1]
+                    val prevSet1Log = prevByKey[exercise.id to 1]
                     val backOffSuggestion = if (exercise.isTopSetAnchor && set1Log?.weightKg != null && set1Log.weightKg > 0.0) {
                         TrainingCalculators.calculateBackOffWeight(set1Log.weightKg)
                     } else {
                         null
                     }
 
+                    // Exclude both warm-up sets and any prior session that was swapped
                     val priorSessionHistory = loggedByExercise[exercise.id].orEmpty()
                         .filter { hist ->
-                            hist.mesocycleId < meso.id ||
+                            val isEarlier = hist.mesocycleId < meso.id ||
                                 (hist.mesocycleId == meso.id && hist.weekNumber < activeWeek)
+                            val wasSwapped = SwapSessionKey(
+                                hist.mesocycleId,
+                                hist.weekNumber,
+                                hist.dayOfWeek,
+                                hist.exerciseId
+                            ) in allSwappedKeys
+                            isEarlier && !wasSwapped && !hist.isWarmup
                         }
                         .mapNotNull { hist ->
                             val w = hist.weightKg
                             val r = hist.reps
                             if (w != null && r != null && w > 0.0 && r > 0) {
-                                HistoricalSetPoint(w, r)
+                                HistoricalSetPoint(w, r, isWarmup = false)
                             } else {
                                 null
                             }
                         }
 
+                    val warmupTargetWeight = set1Log?.weightKg?.takeIf { it > 0.0 }
+                        ?: prevSet1Log?.weightKg?.takeIf { it > 0.0 }
+                    val warmupRows = warmupsByExercise[exercise.id].orEmpty()
+                        .sortedByDescending { it.setNumber } // -1 (W1), -2 (W2), -3 (W3)...
+                        .mapIndexed { idx, wLog ->
+                            val warmupIndex = idx + 1
+                            val rampFraction = when (warmupIndex) {
+                                1 -> 0.50
+                                2 -> 0.75
+                                else -> 0.85
+                            }
+                            val defaultReps = when (warmupIndex) {
+                                1 -> 6
+                                2 -> 3
+                                else -> 2
+                            }
+                            val ghostW = warmupTargetWeight?.let { target ->
+                                TrainingCalculators.calculateWarmupWeight(
+                                    workingTargetKg = target,
+                                    fraction = rampFraction,
+                                    stepKg = weightStepKg
+                                )
+                            }
+                            TodayWarmupUiRow(
+                                setNumber = wLog.setNumber,
+                                warmupIndex = warmupIndex,
+                                weightKg = wLog.weightKg,
+                                reps = wLog.reps,
+                                isCompleted = wLog.isCompleted,
+                                ghostWeightKg = ghostW,
+                                ghostReps = defaultReps
+                            )
+                        }
+
                     val setRows = (1..effectiveSets).map { setNum ->
                         val log = currentByKey[exercise.id to setNum]
-                        val prev = prevByKey[exercise.id to setNum]
+                        val prev = if (isSwappedToday) null else prevByKey[exercise.id to setNum]
                         val ghost = if (prev?.weightKg != null && prev.reps != null) {
                             "Last: ${TrainingCalculators.formatWeight(prev.weightKg)}×${prev.reps}"
                         } else if (prev?.weightKg != null) {
@@ -247,22 +338,25 @@ class TodayViewModel @Inject constructor(
                         }
 
                         val isPr = if (
+                            !isSwappedToday &&
                             log?.isCompleted == true &&
+                            !log.isWarmup &&
                             log.weightKg != null &&
                             log.reps != null &&
                             priorSessionHistory.isNotEmpty()
                         ) {
-                            val earlierToday = currentLogs
+                            val earlierToday = currentWorkingLogs
                                 .filter { it.exerciseId == exercise.id && it.setNumber < setNum && it.isCompleted }
                                 .mapNotNull { earlier ->
                                     val w = earlier.weightKg
                                     val r = earlier.reps
-                                    if (w != null && r != null) HistoricalSetPoint(w, r) else null
+                                    if (w != null && r != null) HistoricalSetPoint(w, r, isWarmup = false) else null
                                 }
                             TrainingCalculators.isNewPr(
                                 currentWeight = log.weightKg,
                                 currentReps = log.reps,
-                                historicalSets = priorSessionHistory + earlierToday
+                                historicalSets = priorSessionHistory + earlierToday,
+                                isWarmup = false
                             )
                         } else {
                             false
@@ -299,15 +393,18 @@ class TodayViewModel @Inject constructor(
                         "${TrainingCalculators.formatWeight(best.weightKg!!)}×${best.reps}"
                     }
 
-                    val hasFillableLastWeek = setRows.any { row ->
+                    val hasFillableLastWeek = !isSwappedToday && setRows.any { row ->
                         !row.isCompleted && (row.previousWeekWeightKg != null || row.previousWeekReps != null)
                     }
-                    val hasFillableDeload = spec.isDeload && setRows.any { row ->
+                    val hasFillableDeload = !isSwappedToday && spec.isDeload && setRows.any { row ->
                         !row.isCompleted && row.suggestedDeloadKg != null
                     }
 
                     TodayExerciseUiItem(
                         exercise = exercise,
+                        displayName = displayName,
+                        activeSwap = activeSwap,
+                        sameMuscleAlternatives = sameMuscleAlts,
                         effectiveSetCount = effectiveSets,
                         completedSetCount = completedSetCount,
                         isAllCompleted = isAllCompleted,
@@ -316,6 +413,7 @@ class TodayViewModel @Inject constructor(
                         suggestedBackOffKg = backOffSuggestion,
                         hasFillableLastWeekSets = hasFillableLastWeek,
                         hasFillableDeloadSets = hasFillableDeload,
+                        warmupSets = warmupRows,
                         sets = setRows
                     )
                 }
@@ -351,11 +449,19 @@ class TodayViewModel @Inject constructor(
             } else {
                 combine(
                     repository.observeHistoryForExercise(exercise.id),
-                    repository.observeAllMesocycles()
-                ) { logs, mesocycles ->
+                    repository.observeAllMesocycles(),
+                    repository.observeSwapsForExercise(exercise.id)
+                ) { logs, mesocycles, swaps ->
                     val mesoNames = mesocycles.associateBy { it.id }
+                    val swappedKeys = swaps.map {
+                        SwapSessionKey(it.mesocycleId, it.weekNumber, it.dayOfWeek, it.exercisePlanId)
+                    }.toSet()
                     val validLogs = logs.filter {
-                        (it.weightKg ?: 0.0) > 0.0 && (it.reps ?: 0) > 0
+                        !it.isWarmup &&
+                            it.setNumber > 0 &&
+                            (it.weightKg ?: 0.0) > 0.0 &&
+                            (it.reps ?: 0) > 0 &&
+                            SwapSessionKey(it.mesocycleId, it.weekNumber, it.dayOfWeek, it.exerciseId) !in swappedKeys
                     }
 
                     val grouped = validLogs
@@ -558,6 +664,127 @@ class TodayViewModel @Inject constructor(
         }
     }
 
+    fun updateWarmupSet(
+        exercise: ExercisePlanEntity,
+        setNumber: Int,
+        weightKg: Double?,
+        reps: Int?,
+        isCompleted: Boolean
+    ) {
+        val state = uiState.value
+        val meso = state.mesocycle ?: return
+        viewModelScope.launch {
+            repository.upsertSetLog(
+                mesocycleId = meso.id,
+                weekNumber = state.activeWeek,
+                dayOfWeek = state.selectedDayOfWeek,
+                exerciseId = exercise.id,
+                setNumber = setNumber,
+                weightKg = weightKg,
+                reps = reps,
+                rir = null,
+                isCompleted = isCompleted,
+                isWarmup = true
+            )
+        }
+    }
+
+    fun addWarmupSet(item: TodayExerciseUiItem, seedInitialPair: Boolean = false) {
+        val state = uiState.value
+        val meso = state.mesocycle ?: return
+        val existingNumbers = item.warmupSets.map { it.setNumber }
+        viewModelScope.launch {
+            if (seedInitialPair && existingNumbers.isEmpty()) {
+                // Seed W1 (-1) and W2 (-2) rows with empty values so ghost ramp-up loads appear immediately
+                repository.upsertSetLog(
+                    mesocycleId = meso.id,
+                    weekNumber = state.activeWeek,
+                    dayOfWeek = state.selectedDayOfWeek,
+                    exerciseId = item.exercise.id,
+                    setNumber = -1,
+                    weightKg = null,
+                    reps = null,
+                    rir = null,
+                    isCompleted = false,
+                    isWarmup = true
+                )
+                repository.upsertSetLog(
+                    mesocycleId = meso.id,
+                    weekNumber = state.activeWeek,
+                    dayOfWeek = state.selectedDayOfWeek,
+                    exerciseId = item.exercise.id,
+                    setNumber = -2,
+                    weightKg = null,
+                    reps = null,
+                    rir = null,
+                    isCompleted = false,
+                    isWarmup = true
+                )
+            } else {
+                val nextNeg = (existingNumbers.minOrNull() ?: 0) - 1
+                repository.upsertSetLog(
+                    mesocycleId = meso.id,
+                    weekNumber = state.activeWeek,
+                    dayOfWeek = state.selectedDayOfWeek,
+                    exerciseId = item.exercise.id,
+                    setNumber = nextNeg,
+                    weightKg = null,
+                    reps = null,
+                    rir = null,
+                    isCompleted = false,
+                    isWarmup = true
+                )
+            }
+        }
+    }
+
+    fun deleteWarmupSet(exercise: ExercisePlanEntity, setNumber: Int) {
+        val state = uiState.value
+        val meso = state.mesocycle ?: return
+        viewModelScope.launch {
+            repository.deleteSetLog(
+                mesocycleId = meso.id,
+                weekNumber = state.activeWeek,
+                exerciseId = exercise.id,
+                setNumber = setNumber
+            )
+        }
+    }
+
+    fun updateCarriageWeight(exercise: ExercisePlanEntity, carriageWeightKg: Double) {
+        viewModelScope.launch {
+            repository.updateExerciseCarriageWeight(exercise, carriageWeightKg)
+        }
+    }
+
+    fun setSessionSwap(exercise: ExercisePlanEntity, swappedName: String, notes: String = "") {
+        val state = uiState.value
+        val meso = state.mesocycle ?: return
+        viewModelScope.launch {
+            repository.setSessionSwap(
+                mesocycleId = meso.id,
+                weekNumber = state.activeWeek,
+                dayOfWeek = state.selectedDayOfWeek,
+                exercisePlanId = exercise.id,
+                swappedExerciseName = swappedName,
+                notes = notes
+            )
+        }
+    }
+
+    fun clearSessionSwap(exercise: ExercisePlanEntity) {
+        val state = uiState.value
+        val meso = state.mesocycle ?: return
+        viewModelScope.launch {
+            repository.clearSessionSwap(
+                mesocycleId = meso.id,
+                weekNumber = state.activeWeek,
+                dayOfWeek = state.selectedDayOfWeek,
+                exercisePlanId = exercise.id
+            )
+        }
+    }
+
     fun swapExercise(exercise: ExercisePlanEntity, alternativeName: String) {
         viewModelScope.launch {
             repository.swapExerciseWithAlternative(exercise, alternativeName)
@@ -607,4 +834,11 @@ private data class DayBundle(
     val prevLogs: List<WorkoutSetLogEntity>,
     val cardioEntries: List<CardioPlyoLogEntity>,
     val flush: PostLegFlushLogEntity?
+)
+
+private data class SwapSessionKey(
+    val mesocycleId: Long,
+    val weekNumber: Int,
+    val dayOfWeek: Int,
+    val exerciseId: Long
 )

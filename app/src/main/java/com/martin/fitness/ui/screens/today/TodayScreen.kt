@@ -31,6 +31,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
@@ -38,11 +39,13 @@ import androidx.compose.material.icons.automirrored.rounded.DirectionsRun
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Timer
@@ -91,6 +94,7 @@ import com.martin.fitness.data.local.CardioPlyoLogEntity
 import com.martin.fitness.domain.CardioSessionType
 import com.martin.fitness.domain.DefaultProgramSeed
 import com.martin.fitness.domain.LandingSymmetry
+import com.martin.fitness.domain.PlateCalculator
 import com.martin.fitness.domain.PlyoContactStatus
 import com.martin.fitness.domain.TrainingCalculators
 import com.martin.fitness.ui.components.AdaptiveBottomSheet
@@ -99,6 +103,7 @@ import com.martin.fitness.ui.components.AdaptiveSwitch
 import com.martin.fitness.ui.components.AdaptiveTabScaffold
 import com.martin.fitness.ui.components.CompactNumberPillField
 import com.martin.fitness.ui.components.IrisSetCheckButton
+import com.martin.fitness.ui.components.LabeledPillField
 import com.martin.fitness.ui.components.MartinCard
 import com.martin.fitness.ui.components.SemanticBadge
 import com.martin.fitness.ui.components.WeekWaveBanner
@@ -153,6 +158,10 @@ fun TodayScreen(
 
     val plyoCards = state.cardioEntries.filter { it.sessionType == CardioSessionType.PLYO_PRIMER }
     val nonPlyoCardio = state.cardioEntries.filter { it.sessionType != CardioSessionType.PLYO_PRIMER }
+
+    var toolsSheetExerciseId by remember { mutableStateOf<Long?>(null) }
+    var toolsSheetInitialWeight by remember { mutableStateOf<Double?>(null) }
+    var toolsSheetFocusPlates by remember { mutableStateOf(false) }
 
     AdaptiveTabScaffold(
         title = pageTitle,
@@ -327,12 +336,30 @@ fun TodayScreen(
                                 startRestTimer = triggerTimer
                             )
                         },
+                        onUpdateWarmupSet = { setNumber, weight, reps, completed ->
+                            viewModel.updateWarmupSet(
+                                exercise = item.exercise,
+                                setNumber = setNumber,
+                                weightKg = weight,
+                                reps = reps,
+                                isCompleted = completed
+                            )
+                        },
+                        onAddWarmupSet = { seedInitialPair ->
+                            viewModel.addWarmupSet(item, seedInitialPair = seedInitialPair)
+                        },
+                        onDeleteWarmupSet = { setNumber ->
+                            viewModel.deleteWarmupSet(item.exercise, setNumber)
+                        },
                         onApplyBackOff = { viewModel.applyBackOffToRemainingSets(item) },
                         onFillLastWeek = { viewModel.fillExerciseFromLastWeek(item) },
                         onFillDeload = { viewModel.fillExerciseForDeload(item) },
-                        onSwapExercise = { alt -> viewModel.swapExercise(item.exercise, alt) },
                         onUpdateWeightStep = { step -> viewModel.updateWeightStep(item.exercise, step) },
-                        onUpdateMachineNote = { note -> viewModel.updateMachineNote(item.exercise, note) },
+                        onOpenToolsSheet = { initialWeight, focusPlates ->
+                            toolsSheetExerciseId = item.exercise.id
+                            toolsSheetInitialWeight = initialWeight
+                            toolsSheetFocusPlates = focusPlates
+                        },
                         onOpenHistory = { viewModel.openExerciseHistory(item.exercise) }
                     )
                 }
@@ -373,6 +400,34 @@ fun TodayScreen(
         visible = historySheetState != null,
         state = historySheetState ?: lastHistoryState,
         onDismiss = viewModel::closeExerciseHistory
+    )
+
+    val activeToolsItem = state.exercises.firstOrNull { it.exercise.id == toolsSheetExerciseId }
+    var lastToolsItem by remember { mutableStateOf<TodayExerciseUiItem?>(null) }
+    if (activeToolsItem != null) {
+        lastToolsItem = activeToolsItem
+    }
+    ExerciseToolsBottomSheet(
+        visible = activeToolsItem != null,
+        item = activeToolsItem ?: lastToolsItem,
+        initialWeightKg = toolsSheetInitialWeight,
+        focusPlatesFirst = toolsSheetFocusPlates,
+        onUpdateMachineNote = { note ->
+            (activeToolsItem ?: lastToolsItem)?.let { viewModel.updateMachineNote(it.exercise, note) }
+        },
+        onUpdateWeightStep = { step ->
+            (activeToolsItem ?: lastToolsItem)?.let { viewModel.updateWeightStep(it.exercise, step) }
+        },
+        onUpdateCarriageWeight = { carriage ->
+            (activeToolsItem ?: lastToolsItem)?.let { viewModel.updateCarriageWeight(it.exercise, carriage) }
+        },
+        onSetSessionSwap = { altName ->
+            (activeToolsItem ?: lastToolsItem)?.let { viewModel.setSessionSwap(it.exercise, altName) }
+        },
+        onClearSessionSwap = {
+            (activeToolsItem ?: lastToolsItem)?.let { viewModel.clearSessionSwap(it.exercise) }
+        },
+        onDismiss = { toolsSheetExerciseId = null }
     )
 }
 
@@ -504,12 +559,14 @@ private fun TodayExerciseCard(
     item: TodayExerciseUiItem,
     isDeloadWeek: Boolean,
     onUpdateSet: (Int, Double?, Int?, Double?, Boolean, Boolean) -> Unit,
+    onUpdateWarmupSet: (Int, Double?, Int?, Boolean) -> Unit,
+    onAddWarmupSet: (Boolean) -> Unit,
+    onDeleteWarmupSet: (Int) -> Unit,
     onApplyBackOff: () -> Unit,
     onFillLastWeek: () -> Unit,
     onFillDeload: () -> Unit,
-    onSwapExercise: (String) -> Unit,
     onUpdateWeightStep: (Double) -> Unit,
-    onUpdateMachineNote: (String) -> Unit,
+    onOpenToolsSheet: (Double?, Boolean) -> Unit,
     onOpenHistory: () -> Unit
 ) {
     val exercise = item.exercise
@@ -519,11 +576,24 @@ private fun TodayExerciseCard(
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
 
-    var showCue by remember(exercise.id) { mutableStateOf(false) }
     var focusedSetNumber by remember(exercise.id) { mutableStateOf<Int?>(null) }
     var focusedField by remember(exercise.id) { mutableStateOf(SetInputField.WEIGHT) }
     var manuallyExpanded by remember(exercise.id) { mutableStateOf(false) }
     var prevAllCompleted by remember(exercise.id) { mutableStateOf(item.isAllCompleted) }
+    var warmupsExpanded by remember(exercise.id) { mutableStateOf(item.warmupSets.isNotEmpty()) }
+
+    LaunchedEffect(item.warmupSets.isNotEmpty()) {
+        if (item.warmupSets.isNotEmpty()) {
+            warmupsExpanded = true
+        }
+    }
+
+    val currentWeightForPlates = remember(item.sets, focusedSetNumber) {
+        val focusedRow = item.sets.firstOrNull { it.setNumber == focusedSetNumber }
+        focusedRow?.weightKg ?: focusedRow?.ghostWeightKg
+            ?: item.sets.firstOrNull()?.weightKg
+            ?: item.sets.firstOrNull()?.ghostWeightKg
+    }
 
     // Auto-collapse when transitioning from incomplete -> all sets complete
     LaunchedEffect(item.isAllCompleted) {
@@ -579,14 +649,27 @@ private fun TodayExerciseCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = exercise.name,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (style.isColorOsFluid) IrisTheme.colors.content else MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = item.displayName,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (style.isColorOsFluid) IrisTheme.colors.content else MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        if (item.activeSwap != null) {
+                            SemanticBadge(
+                                text = "Swapped",
+                                containerColor = semantics.supersetIndigoContainer,
+                                contentColor = semantics.supersetIndigoOnContainer
+                            )
+                        }
+                    }
                     Text(
                         text = buildString {
                             append("${item.completedSetCount}/${item.effectiveSetCount}")
@@ -635,11 +718,31 @@ private fun TodayExerciseCard(
                         )
                     }
                     Text(
-                        text = exercise.name,
+                        text = item.displayName,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = if (style.isColorOsFluid) IrisTheme.colors.content else MaterialTheme.colorScheme.onSurface
                     )
+                }
+                if (item.activeSwap != null) {
+                    Spacer(Modifier.height(3.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        SemanticBadge(
+                            text = "Swapped",
+                            containerColor = semantics.supersetIndigoContainer,
+                            contentColor = semantics.supersetIndigoOnContainer
+                        )
+                        Text(
+                            text = "Planned: ${exercise.name}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (style.isColorOsFluid) IrisTheme.colors.contentSecondary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
                 Spacer(Modifier.height(4.dp))
                 val repSchemeText = if (
@@ -686,7 +789,7 @@ private fun TodayExerciseCard(
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        modifier = Modifier.clickable { showCue = true }
+                        modifier = Modifier.clickable { onOpenToolsSheet(currentWeightForPlates, false) }
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Tune,
@@ -755,25 +858,29 @@ private fun TodayExerciseCard(
                             .size(32.dp)
                             .clip(CircleShape)
                             .background(IrisTheme.colors.surfaceVariant)
-                            .adaptivePress(shape = CircleShape, withGlow = true, onClick = { showCue = !showCue }),
+                            .adaptivePress(
+                                shape = CircleShape,
+                                withGlow = true,
+                                onClick = { onOpenToolsSheet(currentWeightForPlates, false) }
+                            ),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Info,
-                            contentDescription = "Setup Cue",
-                            tint = if (showCue) IrisTheme.colors.accent else IrisTheme.colors.contentSecondary,
+                            contentDescription = "Exercise Tools & Info",
+                            tint = IrisTheme.colors.contentSecondary,
                             modifier = Modifier.size(17.dp)
                         )
                     }
                 } else {
                     IconButton(
-                        onClick = { showCue = !showCue },
+                        onClick = { onOpenToolsSheet(currentWeightForPlates, false) },
                         modifier = Modifier.size(34.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Info,
-                            contentDescription = "Setup Cue",
-                            tint = if (showCue) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                            contentDescription = "Exercise Tools & Info",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -832,190 +939,6 @@ private fun TodayExerciseCard(
             }
         }
 
-        // Collapsible setup cue, persistent 1-line machine note & 1-tap swap alternatives
-        val swapOptions = remember(exercise.swapAlternativesPipe) {
-            exercise.swapAlternativesPipe
-                .split("|")
-                .map { it.trim() }
-                .filter { it.isNotEmpty() }
-        }
-        var machineNoteText by remember(exercise.id, exercise.machineNote) {
-            mutableStateOf(exercise.machineNote)
-        }
-        AnimatedVisibility(visible = showCue) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 10.dp)
-                    .clip(RoundedCornerShape(if (style.isColorOsFluid) 14.dp else 10.dp))
-                    .background(if (style.isColorOsFluid) IrisTheme.colors.field else MaterialTheme.colorScheme.surfaceContainerHigh)
-                    .padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text(
-                    text = "Setup Cue: ${exercise.setupCue}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (style.isColorOsFluid) IrisTheme.colors.content else MaterialTheme.colorScheme.onSurface
-                )
-
-                // Persistent 1-line Machine / Setup Note (saved across weeks)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(if (style.isColorOsFluid) IrisTheme.shapes.small else RoundedCornerShape(10.dp))
-                        .background(if (style.isColorOsFluid) IrisTheme.colors.surfaceElevated else MaterialTheme.colorScheme.surfaceContainer)
-                        .padding(horizontal = 10.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Tune,
-                        contentDescription = null,
-                        tint = if (style.isColorOsFluid) IrisTheme.colors.contentSecondary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    BasicTextField(
-                        value = machineNoteText,
-                        onValueChange = { updated ->
-                            machineNoteText = updated
-                            onUpdateMachineNote(updated)
-                        },
-                        singleLine = true,
-                        cursorBrush = SolidColor(if (style.isColorOsFluid) IrisTheme.colors.accent else MaterialTheme.colorScheme.primary),
-                        textStyle = MaterialTheme.typography.bodySmall.copy(
-                            color = if (style.isColorOsFluid) IrisTheme.colors.content else MaterialTheme.colorScheme.onSurface
-                        ),
-                        modifier = Modifier.weight(1f),
-                        decorationBox = { inner ->
-                            Box(modifier = Modifier.fillMaxWidth()) {
-                                if (machineNoteText.isEmpty()) {
-                                    Text(
-                                        text = "Machine note (e.g., Seat #4, pulley #7)...",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = if (style.isColorOsFluid) IrisTheme.colors.contentTertiary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                                        maxLines = 1
-                                    )
-                                }
-                                inner()
-                            }
-                        }
-                    )
-                }
-
-                // Flexible weight increment selector (1.25 / 2.5 / 5 kg)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Weight Step",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (style.isColorOsFluid) IrisTheme.colors.contentSecondary else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        WEIGHT_STEP_OPTIONS.forEach { step ->
-                            val selected = kotlin.math.abs(weightStepKg - step) < 0.01
-                            val pillShape = if (style.isColorOsFluid) IrisTheme.shapes.pill else RoundedCornerShape(12.dp)
-                            val accent = if (style.isColorOsFluid) IrisTheme.colors.accent else MaterialTheme.colorScheme.primary
-                            Box(
-                                modifier = Modifier
-                                    .clip(pillShape)
-                                    .background(
-                                        if (selected) accent.copy(alpha = 0.18f)
-                                        else if (style.isColorOsFluid) IrisTheme.colors.surfaceElevated else MaterialTheme.colorScheme.surfaceContainer
-                                    )
-                                    .adaptivePress(
-                                        shape = pillShape,
-                                        onClick = {
-                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                            onUpdateWeightStep(step)
-                                        }
-                                    )
-                                    .padding(horizontal = 10.dp, vertical = 4.dp)
-                            ) {
-                                Text(
-                                    text = "${TrainingCalculators.formatWeight(step)} kg",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (selected) accent else if (style.isColorOsFluid) IrisTheme.colors.content else MaterialTheme.colorScheme.onSurface
-                                )
-                            }
-                        }
-                    }
-                }
-
-                if (swapOptions.isNotEmpty()) {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(
-                            text = "Machine busy? Tap to swap:",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontWeight = FontWeight.Medium
-                        )
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            swapOptions.forEach { alt ->
-                                if (style.isColorOsFluid) {
-                                    Row(
-                                        modifier = Modifier
-                                            .clip(IrisTheme.shapes.pill)
-                                            .background(IrisTheme.colors.surfaceElevated)
-                                            .adaptivePress(
-                                                shape = IrisTheme.shapes.pill,
-                                                withGlow = true,
-                                                onClick = {
-                                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                    onSwapExercise(alt)
-                                                }
-                                            )
-                                            .padding(horizontal = 10.dp, vertical = 6.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.SwapHoriz,
-                                            contentDescription = "Swap to $alt",
-                                            tint = IrisTheme.colors.accent,
-                                            modifier = Modifier.size(14.dp)
-                                        )
-                                        Text(
-                                            text = alt,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = IrisTheme.colors.content,
-                                            fontWeight = FontWeight.Medium
-                                        )
-                                    }
-                                } else {
-                                    FilterChip(
-                                        selected = false,
-                                        onClick = {
-                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                            onSwapExercise(alt)
-                                        },
-                                        leadingIcon = {
-                                            Icon(
-                                                imageVector = Icons.Rounded.SwapHoriz,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(14.dp)
-                                            )
-                                        },
-                                        label = {
-                                            Text(alt, style = MaterialTheme.typography.labelSmall)
-                                        }
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
         // Auto-calculated -15% Back-Off Banner when Set 1 weight is entered
         if (exercise.isTopSetAnchor && item.suggestedBackOffKg != null) {
             Spacer(Modifier.height(10.dp))
@@ -1062,6 +985,103 @@ private fun TodayExerciseCard(
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
         }
         Spacer(Modifier.height(8.dp))
+
+        // Collapsible Warm-Up Sets Toolbar & Rows (zero volume / PR / 1RM impact)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 6.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            val pillShape = if (style.isColorOsFluid) IrisTheme.shapes.pill else RoundedCornerShape(12.dp)
+            val warmupBg = if (style.isColorOsFluid) IrisTheme.colors.field else MaterialTheme.colorScheme.surfaceContainerHigh
+            val warmupFg = if (style.isColorOsFluid) IrisTheme.colors.contentSecondary else MaterialTheme.colorScheme.onSurfaceVariant
+            Row(
+                modifier = Modifier
+                    .clip(pillShape)
+                    .background(warmupBg)
+                    .adaptivePress(
+                        shape = pillShape,
+                        onClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            if (item.warmupSets.isEmpty()) {
+                                warmupsExpanded = true
+                                onAddWarmupSet(true)
+                            } else {
+                                warmupsExpanded = !warmupsExpanded
+                            }
+                        }
+                    )
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Add,
+                    contentDescription = null,
+                    tint = warmupFg,
+                    modifier = Modifier.size(13.dp)
+                )
+                Text(
+                    text = if (item.warmupSets.isEmpty()) {
+                        "Warm-up"
+                    } else if (warmupsExpanded) {
+                        "Warm-up (${item.warmupSets.size})"
+                    } else {
+                        "Show Warm-ups (${item.warmupSets.size})"
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Medium,
+                    color = warmupFg
+                )
+            }
+            if (warmupsExpanded && item.warmupSets.isNotEmpty()) {
+                val accent = if (style.isColorOsFluid) IrisTheme.colors.accent else MaterialTheme.colorScheme.primary
+                Box(
+                    modifier = Modifier
+                        .clip(pillShape)
+                        .background(accent.copy(alpha = 0.14f))
+                        .adaptivePress(
+                            shape = pillShape,
+                            onClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onAddWarmupSet(false)
+                            }
+                        )
+                        .padding(horizontal = 9.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        text = "+ Add W",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = accent
+                    )
+                }
+            }
+        }
+
+        AnimatedVisibility(visible = warmupsExpanded && item.warmupSets.isNotEmpty()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                item.warmupSets.forEach { wRow ->
+                    WarmupInputRow(
+                        row = wRow,
+                        onUpdate = { weight, reps, completed ->
+                            onUpdateWarmupSet(wRow.setNumber, weight, reps, completed)
+                        },
+                        onDelete = {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onDeleteWarmupSet(wRow.setNumber)
+                        }
+                    )
+                }
+            }
+        }
 
         // Subtle fixed KG / REPS / RIR column mini-header above Set 1
         Row(
@@ -1123,6 +1143,9 @@ private fun TodayExerciseCard(
                         val next = WEIGHT_STEP_OPTIONS[(idx + 1) % WEIGHT_STEP_OPTIONS.size]
                         onUpdateWeightStep(next)
                     },
+                    onOpenPlateCalculator = { weight ->
+                        onOpenToolsSheet(weight, true)
+                    },
                     onUpdate = { weight, reps, rir, completed, triggerTimer ->
                         onUpdateSet(setRow.setNumber, weight, reps, rir, completed, triggerTimer)
                         if (completed && !setRow.isCompleted) {
@@ -1150,6 +1173,7 @@ private fun SetInputRow(
     onFocusField: (SetInputField, Boolean) -> Unit,
     onToggleStepperBar: () -> Unit,
     onCycleWeightStep: () -> Unit,
+    onOpenPlateCalculator: (Double?) -> Unit,
     onUpdate: (Double?, Int?, Double?, Boolean, Boolean) -> Unit
 ) {
     val semantics = LocalSemanticColors.current
@@ -1451,6 +1475,35 @@ private fun SetInputRow(
                             onClick = { stepRepsBy(1) },
                             modifier = Modifier.weight(0.75f)
                         )
+                        Box(
+                            modifier = Modifier
+                                .width(1.dp)
+                                .height(16.dp)
+                                .background(IrisTheme.colors.divider)
+                        )
+                        val plateShape = RoundedCornerShape(10.dp)
+                        Box(
+                            modifier = Modifier
+                                .size(width = 32.dp, height = 28.dp)
+                                .clip(plateShape)
+                                .background(IrisTheme.colors.accent.copy(alpha = 0.14f))
+                                .adaptivePress(
+                                    shape = plateShape,
+                                    withGlow = true,
+                                    onClick = {
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        onOpenPlateCalculator(weightText.toDoubleOrNull() ?: row.ghostWeightKg)
+                                    }
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.FitnessCenter,
+                                contentDescription = "Plate Calculator",
+                                tint = IrisTheme.colors.accent,
+                                modifier = Modifier.size(15.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -2187,6 +2240,632 @@ private fun ExerciseHistorySparkline(
                     style = MaterialTheme.typography.labelSmall,
                     color = labelColor
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun WarmupInputRow(
+    row: TodayWarmupUiRow,
+    onUpdate: (Double?, Int?, Boolean) -> Unit,
+    onDelete: () -> Unit
+) {
+    val style = LocalAppStyle.current
+    val haptics = LocalHapticFeedback.current
+
+    var weightText by remember(row.setNumber) {
+        mutableStateOf(row.weightKg?.let { TrainingCalculators.formatWeight(it) } ?: "")
+    }
+    var repsText by remember(row.setNumber) {
+        mutableStateOf(row.reps?.toString() ?: "")
+    }
+
+    LaunchedEffect(row.weightKg) {
+        if (row.weightKg != weightText.toDoubleOrNull()) {
+            weightText = row.weightKg?.let { TrainingCalculators.formatWeight(it) } ?: ""
+        }
+    }
+    LaunchedEffect(row.reps) {
+        if (row.reps != repsText.toIntOrNull()) {
+            repsText = row.reps?.toString() ?: ""
+        }
+    }
+
+    val weightPlaceholder = row.ghostWeightKg?.let { TrainingCalculators.formatWeight(it) } ?: "kg"
+    val repsPlaceholder = row.ghostReps.toString()
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .width(34.dp)
+                .height(30.dp)
+                .clip(if (style.isColorOsFluid) IrisTheme.shapes.pill else RoundedCornerShape(10.dp))
+                .background(if (style.isColorOsFluid) IrisTheme.colors.surfaceVariant else MaterialTheme.colorScheme.surfaceContainerHigh),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = "W${row.warmupIndex}",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = if (style.isColorOsFluid) IrisTheme.colors.contentSecondary else MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        CompactNumberPillField(
+            value = weightText,
+            onValueChange = { input ->
+                val clean = input.filter { it.isDigit() || it == '.' }
+                weightText = clean
+                onUpdate(clean.toDoubleOrNull(), repsText.toIntOrNull(), row.isCompleted)
+            },
+            placeholder = weightPlaceholder,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            onFocusChange = {},
+            modifier = Modifier.weight(1.1f)
+        )
+        CompactNumberPillField(
+            value = repsText,
+            onValueChange = { input ->
+                val clean = input.filter { it.isDigit() }
+                repsText = clean
+                onUpdate(weightText.toDoubleOrNull(), clean.toIntOrNull(), row.isCompleted)
+            },
+            placeholder = repsPlaceholder,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            onFocusChange = {},
+            modifier = Modifier.weight(0.9f)
+        )
+        IrisSetCheckButton(
+            checked = row.isCompleted,
+            onCheckedChange = { checked ->
+                haptics.performHapticFeedback(
+                    if (checked) HapticFeedbackType.LongPress else HapticFeedbackType.TextHandleMove
+                )
+                val committedWeight = if (checked) {
+                    weightText.toDoubleOrNull() ?: row.ghostWeightKg
+                } else {
+                    weightText.toDoubleOrNull()
+                }
+                val committedReps = if (checked) {
+                    repsText.toIntOrNull() ?: row.ghostReps
+                } else {
+                    repsText.toIntOrNull()
+                }
+                if (checked) {
+                    if (weightText.isEmpty() && committedWeight != null) {
+                        weightText = TrainingCalculators.formatWeight(committedWeight)
+                    }
+                    if (repsText.isEmpty()) {
+                        repsText = committedReps.toString()
+                    }
+                }
+                onUpdate(committedWeight, committedReps, checked)
+            }
+        )
+        Box(
+            modifier = Modifier
+                .size(28.dp)
+                .clip(CircleShape)
+                .background(if (style.isColorOsFluid) IrisTheme.colors.field else MaterialTheme.colorScheme.surfaceContainerHigh)
+                .adaptivePress(shape = CircleShape, onClick = onDelete),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Close,
+                contentDescription = "Remove warm-up set",
+                tint = if (style.isColorOsFluid) IrisTheme.colors.contentSecondary else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(14.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun ExerciseToolsBottomSheet(
+    visible: Boolean,
+    item: TodayExerciseUiItem?,
+    initialWeightKg: Double?,
+    focusPlatesFirst: Boolean,
+    onUpdateMachineNote: (String) -> Unit,
+    onUpdateWeightStep: (Double) -> Unit,
+    onUpdateCarriageWeight: (Double) -> Unit,
+    onSetSessionSwap: (String) -> Unit,
+    onClearSessionSwap: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val style = LocalAppStyle.current
+    val semantics = LocalSemanticColors.current
+    val haptics = LocalHapticFeedback.current
+
+    AdaptiveBottomSheet(
+        visible = visible && item != null,
+        onDismissRequest = onDismiss,
+        showHandle = true
+    ) {
+        if (item == null) return@AdaptiveBottomSheet
+        val exercise = item.exercise
+        val accent = if (style.isColorOsFluid) IrisTheme.colors.accent else MaterialTheme.colorScheme.primary
+        val fieldBg = if (style.isColorOsFluid) IrisTheme.colors.field else MaterialTheme.colorScheme.surfaceContainerHigh
+        val elevatedBg = if (style.isColorOsFluid) IrisTheme.colors.surfaceElevated else MaterialTheme.colorScheme.surfaceContainer
+        val primaryInk = MaterialTheme.colorScheme.onSurface
+        val secondaryInk = if (style.isColorOsFluid) IrisTheme.colors.contentSecondary else MaterialTheme.colorScheme.onSurfaceVariant
+        val pillShape = if (style.isColorOsFluid) IrisTheme.shapes.pill else RoundedCornerShape(14.dp)
+        val cardShape = if (style.isColorOsFluid) IrisTheme.shapes.small else RoundedCornerShape(14.dp)
+
+        var targetWeightText by remember(exercise.id, initialWeightKg, visible) {
+            mutableStateOf(
+                initialWeightKg?.takeIf { it > 0.0 }?.let { TrainingCalculators.formatWeight(it) } ?: ""
+            )
+        }
+        var customSwapText by remember(exercise.id, visible) { mutableStateOf("") }
+        var machineNoteText by remember(exercise.id, exercise.machineNote) {
+            mutableStateOf(exercise.machineNote)
+        }
+
+        val carriageKg = exercise.carriageWeightKg.coerceAtLeast(0.0)
+        val weightStepKg = exercise.weightStepKg.takeIf { it > 0.0 } ?: 2.5
+        val targetWeightKg = targetWeightText.toDoubleOrNull() ?: 0.0
+        val plateResult = remember(targetWeightKg, carriageKg) {
+            PlateCalculator.calculatePerSide(
+                targetTotalKg = targetWeightKg,
+                carriageWeightKg = carriageKg
+            )
+        }
+
+        val plateCalculatorSection: @Composable () -> Unit = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(cardShape)
+                    .background(fieldBg)
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.FitnessCenter,
+                        contentDescription = null,
+                        tint = accent,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = "Per-Side Plate Calculator",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = primaryInk
+                    )
+                }
+
+                LabeledPillField(
+                    label = "Target Total Load (kg)",
+                    value = targetWeightText,
+                    onValueChange = { raw -> targetWeightText = raw.filter { it.isDigit() || it == '.' } },
+                    placeholder = "e.g. 100",
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    textAlign = TextAlign.Start
+                )
+
+                // Carriage / Bar starting weight presets (persisted per exercise)
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = "Bar / Carriage Weight",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = secondaryInk
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        PlateCalculator.CARRIAGE_PRESETS_KG.forEach { preset ->
+                            val selected = kotlin.math.abs(carriageKg - preset) < 0.01
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(32.dp)
+                                    .clip(pillShape)
+                                    .background(if (selected) accent.copy(alpha = 0.22f) else elevatedBg)
+                                    .adaptivePress(
+                                        shape = pillShape,
+                                        onClick = {
+                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            onUpdateCarriageWeight(preset)
+                                        }
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "${PlateCalculator.formatPlateKg(preset)} kg",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (selected) accent else primaryInk,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Per-side breakdown
+                if (targetWeightKg > 0.0) {
+                    if (plateResult.warningMessage != null) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(semantics.topSetAmberContainer)
+                                .padding(horizontal = 10.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Warning,
+                                contentDescription = null,
+                                tint = semantics.topSetAmber,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = plateResult.warningMessage,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = semantics.topSetAmberOnContainer
+                            )
+                        }
+                    }
+
+                    if (!plateResult.isBelowCarriage) {
+                        Text(
+                            text = "Load each side (${PlateCalculator.formatPlateKg(plateResult.perSideTargetKg)} kg/side):",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = secondaryInk
+                        )
+                        if (plateResult.platesPerSide.isEmpty()) {
+                            Text(
+                                text = "Bar / carriage only (no plates needed)",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = primaryInk,
+                                fontWeight = FontWeight.Medium
+                            )
+                        } else {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                plateResult.platesPerSide.forEach { stack ->
+                                    SemanticBadge(
+                                        text = "${stack.countPerSide}× ${PlateCalculator.formatPlateKg(stack.plateKg)} kg",
+                                        containerColor = accent.copy(alpha = 0.18f),
+                                        contentColor = primaryInk
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        val swapForTodaySection: @Composable () -> Unit = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(cardShape)
+                    .background(fieldBg)
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.SwapHoriz,
+                            contentDescription = null,
+                            tint = semantics.supersetIndigo,
+                            modifier = Modifier.size(17.dp)
+                        )
+                        Text(
+                            text = "Swap for Today (Session Only)",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = primaryInk
+                        )
+                    }
+                }
+
+                if (item.activeSwap != null) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(semantics.supersetIndigoContainer)
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Active Substitute",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = semantics.supersetIndigoOnContainer.copy(alpha = 0.8f)
+                            )
+                            Text(
+                                text = item.activeSwap.swappedExerciseName,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = semantics.supersetIndigoOnContainer
+                            )
+                        }
+                        Row(
+                            modifier = Modifier
+                                .clip(pillShape)
+                                .background(elevatedBg)
+                                .adaptivePress(
+                                    shape = pillShape,
+                                    onClick = {
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        onClearSessionSwap()
+                                    }
+                                )
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Restore,
+                                contentDescription = "Revert to Planned",
+                                tint = primaryInk,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = "Revert to Planned",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = primaryInk
+                            )
+                        }
+                    }
+                }
+
+                if (item.sameMuscleAlternatives.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        item.sameMuscleAlternatives.forEach { alt ->
+                            Row(
+                                modifier = Modifier
+                                    .clip(pillShape)
+                                    .background(elevatedBg)
+                                    .adaptivePress(
+                                        shape = pillShape,
+                                        withGlow = true,
+                                        onClick = {
+                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            onSetSessionSwap(alt)
+                                        }
+                                    )
+                                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.SwapHoriz,
+                                    contentDescription = null,
+                                    tint = accent,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Text(
+                                    text = alt,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = primaryInk,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Custom substitute input
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.Bottom
+                ) {
+                    LabeledPillField(
+                        label = "Or type custom substitute",
+                        value = customSwapText,
+                        onValueChange = { customSwapText = it },
+                        placeholder = "e.g. Dumbbell Incline Press",
+                        textAlign = TextAlign.Start,
+                        modifier = Modifier.weight(1f)
+                    )
+                    val canSwap = customSwapText.trim().isNotEmpty()
+                    Box(
+                        modifier = Modifier
+                            .height(40.dp)
+                            .clip(pillShape)
+                            .background(if (canSwap) accent else elevatedBg)
+                            .adaptivePress(
+                                enabled = canSwap,
+                                shape = pillShape,
+                                onClick = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    onSetSessionSwap(customSwapText.trim())
+                                    customSwapText = ""
+                                }
+                            )
+                            .padding(horizontal = 14.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "Swap",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (canSwap) Color.White else secondaryInk
+                        )
+                    }
+                }
+                Text(
+                    text = "Keeps your 7-week plan untouched and isolates today's sets from ${exercise.name} PRs & 1RM history.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = secondaryInk
+                )
+            }
+        }
+
+        val setupAndNotesSection: @Composable () -> Unit = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(cardShape)
+                    .background(fieldBg)
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = "Setup Cue",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = primaryInk
+                )
+                Text(
+                    text = exercise.setupCue,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = primaryInk
+                )
+
+                // Persistent 1-line Machine / Setup Note
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(cardShape)
+                        .background(elevatedBg)
+                        .padding(horizontal = 10.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Tune,
+                        contentDescription = null,
+                        tint = secondaryInk,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    BasicTextField(
+                        value = machineNoteText,
+                        onValueChange = { updated ->
+                            machineNoteText = updated
+                            onUpdateMachineNote(updated)
+                        },
+                        singleLine = true,
+                        cursorBrush = SolidColor(accent),
+                        textStyle = MaterialTheme.typography.bodySmall.copy(color = primaryInk),
+                        modifier = Modifier.weight(1f),
+                        decorationBox = { inner ->
+                            Box(modifier = Modifier.fillMaxWidth()) {
+                                if (machineNoteText.isEmpty()) {
+                                    Text(
+                                        text = "Machine note (e.g., Seat #4, pulley #7)...",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = secondaryInk.copy(alpha = 0.7f),
+                                        maxLines = 1
+                                    )
+                                }
+                                inner()
+                            }
+                        }
+                    )
+                }
+
+                // Weight Step selector (1.25 / 2.5 / 5 kg)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Weight Step",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = secondaryInk
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        WEIGHT_STEP_OPTIONS.forEach { step ->
+                            val selected = kotlin.math.abs(weightStepKg - step) < 0.01
+                            Box(
+                                modifier = Modifier
+                                    .clip(pillShape)
+                                    .background(if (selected) accent.copy(alpha = 0.22f) else elevatedBg)
+                                    .adaptivePress(
+                                        shape = pillShape,
+                                        onClick = {
+                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            onUpdateWeightStep(step)
+                                        }
+                                    )
+                                    .padding(horizontal = 10.dp, vertical = 5.dp)
+                            ) {
+                                Text(
+                                    text = "${TrainingCalculators.formatWeight(step)} kg",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (selected) accent else primaryInk
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(top = 6.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = item.displayName,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = primaryInk
+                )
+                Text(
+                    text = buildString {
+                        append(exercise.muscleGroup.displayName)
+                        if (item.activeSwap != null) {
+                            append(" · Planned: ${exercise.name}")
+                        }
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = secondaryInk
+                )
+            }
+
+            if (focusPlatesFirst) {
+                plateCalculatorSection()
+                swapForTodaySection()
+                setupAndNotesSection()
+            } else {
+                setupAndNotesSection()
+                plateCalculatorSection()
+                swapForTodaySection()
             }
         }
     }

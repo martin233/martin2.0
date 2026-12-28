@@ -121,5 +121,11 @@ data class DayScheduleMeta(
 
 data class HistoricalSetPoint(
     val weightKg: Double,
-    val reps: Int
+    val reps: Int,
+    val isWarmup: Boolean = false
+)
+
+data class CompletedSetVolumePoint(
+    val muscleGroup: MuscleGroup,
+    val isWarmup: Boolean = false
 )

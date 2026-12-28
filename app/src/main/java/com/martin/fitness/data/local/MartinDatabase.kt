@@ -13,9 +13,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         WorkoutSetLogEntity::class,
         CardioPlyoLogEntity::class,
         BodyRecoveryLogEntity::class,
-        PostLegFlushLogEntity::class
+        PostLegFlushLogEntity::class,
+        SessionExerciseSwapEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -26,6 +27,7 @@ abstract class MartinDatabase : RoomDatabase() {
     abstract fun cardioPlyoLogDao(): CardioPlyoLogDao
     abstract fun bodyRecoveryLogDao(): BodyRecoveryLogDao
     abstract fun postLegFlushLogDao(): PostLegFlushLogDao
+    abstract fun sessionExerciseSwapDao(): SessionExerciseSwapDao
 
     companion object {
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -61,6 +63,37 @@ abstract class MartinDatabase : RoomDatabase() {
                         "setupCue = 'Set dual pulleys at shoulder height and grab opposite bare cables/cuffs (left hand right cable, right hand left cable). Step back into tension, keep scapulae quiet (avoid hard pinching), and sweep arms out & back along a ~45° rear-delt line until humerus aligns with torso.', " +
                         "swapAlternativesPipe = 'Reverse Pec Deck Neutral Grip|Chest-Supported Rear Delt Machine Fly' " +
                         "WHERE id = 204 AND name = 'Reverse Pec Deck Neutral Grip'"
+                )
+            }
+        }
+
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE exercise_plans ADD COLUMN carriageWeightKg REAL NOT NULL DEFAULT 0.0"
+                )
+                db.execSQL(
+                    "UPDATE exercise_plans SET carriageWeightKg = 20.0 " +
+                        "WHERE LOWER(name) LIKE '%smith%' OR LOWER(name) LIKE '%barbell%'"
+                )
+                db.execSQL(
+                    "ALTER TABLE workout_set_logs ADD COLUMN isWarmup INTEGER NOT NULL DEFAULT 0"
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS session_exercise_swaps (" +
+                        "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "mesocycleId INTEGER NOT NULL, " +
+                        "weekNumber INTEGER NOT NULL, " +
+                        "dayOfWeek INTEGER NOT NULL, " +
+                        "exercisePlanId INTEGER NOT NULL, " +
+                        "swappedExerciseName TEXT NOT NULL, " +
+                        "notes TEXT NOT NULL DEFAULT ''" +
+                        ")"
+                )
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS " +
+                        "index_session_exercise_swaps_mesocycleId_weekNumber_dayOfWeek_exercisePlanId " +
+                        "ON session_exercise_swaps (mesocycleId, weekNumber, dayOfWeek, exercisePlanId)"
                 )
             }
         }

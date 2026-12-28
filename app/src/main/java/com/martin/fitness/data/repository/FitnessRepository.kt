@@ -7,6 +7,7 @@ import com.martin.fitness.data.local.ExercisePlanEntity
 import com.martin.fitness.data.local.MartinDatabase
 import com.martin.fitness.data.local.MesocycleEntity
 import com.martin.fitness.data.local.PostLegFlushLogEntity
+import com.martin.fitness.data.local.SessionExerciseSwapEntity
 import com.martin.fitness.data.local.WorkoutSetLogEntity
 import com.martin.fitness.domain.CardioSessionType
 import com.martin.fitness.domain.DefaultProgramSeed
@@ -42,6 +43,7 @@ class FitnessRepository(
     private val cardioPlyoLogDao = database.cardioPlyoLogDao()
     private val bodyRecoveryLogDao = database.bodyRecoveryLogDao()
     private val postLegFlushLogDao = database.postLegFlushLogDao()
+    private val sessionExerciseSwapDao = database.sessionExerciseSwapDao()
 
     suspend fun ensureSeeded() = withContext(Dispatchers.IO) {
         seedMutex.withLock {
@@ -67,7 +69,11 @@ class FitnessRepository(
                             tempoOrNote = seed.tempoOrNote,
                             setupCue = seed.setupCue,
                             swapAlternativesPipe = seed.swapAlternatives.joinToString("|"),
-                            isActive = true
+                            isActive = true,
+                            carriageWeightKg = if (
+                                seed.name.contains("Smith", ignoreCase = true) ||
+                                seed.name.contains("Barbell", ignoreCase = true)
+                            ) 20.0 else 0.0
                         )
                     }
                 )
@@ -189,6 +195,22 @@ class FitnessRepository(
     ): Flow<PostLegFlushLogEntity?> =
         postLegFlushLogDao.observeForDay(mesocycleId, weekNumber, dayOfWeek)
 
+    fun observeSwapsForDay(
+        mesocycleId: Long,
+        weekNumber: Int,
+        dayOfWeek: Int
+    ): Flow<List<SessionExerciseSwapEntity>> =
+        sessionExerciseSwapDao.observeForDay(mesocycleId, weekNumber, dayOfWeek)
+
+    fun observeSwapsForMesocycle(mesocycleId: Long): Flow<List<SessionExerciseSwapEntity>> =
+        sessionExerciseSwapDao.observeForMesocycle(mesocycleId)
+
+    fun observeSwapsForExercise(exercisePlanId: Long): Flow<List<SessionExerciseSwapEntity>> =
+        sessionExerciseSwapDao.observeForExercise(exercisePlanId)
+
+    fun observeAllSwaps(): Flow<List<SessionExerciseSwapEntity>> =
+        sessionExerciseSwapDao.observeAll()
+
     suspend fun setActiveWeek(mesocycleId: Long, weekNumber: Int) = withContext(Dispatchers.IO) {
         mesocycleDao.updateActiveWeek(mesocycleId, weekNumber.coerceIn(1, 7))
     }
@@ -202,7 +224,8 @@ class FitnessRepository(
         weightKg: Double?,
         reps: Int?,
         rir: Double?,
-        isCompleted: Boolean
+        isCompleted: Boolean,
+        isWarmup: Boolean = false
     ) = withContext(Dispatchers.IO) {
         val existing = workoutSetLogDao.findSet(mesocycleId, weekNumber, exerciseId, setNumber)
         val updated = (existing ?: WorkoutSetLogEntity(
@@ -210,15 +233,26 @@ class FitnessRepository(
             weekNumber = weekNumber,
             dayOfWeek = dayOfWeek,
             exerciseId = exerciseId,
-            setNumber = setNumber
+            setNumber = setNumber,
+            isWarmup = isWarmup
         )).copy(
             weightKg = weightKg,
             reps = reps,
             rir = rir,
             isCompleted = isCompleted,
-            completedAtMillis = if (isCompleted) System.currentTimeMillis() else null
+            completedAtMillis = if (isCompleted) System.currentTimeMillis() else null,
+            isWarmup = isWarmup
         )
         workoutSetLogDao.upsert(updated)
+    }
+
+    suspend fun deleteSetLog(
+        mesocycleId: Long,
+        weekNumber: Int,
+        exerciseId: Long,
+        setNumber: Int
+    ) = withContext(Dispatchers.IO) {
+        workoutSetLogDao.deleteSet(mesocycleId, weekNumber, exerciseId, setNumber)
     }
 
     suspend fun upsertSetLogsBatch(updates: List<SetLogBatchUpdate>) = withContext(Dispatchers.IO) {
@@ -321,6 +355,44 @@ class FitnessRepository(
         exercisePlanDao.update(exercise.copy(machineNote = note.trim()))
     }
 
+    suspend fun updateExerciseCarriageWeight(
+        exercise: ExercisePlanEntity,
+        carriageWeightKg: Double
+    ) = withContext(Dispatchers.IO) {
+        exercisePlanDao.update(exercise.copy(carriageWeightKg = carriageWeightKg.coerceAtLeast(0.0)))
+    }
+
+    suspend fun setSessionSwap(
+        mesocycleId: Long,
+        weekNumber: Int,
+        dayOfWeek: Int,
+        exercisePlanId: Long,
+        swappedExerciseName: String,
+        notes: String = ""
+    ) = withContext(Dispatchers.IO) {
+        val cleaned = swappedExerciseName.trim()
+        if (cleaned.isEmpty()) return@withContext
+        sessionExerciseSwapDao.upsert(
+            SessionExerciseSwapEntity(
+                mesocycleId = mesocycleId,
+                weekNumber = weekNumber,
+                dayOfWeek = dayOfWeek,
+                exercisePlanId = exercisePlanId,
+                swappedExerciseName = cleaned,
+                notes = notes.trim()
+            )
+        )
+    }
+
+    suspend fun clearSessionSwap(
+        mesocycleId: Long,
+        weekNumber: Int,
+        dayOfWeek: Int,
+        exercisePlanId: Long
+    ) = withContext(Dispatchers.IO) {
+        sessionExerciseSwapDao.deleteForSession(mesocycleId, weekNumber, dayOfWeek, exercisePlanId)
+    }
+
     suspend fun startNewMesocycle() = withContext(Dispatchers.IO) {
         database.withTransaction {
             val count = mesocycleDao.count()
@@ -339,6 +411,7 @@ class FitnessRepository(
 
     suspend fun resetActiveMesocycle(mesocycleId: Long) = withContext(Dispatchers.IO) {
         database.withTransaction {
+            sessionExerciseSwapDao.deleteForMesocycle(mesocycleId)
             workoutSetLogDao.deleteForMesocycle(mesocycleId)
             cardioPlyoLogDao.deleteForMesocycle(mesocycleId)
             bodyRecoveryLogDao.deleteForMesocycle(mesocycleId)

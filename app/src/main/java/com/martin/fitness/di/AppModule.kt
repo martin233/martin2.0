@@ -27,7 +27,11 @@ object AppModule {
             context,
             MartinDatabase::class.java,
             "martin_fitness_v2.db"
-        ).addMigrations(MartinDatabase.MIGRATION_1_2, MartinDatabase.MIGRATION_2_3)
+        ).addMigrations(
+            MartinDatabase.MIGRATION_1_2,
+            MartinDatabase.MIGRATION_2_3,
+            MartinDatabase.MIGRATION_3_4
+        )
             .fallbackToDestructiveMigration()
             .build()
 

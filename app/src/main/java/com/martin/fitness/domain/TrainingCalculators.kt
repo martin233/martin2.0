@@ -39,17 +39,46 @@ object TrainingCalculators {
     fun isNewPr(
         currentWeight: Double,
         currentReps: Int,
-        historicalSets: List<HistoricalSetPoint>
+        historicalSets: List<HistoricalSetPoint>,
+        isWarmup: Boolean = false
     ): Boolean {
+        if (isWarmup) return false
         val current1Rm = calculateEpley1Rm(currentWeight, currentReps)
         if (current1Rm <= 0.0) return false
 
         val bestHistorical1Rm = historicalSets
+            .asSequence()
+            .filter { !it.isWarmup }
             .map { calculateEpley1Rm(it.weightKg, it.reps) }
             .filter { it > 0.0 }
             .maxOrNull() ?: return false
 
         return current1Rm > bestHistorical1Rm + 1e-6
+    }
+
+    /**
+     * Computes a suggested warm-up ramp weight (e.g. 50% or 75% of target Set 1 load)
+     * rounded to the exercise's configured weight step.
+     */
+    fun calculateWarmupWeight(
+        workingTargetKg: Double,
+        fraction: Double,
+        stepKg: Double = 2.5
+    ): Double {
+        if (workingTargetKg <= 0.0 || fraction <= 0.0 || stepKg <= 0.0) return 0.0
+        val raw = workingTargetKg * fraction
+        val steps = kotlin.math.floor((raw / stepKg) + 0.5)
+        return (steps * stepKg).coerceAtLeast(stepKg)
+    }
+
+    /**
+     * Audits completed working sets across all 15 muscle groups, strictly excluding warm-up sets.
+     */
+    fun auditCompletedWorkingSets(sets: List<CompletedSetVolumePoint>): VolumeAuditResult {
+        val workingItems = sets
+            .filter { !it.isWarmup }
+            .map { VolumeSetItem(it.muscleGroup, 1) }
+        return auditWeeklyVolume(workingItems)
     }
 
     /**
