@@ -22,7 +22,7 @@ enum class UiStyle(
 ) {
     COLOR_OS_FLUID(
         displayName = "ColorOS Fluid",
-        subtitle = "Living Flow: 26dp Liquid Acrylic, glass island, elastic glow"
+        subtitle = "Native ColorOS: borderless 24dp cards, airy floating dock"
     ),
     MATERIAL_YOU(
         displayName = "Material You",

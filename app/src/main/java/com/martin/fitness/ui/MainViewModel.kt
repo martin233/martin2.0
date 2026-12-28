@@ -13,6 +13,7 @@ import com.martin.fitness.ui.theme.UiStyle
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -72,5 +73,12 @@ class MainViewModel @Inject constructor(
 
     fun setAmoledBlack(enabled: Boolean) {
         viewModelScope.launch { themePreferences.setAmoledBlack(enabled) }
+    }
+
+    fun selectActiveWeek(weekNumber: Int) {
+        viewModelScope.launch {
+            val activeMeso = repository.observeActiveMesocycle().firstOrNull() ?: return@launch
+            repository.setActiveWeek(activeMeso.id, weekNumber)
+        }
     }
 }

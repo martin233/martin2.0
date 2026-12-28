@@ -54,15 +54,15 @@ data class SemanticColors(
 fun appStyleTokensFor(uiStyle: UiStyle): AppStyleTokens = when (uiStyle) {
     UiStyle.COLOR_OS_FLUID -> AppStyleTokens(
         uiStyle = UiStyle.COLOR_OS_FLUID,
-        cardCornerRadius = 26.dp,
-        chipCornerRadius = 18.dp,
-        inputCornerRadius = 16.dp,
-        cardBorderWidth = 1.dp,
+        cardCornerRadius = 24.dp,
+        chipCornerRadius = 16.dp,
+        inputCornerRadius = 14.dp,
+        cardBorderWidth = 0.dp,
         cardTonalElevation = 0.dp,
         navBarStyle = NavBarStyle.FLOATING_PILL,
         cardPadding = 18.dp,
         sectionSpacing = 14.dp,
-        bottomContentPadding = 114.dp
+        bottomContentPadding = 112.dp
     )
     UiStyle.MATERIAL_YOU -> AppStyleTokens(
         uiStyle = UiStyle.MATERIAL_YOU,

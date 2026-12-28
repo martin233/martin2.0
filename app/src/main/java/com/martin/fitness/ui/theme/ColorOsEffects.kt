@@ -25,6 +25,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Checkbox
@@ -32,6 +34,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -44,19 +47,22 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
 /**
- * ColorOS 17 Contour Glow gradient rim brush:
- * Brighter specular highlight along the top-left edge, softly fading toward the bottom-right.
+ * Subtle ColorOS Contour Glow gradient rim brush for floating glass accents (Live Alert / sheets).
  */
 fun contourGlowBrush(
     isDark: Boolean,
@@ -64,18 +70,18 @@ fun contourGlowBrush(
     intensity: Float = 1f
 ): Brush {
     val topLeft = when {
-        accentColor != Color.Unspecified -> accentColor.copy(alpha = (if (isDark) 0.58f else 0.45f) * intensity)
-        isDark -> Color.White.copy(alpha = 0.24f * intensity)
-        else -> Color.White.copy(alpha = 0.92f * intensity)
+        accentColor != Color.Unspecified -> accentColor.copy(alpha = (if (isDark) 0.50f else 0.36f) * intensity)
+        isDark -> Color.White.copy(alpha = 0.16f * intensity)
+        else -> Color.White.copy(alpha = 0.85f * intensity)
     }
     val mid = when {
-        accentColor != Color.Unspecified -> accentColor.copy(alpha = (if (isDark) 0.20f else 0.16f) * intensity)
-        isDark -> Color.White.copy(alpha = 0.08f * intensity)
-        else -> Color(0xFF94A3B8).copy(alpha = 0.22f * intensity)
+        accentColor != Color.Unspecified -> accentColor.copy(alpha = (if (isDark) 0.16f else 0.12f) * intensity)
+        isDark -> Color.White.copy(alpha = 0.06f * intensity)
+        else -> Color(0xFF94A3B8).copy(alpha = 0.14f * intensity)
     }
     val bottomRight = when {
-        isDark -> Color.White.copy(alpha = 0.03f * intensity)
-        else -> Color(0xFF64748B).copy(alpha = 0.14f * intensity)
+        isDark -> Color.White.copy(alpha = 0.02f * intensity)
+        else -> Color(0xFF64748B).copy(alpha = 0.08f * intensity)
     }
     return Brush.linearGradient(
         colors = listOf(topLeft, mid, bottomRight),
@@ -85,33 +91,8 @@ fun contourGlowBrush(
 }
 
 /**
- * Applies a subtle ColorOS 17 Contour Glow rim border when UiStyle == COLOR_OS_FLUID.
- */
-fun Modifier.contourGlowRim(
-    shape: Shape,
-    width: Dp = 1.dp,
-    accentColor: Color = Color.Unspecified,
-    intensity: Float = 1f
-): Modifier = composed {
-    val style = LocalAppStyle.current
-    val isDark = LocalIsDarkTheme.current
-    if (!style.isColorOsFluid) return@composed this
-    this.border(
-        width = width,
-        brush = contourGlowBrush(isDark = isDark, accentColor = accentColor, intensity = intensity),
-        shape = shape
-    )
-}
-
-/**
- * ColorOS 17 Flexible Feedback Physics + Luminous Touch Glow.
- *
- * When UiStyle == COLOR_OS_FLUID:
- * - Compresses smoothly to scale = 0.965f on press and rebounds with elastic spring physics
- *   (Spring.DampingRatioMediumBouncy).
- * - Renders a subtle radial luminous glow burst centered on the exact touch point.
- *
- * No-op when UiStyle is MATERIAL_YOU or STEALTH_GYM so those presets stay completely untouched.
+ * ColorOS Flexible Feedback Physics + Subtle Luminous Touch.
+ * Active strictly when UiStyle == COLOR_OS_FLUID.
  */
 fun Modifier.colorOsElasticPress(
     interactionSource: MutableInteractionSource? = null,
@@ -154,17 +135,17 @@ fun Modifier.colorOsElasticPress(
     val isDark = LocalIsDarkTheme.current
     val resolvedGlowColor = when {
         glowColor != Color.Unspecified -> glowColor
-        isDark -> MaterialTheme.colorScheme.primary
-        else -> MaterialTheme.colorScheme.primary
+        isDark -> Color.White
+        else -> Color(0xFF007AFF)
     }
 
     LaunchedEffect(isPressed) {
         if (isPressed) {
-            launch { glowAlpha.animateTo(if (isDark) 0.28f else 0.18f, tween(90)) }
-            launch { glowRadiusFactor.animateTo(0.85f, spring(dampingRatio = 0.7f, stiffness = 420f)) }
+            launch { glowAlpha.animateTo(if (isDark) 0.16f else 0.11f, tween(90)) }
+            launch { glowRadiusFactor.animateTo(0.85f, spring(dampingRatio = 0.72f, stiffness = 420f)) }
         } else if (glowAlpha.value > 0f) {
-            launch { glowRadiusFactor.animateTo(1.25f, tween(240)) }
-            launch { glowAlpha.animateTo(0f, tween(260)) }
+            launch { glowRadiusFactor.animateTo(1.2f, tween(220)) }
+            launch { glowAlpha.animateTo(0f, tween(240)) }
         }
     }
 
@@ -183,7 +164,7 @@ fun Modifier.colorOsElasticPress(
         Modifier.clickable(
             enabled = enabled,
             interactionSource = resolvedInteractionSource,
-            indication = null, // Replace flat Material ripple with Luminous Touch
+            indication = null,
             onClick = onClick
         )
     } else {
@@ -208,7 +189,7 @@ fun Modifier.colorOsElasticPress(
                         brush = Brush.radialGradient(
                             colors = listOf(
                                 resolvedGlowColor.copy(alpha = alpha),
-                                resolvedGlowColor.copy(alpha = alpha * 0.35f),
+                                resolvedGlowColor.copy(alpha = alpha * 0.3f),
                                 Color.Transparent
                             ),
                             center = center,
@@ -223,8 +204,8 @@ fun Modifier.colorOsElasticPress(
 }
 
 /**
- * Adaptive Switch: renders an oversized ColorOS 17 pill toggle with elastic luminous press
- * when COLOR_OS_FLUID is active, or the standard Material 3 Switch otherwise.
+ * Native OPPO ColorOS soft pill toggle switch (#007AFF active, soft neutral off).
+ * Falls back to Material 3 Switch for MATERIAL_YOU and STEALTH_GYM.
  */
 @Composable
 fun ColorOsAdaptiveSwitch(
@@ -247,33 +228,28 @@ fun ColorOsAdaptiveSwitch(
     val isDark = LocalIsDarkTheme.current
     val trackColor by animateColorAsState(
         targetValue = if (checked) {
-            MaterialTheme.colorScheme.primary
+            Color(0xFF007AFF)
         } else {
-            if (isDark) Color(0xFF2E323B) else Color(0xFFD5DCE6)
+            if (isDark) Color(0xFF333741) else Color(0xFFD8DDE6)
         },
         animationSpec = tween(180),
         label = "colorOsSwitchTrack"
     )
     val thumbOffset by animateDpAsState(
-        targetValue = if (checked) 24.dp else 3.dp,
-        animationSpec = spring(dampingRatio = 0.68f, stiffness = 460f),
+        targetValue = if (checked) 23.dp else 3.dp,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 460f),
         label = "colorOsSwitchThumb"
     )
 
     Box(
         modifier = modifier
-            .width(52.dp)
-            .height(30.dp)
+            .width(50.dp)
+            .height(28.dp)
             .clip(CircleShape)
             .background(trackColor)
-            .border(
-                width = 0.8.dp,
-                brush = contourGlowBrush(isDark = isDark, intensity = if (checked) 1.1f else 0.7f),
-                shape = CircleShape
-            )
             .colorOsElasticPress(
                 enabled = enabled,
-                glowColor = if (checked) Color.White else MaterialTheme.colorScheme.primary,
+                glowColor = Color.White,
                 onClick = { onCheckedChange(!checked) }
             ),
         contentAlignment = Alignment.CenterStart
@@ -281,8 +257,13 @@ fun ColorOsAdaptiveSwitch(
         Box(
             modifier = Modifier
                 .offset(x = thumbOffset)
-                .size(24.dp)
-                .shadow(elevation = 3.dp, shape = CircleShape)
+                .size(22.dp)
+                .shadow(
+                    elevation = 2.dp,
+                    shape = CircleShape,
+                    ambientColor = Color.Black.copy(alpha = 0.14f),
+                    spotColor = Color.Black.copy(alpha = 0.18f)
+                )
                 .clip(CircleShape)
                 .background(Color.White)
         )
@@ -290,9 +271,8 @@ fun ColorOsAdaptiveSwitch(
 }
 
 /**
- * Adaptive Set Completion Check Control:
- * Renders a sleek ColorOS 17 rounded luminous check pill in COLOR_OS_FLUID,
- * or the standard Material 3 Checkbox in MATERIAL_YOU / STEALTH_GYM.
+ * Clean native ColorOS circular check button when COLOR_OS_FLUID is active,
+ * or standard Material 3 Checkbox for MATERIAL_YOU / STEALTH_GYM.
  */
 @Composable
 fun ColorOsAdaptiveSetCheck(
@@ -311,46 +291,145 @@ fun ColorOsAdaptiveSetCheck(
     }
 
     val isDark = LocalIsDarkTheme.current
-    val semantics = LocalSemanticColors.current
+    val activeColor = Color(0xFF007AFF)
     val bgColor by animateColorAsState(
-        targetValue = if (checked) semantics.optimalGreen else MaterialTheme.colorScheme.surfaceContainerHigh,
-        animationSpec = tween(180),
-        label = "colorOsCheckBg"
+        targetValue = if (checked) activeColor else Color.Transparent,
+        animationSpec = tween(160),
+        label = "colorOsCircleCheckBg"
     )
-    val shape = RoundedCornerShape(14.dp)
+    val ringColor = if (isDark) Color(0xFF474C57) else Color(0xFFCBD1DC)
 
     Box(
         modifier = modifier
-            .size(40.dp)
-            .clip(shape)
+            .size(34.dp)
+            .clip(CircleShape)
             .background(bgColor)
-            .border(
-                width = 1.dp,
-                brush = contourGlowBrush(
-                    isDark = isDark,
-                    accentColor = if (checked) semantics.optimalGreen else Color.Unspecified
-                ),
-                shape = shape
+            .then(
+                if (!checked) Modifier.border(1.5.dp, ringColor, CircleShape)
+                else Modifier
             )
             .colorOsElasticPress(
-                glowColor = if (checked) Color.White else semantics.optimalGreen,
+                glowColor = activeColor,
                 onClick = { onCheckedChange(!checked) }
             ),
         contentAlignment = Alignment.Center
     ) {
-        Icon(
-            imageVector = Icons.Rounded.Check,
-            contentDescription = if (checked) "Completed" else "Mark complete",
-            tint = if (checked) Color.White else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
-            modifier = Modifier.size(20.dp)
+        if (checked) {
+            Icon(
+                imageVector = Icons.Rounded.Check,
+                contentDescription = "Completed",
+                tint = Color.White,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+    }
+}
+
+/**
+ * Borderless soft-grey pill numeric input for ColorOS Fluid (14.dp corners, #F2F4F7 light / #252830 dark).
+ * Shows a subtle #007AFF focus ring ONLY when actively focused.
+ */
+@Composable
+fun ColorOsBorderlessNumberField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    keyboardOptions: KeyboardOptions,
+    onFocusChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val isDark = LocalIsDarkTheme.current
+    var isFocused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(14.dp)
+    val fill = if (isDark) Color(0xFF252830) else Color(0xFFF2F4F7)
+    val focusRing = Color(0xFF007AFF)
+
+    Box(
+        modifier = modifier
+            .height(40.dp)
+            .clip(shape)
+            .background(fill)
+            .then(
+                if (isFocused) Modifier.border(1.5.dp, focusRing.copy(alpha = 0.85f), shape)
+                else Modifier
+            )
+            .padding(horizontal = 10.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            singleLine = true,
+            keyboardOptions = keyboardOptions,
+            cursorBrush = SolidColor(focusRing),
+            textStyle = MaterialTheme.typography.bodyMedium.copy(
+                color = MaterialTheme.colorScheme.onSurface,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .onFocusChanged { state ->
+                    if (isFocused != state.isFocused) {
+                        isFocused = state.isFocused
+                        onFocusChange(state.isFocused)
+                    }
+                },
+            decorationBox = { innerTextField ->
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (value.isEmpty()) {
+                        Text(
+                            text = placeholder,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+                            textAlign = TextAlign.Center,
+                            maxLines = 1
+                        )
+                    }
+                    innerTextField()
+                }
+            }
         )
     }
 }
 
 /**
- * Adaptive Rounded Progress Bar:
- * Renders a thick, smooth capsule bar with a luminous leading highlight in COLOR_OS_FLUID,
- * or standard Material 3 LinearProgressIndicator in MATERIAL_YOU / STEALTH_GYM.
+ * Clean circular floating icon button matching native OPPO system apps:
+ * Pure white #FFFFFF in light mode (#1C1E22 in dark), soft ambient shadow, zero grey border.
+ */
+@Composable
+fun ColorOsCircularIconButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    size: Dp = 40.dp,
+    content: @Composable () -> Unit
+) {
+    val isDark = LocalIsDarkTheme.current
+    val surfaceColor = if (isDark) Color(0xFF1C1E22) else Color.White
+
+    Box(
+        modifier = modifier
+            .size(size)
+            .shadow(
+                elevation = if (isDark) 8.dp else 6.dp,
+                shape = CircleShape,
+                ambientColor = Color.Black.copy(alpha = if (isDark) 0.35f else 0.08f),
+                spotColor = Color.Black.copy(alpha = if (isDark) 0.40f else 0.10f)
+            )
+            .clip(CircleShape)
+            .background(surfaceColor)
+            .colorOsElasticPress(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        content()
+    }
+}
+
+/**
+ * Adaptive Rounded Progress Bar.
  */
 @Composable
 fun ColorOsAdaptiveProgressBar(
@@ -383,7 +462,7 @@ fun ColorOsAdaptiveProgressBar(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(9.dp)
+            .height(8.dp)
             .clip(CircleShape)
             .background(trackColor)
     ) {
@@ -393,44 +472,8 @@ fun ColorOsAdaptiveProgressBar(
                     .fillMaxWidth(animatedProgress)
                     .fillMaxHeight()
                     .clip(CircleShape)
-                    .background(
-                        Brush.horizontalGradient(
-                            colors = listOf(color.copy(alpha = 0.82f), color)
-                        )
-                    )
+                    .background(color)
             )
         }
-    }
-}
-
-/**
- * Subtle helper for ColorOS 17 clickable pill surface with elastic press & Contour Glow.
- */
-@Composable
-fun ColorOsGlassPillButton(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
-    accentGlow: Color = MaterialTheme.colorScheme.primary,
-    content: @Composable () -> Unit
-) {
-    val isDark = LocalIsDarkTheme.current
-    Box(
-        modifier = modifier
-            .clip(CircleShape)
-            .background(containerColor)
-            .border(
-                width = 1.dp,
-                brush = contourGlowBrush(isDark = isDark),
-                shape = CircleShape
-            )
-            .colorOsElasticPress(
-                glowColor = accentGlow,
-                onClick = onClick
-            )
-            .padding(horizontal = 12.dp, vertical = 7.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        content()
     }
 }

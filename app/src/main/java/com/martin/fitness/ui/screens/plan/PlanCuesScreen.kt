@@ -463,7 +463,7 @@ private fun VisualThemePresetCard(
     onClick: () -> Unit
 ) {
     val (bg, card, accent, radius) = when (preset) {
-        UiStyle.COLOR_OS_FLUID -> PresetVisual(Color(0xFF0A0B0E), Color(0xFF1A1C20), Color(0xFF0A84FF), 26.dp)
+        UiStyle.COLOR_OS_FLUID -> PresetVisual(Color(0xFF0A0B0E), Color(0xFF191B1F), Color(0xFF007AFF), 24.dp)
         UiStyle.MATERIAL_YOU -> PresetVisual(Color(0xFF111318), Color(0xFF1E2128), Color(0xFFA8C7FA), 16.dp)
         UiStyle.STEALTH_GYM -> PresetVisual(Color(0xFF0F172A), Color(0xFF1E293B), Color(0xFF145346), 12.dp)
     }

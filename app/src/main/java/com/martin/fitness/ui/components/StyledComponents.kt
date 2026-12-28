@@ -1,7 +1,5 @@
 package com.martin.fitness.ui.components
 
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -10,7 +8,6 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -23,7 +20,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -31,11 +27,15 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoGraph
-import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.filled.Leaderboard
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.Bolt
+import androidx.compose.material.icons.outlined.FitnessCenter
+import androidx.compose.material.icons.outlined.Leaderboard
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.FitnessCenter
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -52,7 +52,6 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -83,7 +82,6 @@ import com.martin.fitness.ui.theme.NavBarStyle
 import com.martin.fitness.ui.theme.ThemeSettings
 import com.martin.fitness.ui.theme.UiStyle
 import com.martin.fitness.ui.theme.colorOsElasticPress
-import com.martin.fitness.ui.theme.contourGlowBrush
 import dev.chrisbanes.haze.HazeProgressive
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
@@ -95,12 +93,37 @@ enum class MainTab(
     val route: String,
     val label: String,
     val shortLabel: String,
-    val icon: ImageVector
+    val selectedIcon: ImageVector,
+    val unselectedIcon: ImageVector
 ) {
-    TODAY("today", "Today", "Today", Icons.Rounded.FitnessCenter),
-    CARDIO_PLYO("cardio_plyo", "Cardio & Plyo", "Cardio", Icons.Rounded.Bolt),
-    PRS_VOLUME("prs_volume", "PRs & Volume", "PRs", Icons.Rounded.AutoGraph),
-    PLAN_CUES("plan_cues", "Plan & Cues", "Plan", Icons.Rounded.Tune)
+    TODAY(
+        route = "today",
+        label = "Today",
+        shortLabel = "Today",
+        selectedIcon = Icons.Filled.FitnessCenter,
+        unselectedIcon = Icons.Outlined.FitnessCenter
+    ),
+    CARDIO_PLYO(
+        route = "cardio_plyo",
+        label = "Cardio & Plyo",
+        shortLabel = "Cardio",
+        selectedIcon = Icons.Filled.Bolt,
+        unselectedIcon = Icons.Outlined.Bolt
+    ),
+    PRS_VOLUME(
+        route = "prs_volume",
+        label = "PRs & Volume",
+        shortLabel = "PRs",
+        selectedIcon = Icons.Filled.Leaderboard,
+        unselectedIcon = Icons.Outlined.Leaderboard
+    ),
+    PLAN_CUES(
+        route = "plan_cues",
+        label = "Plan & Cues",
+        shortLabel = "Plan",
+        selectedIcon = Icons.Filled.Settings,
+        unselectedIcon = Icons.Outlined.Settings
+    )
 }
 
 val LocalTopOverlayPadding = staticCompositionLocalOf { 8.dp }
@@ -117,30 +140,21 @@ fun MartinCard(
     val isDark = LocalIsDarkTheme.current
     val shape = RoundedCornerShape(style.cardCornerRadius)
 
-    val border = when {
-        style.isColorOsFluid -> {
-            val accent = if (borderColor != MaterialTheme.colorScheme.outlineVariant) {
-                borderColor
-            } else {
-                Color.Unspecified
-            }
-            BorderStroke(
-                width = 1.dp,
-                brush = contourGlowBrush(isDark = isDark, accentColor = accent)
-            )
-        }
-        style.cardBorderWidth > 0.dp -> BorderStroke(style.cardBorderWidth, borderColor)
-        else -> null
+    // COLOR_OS_FLUID uses pure borderless cards (0.dp border) so hierarchy comes from surface contrast & whitespace
+    val border = if (!style.isColorOsFluid && style.cardBorderWidth > 0.dp) {
+        BorderStroke(style.cardBorderWidth, borderColor)
+    } else {
+        null
     }
 
     val cardModifier = if (style.isColorOsFluid && !isDark) {
         modifier
             .fillMaxWidth()
             .shadow(
-                elevation = 8.dp,
+                elevation = 4.dp,
                 shape = shape,
-                ambientColor = Color.Black.copy(alpha = 0.05f),
-                spotColor = Color.Black.copy(alpha = 0.06f)
+                ambientColor = Color.Black.copy(alpha = 0.03f),
+                spotColor = Color.Black.copy(alpha = 0.04f)
             )
     } else {
         modifier.fillMaxWidth()
@@ -173,7 +187,7 @@ fun SemanticBadge(
         modifier = modifier
             .clip(RoundedCornerShape(style.chipCornerRadius))
             .background(containerColor)
-            .padding(horizontal = 10.dp, vertical = 4.dp),
+            .padding(horizontal = 9.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp)
     ) {
@@ -204,8 +218,6 @@ fun WeekWaveBanner(
 ) {
     val spec = TrainingCalculators.weekWaveSpec(activeWeek)
     val semantics = LocalSemanticColors.current
-    val style = LocalAppStyle.current
-    val isDark = LocalIsDarkTheme.current
 
     val accentColor = when {
         spec.isDeload -> semantics.zone2Cyan
@@ -228,7 +240,7 @@ fun WeekWaveBanner(
 
     MartinCard(
         modifier = modifier,
-        contentPadding = PaddingValues(if (style.isColorOsFluid) 18.dp else 14.dp)
+        contentPadding = PaddingValues(14.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -272,47 +284,126 @@ fun WeekWaveBanner(
                     7 -> "W7 DL"
                     else -> "W$w"
                 }
-                if (style.isColorOsFluid) {
-                    Box(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(
-                                if (selected) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.surfaceContainerHigh
-                            )
-                            .border(
-                                width = 0.8.dp,
-                                brush = contourGlowBrush(
-                                    isDark = isDark,
-                                    accentColor = if (selected) MaterialTheme.colorScheme.primary else Color.Unspecified
-                                ),
-                                shape = CircleShape
-                            )
-                            .colorOsElasticPress(
-                                glowColor = if (selected) Color.White else MaterialTheme.colorScheme.primary,
-                                onClick = { onSelectWeek(w) }
-                            )
-                            .padding(horizontal = 13.dp, vertical = 7.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
+                FilterChip(
+                    selected = selected,
+                    onClick = { onSelectWeek(w) },
+                    label = {
                         Text(
                             text = label,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                            style = MaterialTheme.typography.labelMedium
                         )
                     }
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Clean Modal Bottom Sheet for selecting active mesocycle week (W1–W7)
+ * triggered from the minimal ColorOS header subtitle or circular week action button.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun WeekPickerBottomSheet(
+    activeWeek: Int,
+    onSelectWeek: (Int) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val style = LocalAppStyle.current
+    val semantics = LocalSemanticColors.current
+    val sheetShape = RoundedCornerShape(
+        topStart = if (style.isColorOsFluid) 28.dp else 20.dp,
+        topEnd = if (style.isColorOsFluid) 28.dp else 20.dp
+    )
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        shape = sheetShape,
+        containerColor = MaterialTheme.colorScheme.surfaceContainer
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = "Mesocycle Week",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = "7-Week RIR Wave progression & partials schedule",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(4.dp))
+
+            for (w in 1..7) {
+                val spec = TrainingCalculators.weekWaveSpec(w)
+                val selected = w == activeWeek
+                val rowBg = if (selected) {
+                    MaterialTheme.colorScheme.surfaceContainerHigh
                 } else {
-                    FilterChip(
-                        selected = selected,
-                        onClick = { onSelectWeek(w) },
-                        label = {
+                    Color.Transparent
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(rowBg)
+                        .colorOsElasticPress(onClick = {
+                            onSelectWeek(w)
+                            onDismiss()
+                        })
+                        .padding(horizontal = 14.dp, vertical = 11.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
                             Text(
-                                text = label,
-                                style = MaterialTheme.typography.labelMedium
+                                text = "Week $w · ${spec.phaseTitle}",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurface
                             )
+                            if (spec.partialsActive) {
+                                SemanticBadge(
+                                    text = "Partials +4–5",
+                                    containerColor = semantics.plyoVioletContainer,
+                                    contentColor = semantics.plyoVioletOnContainer
+                                )
+                            } else if (spec.isDeload) {
+                                SemanticBadge(
+                                    text = "Deload",
+                                    containerColor = semantics.zone2CyanContainer,
+                                    contentColor = semantics.zone2CyanOnContainer
+                                )
+                            }
                         }
-                    )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = "${spec.rirTarget} · ${spec.guidance}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2
+                        )
+                    }
+                    if (selected) {
+                        Spacer(Modifier.width(8.dp))
+                        Icon(
+                            imageVector = Icons.Rounded.Check,
+                            contentDescription = "Selected week",
+                            tint = Color(0xFF007AFF),
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 }
             }
         }
@@ -363,7 +454,12 @@ fun AdaptiveBottomBar(
                 NavigationBarItem(
                     selected = selected,
                     onClick = { onSelectTab(tab) },
-                    icon = { Icon(tab.icon, contentDescription = tab.label) },
+                    icon = {
+                        Icon(
+                            imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                            contentDescription = tab.label
+                        )
+                    },
                     label = {
                         Text(
                             text = tab.shortLabel,
@@ -383,12 +479,13 @@ fun AdaptiveBottomBar(
 }
 
 /**
- * OPPO ColorOS 17 "Living Flow" Global Floating Island Navigation Bar:
- * - Progressive vertical blur scrim beneath the island so scrolling cards softly melt behind it.
- * - Real-time frosted glass capsule via Haze (`hazeEffect` with high blur radius).
- * - Contour Glow 1.dp gradient rim brighter on top-left and fading toward bottom-right.
- * - Animated sliding inner glass capsule with spring(dampingRatio = 0.72f, stiffness = 380f).
- * - Horizontal swipe gesture across the island to switch tabs smoothly.
+ * Native OPPO ColorOS Floating Bottom Dock:
+ * - Pure white #FFFFFF pill in light mode (frosted #1C1E22 in dark mode) with soft ambient shadow
+ *   and at most a 0.5.dp whisper hairline.
+ * - Zero blue selection bubble behind the active tab.
+ * - Active tab uses filled icon + crisp primary text (#111111 light / #FFFFFF dark);
+ *   inactive tabs use outlined icons + muted grey (#6E737D light / #8A909B dark).
+ * - Progressive vertical blur scrim beneath the dock + horizontal swipe gesture across tabs.
  */
 @OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
@@ -402,19 +499,7 @@ private fun ColorOsFloatingIslandBottomBar(
     val haptics = LocalHapticFeedback.current
     val tabs = MainTab.entries
     val selectedIndex = tabs.indexOf(currentTab).coerceAtLeast(0)
-    val capsuleShape = RoundedCornerShape(34.dp)
-
-    val islandStyle = HazeStyle(
-        backgroundColor = if (isDark) Color(0xFF14161B) else Color(0xFFF6F8FC),
-        tints = listOf(
-            HazeTint(
-                color = if (isDark) Color(0xFF181B22).copy(alpha = 0.58f)
-                else Color.White.copy(alpha = 0.68f)
-            )
-        ),
-        blurRadius = 28.dp,
-        noiseFactor = 0.08f
-    )
+    val dockShape = RoundedCornerShape(32.dp)
 
     val scrimSurface = MaterialTheme.colorScheme.background
     val progressiveScrimModifier = if (hazeState != null) {
@@ -435,21 +520,40 @@ private fun ColorOsFloatingIslandBottomBar(
         )
     }
 
+    val darkDockGlassStyle = HazeStyle(
+        backgroundColor = Color(0xFF1C1E22),
+        tints = listOf(HazeTint(color = Color(0xFF1C1E22).copy(alpha = 0.82f))),
+        blurRadius = 26.dp,
+        noiseFactor = 0.04f
+    )
+
+    val dockSurfaceModifier = if (isDark) {
+        if (hazeState != null) {
+            Modifier.hazeEffect(state = hazeState, style = darkDockGlassStyle)
+        } else {
+            Modifier.background(Color(0xFF1C1E22).copy(alpha = 0.96f))
+        }
+    } else {
+        Modifier.background(Color.White)
+    }
+
+    val hairlineColor = if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.05f)
+
     Box(
         modifier = modifier.fillMaxWidth(),
         contentAlignment = Alignment.BottomCenter
     ) {
-        // Bottom Progressive Blur Scrim dissolving scrolling content behind the island
+        // Soft progressive blur scrim dissolving cards passing behind the dock
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(104.dp)
+                .height(98.dp)
                 .then(progressiveScrimModifier)
                 .background(
                     Brush.verticalGradient(
                         colors = listOf(
                             Color.Transparent,
-                            scrimSurface.copy(alpha = if (isDark) 0.52f else 0.42f)
+                            scrimSurface.copy(alpha = if (isDark) 0.50f else 0.45f)
                         )
                     )
                 )
@@ -457,34 +561,21 @@ private fun ColorOsFloatingIslandBottomBar(
 
         var accumulatedDrag by remember { mutableFloatStateOf(0f) }
 
-        val islandGlassModifier = if (hazeState != null) {
-            Modifier.hazeEffect(state = hazeState, style = islandStyle)
-        } else {
-            Modifier.background(
-                if (isDark) Color(0xFF181B22).copy(alpha = 0.92f)
-                else Color.White.copy(alpha = 0.92f)
-            )
-        }
-
-        // Translucent Frosted Glass Floating Island Capsule
-        Box(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(horizontal = 22.dp, vertical = 10.dp)
+                .padding(horizontal = 24.dp, vertical = 10.dp)
+                .height(62.dp)
                 .shadow(
-                    elevation = if (isDark) 18.dp else 14.dp,
-                    shape = capsuleShape,
-                    ambientColor = Color.Black.copy(alpha = if (isDark) 0.45f else 0.14f),
-                    spotColor = Color.Black.copy(alpha = if (isDark) 0.55f else 0.18f)
+                    elevation = 10.dp,
+                    shape = dockShape,
+                    ambientColor = Color.Black.copy(alpha = if (isDark) 0.36f else 0.07f),
+                    spotColor = Color.Black.copy(alpha = if (isDark) 0.44f else 0.10f)
                 )
-                .clip(capsuleShape)
-                .then(islandGlassModifier)
-                .border(
-                    width = 1.dp,
-                    brush = contourGlowBrush(isDark = isDark, intensity = 1.2f),
-                    shape = capsuleShape
-                )
+                .clip(dockShape)
+                .then(dockSurfaceModifier)
+                .border(width = 0.5.dp, color = hairlineColor, shape = dockShape)
                 .pointerInput(selectedIndex) {
                     detectHorizontalDragGestures(
                         onDragStart = { accumulatedDrag = 0f },
@@ -511,90 +602,46 @@ private fun ColorOsFloatingIslandBottomBar(
                         }
                     )
                 }
-                .padding(6.dp)
+                .padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            BoxWithConstraints(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(54.dp)
-            ) {
-                val tabWidth = maxWidth / tabs.size
-                val pillOffset by animateDpAsState(
-                    targetValue = tabWidth * selectedIndex,
-                    animationSpec = spring(dampingRatio = 0.72f, stiffness = 380f),
-                    label = "floatingIslandActiveCapsule"
-                )
-                val innerCapsuleShape = RoundedCornerShape(28.dp)
+            val activeTint = if (isDark) Color.White else Color(0xFF111111)
+            val inactiveTint = if (isDark) Color(0xFF8A909B) else Color(0xFF6E737D)
 
-                // Sliding Inner Glass Capsule behind the active tab
-                Box(
+            tabs.forEach { tab ->
+                val selected = tab == currentTab
+                val tint = if (selected) activeTint else inactiveTint
+                Column(
                     modifier = Modifier
-                        .offset(x = pillOffset)
-                        .width(tabWidth)
+                        .weight(1f)
                         .fillMaxHeight()
-                        .clip(innerCapsuleShape)
-                        .background(
-                            if (isDark) Color.White.copy(alpha = 0.13f)
-                            else MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
-                        )
-                        .border(
-                            width = 0.8.dp,
-                            brush = contourGlowBrush(
-                                isDark = isDark,
-                                accentColor = if (isDark) Color.Unspecified else MaterialTheme.colorScheme.primary,
-                                intensity = 0.9f
-                            ),
-                            shape = innerCapsuleShape
-                        )
-                )
-
-                // Foreground Tab Items
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .fillMaxHeight(),
-                    verticalAlignment = Alignment.CenterVertically
+                        .clip(RoundedCornerShape(24.dp))
+                        .colorOsElasticPress(
+                            glowColor = activeTint,
+                            onClick = {
+                                if (!selected) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onSelectTab(tab)
+                                }
+                            }
+                        ),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
                 ) {
-                    tabs.forEach { tab ->
-                        val selected = tab == currentTab
-                        val contentColor = if (selected) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        }
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                                .clip(innerCapsuleShape)
-                                .colorOsElasticPress(
-                                    glowColor = MaterialTheme.colorScheme.primary,
-                                    onClick = {
-                                        if (!selected) {
-                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                            onSelectTab(tab)
-                                        }
-                                    }
-                                ),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
-                        ) {
-                            Icon(
-                                imageVector = tab.icon,
-                                contentDescription = tab.label,
-                                tint = contentColor,
-                                modifier = Modifier.size(21.dp)
-                            )
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                text = tab.shortLabel,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = contentColor,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                maxLines = 1
-                            )
-                        }
-                    }
+                    Icon(
+                        imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                        contentDescription = tab.label,
+                        tint = tint,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = tab.shortLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = tint,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                        maxLines = 1
+                    )
                 }
             }
         }
@@ -639,7 +686,7 @@ private fun StealthCompactBottomBar(
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     Icon(
-                        imageVector = tab.icon,
+                        imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
                         contentDescription = tab.label,
                         tint = contentColor,
                         modifier = Modifier.size(20.dp)
@@ -667,7 +714,6 @@ fun ThemeQuickSwitcherSheet(
     onDismiss: () -> Unit
 ) {
     val style = LocalAppStyle.current
-    val isDark = LocalIsDarkTheme.current
     val sheetShape = RoundedCornerShape(
         topStart = if (style.isColorOsFluid) 28.dp else 20.dp,
         topEnd = if (style.isColorOsFluid) 28.dp else 20.dp
@@ -676,29 +722,19 @@ fun ThemeQuickSwitcherSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         shape = sheetShape,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        containerColor = MaterialTheme.colorScheme.surfaceContainer
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .then(
-                    if (style.isColorOsFluid) {
-                        Modifier.border(
-                            width = 1.dp,
-                            brush = contourGlowBrush(isDark = isDark),
-                            shape = sheetShape
-                        )
-                    } else {
-                        Modifier
-                    }
-                )
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Text(
-                text = "Quick Theme Switcher",
-                style = MaterialTheme.typography.titleLarge
+                text = "Appearance",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
             )
 
             Row(
@@ -716,10 +752,10 @@ fun ThemeQuickSwitcherSheet(
                         modifier = Modifier
                             .weight(1f)
                             .clip(RoundedCornerShape(16.dp))
-                            .border(if (selected) 2.dp else 1.dp, borderColor, RoundedCornerShape(16.dp))
+                            .border(if (selected) 2.dp else 0.75.dp, borderColor, RoundedCornerShape(16.dp))
                             .background(
-                                if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
-                                else MaterialTheme.colorScheme.surfaceContainer
+                                if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)
+                                else MaterialTheme.colorScheme.surfaceContainerHigh
                             )
                             .colorOsElasticPress(onClick = { onSelectStyle(preset) })
                             .padding(10.dp),
@@ -773,7 +809,7 @@ fun ThemeQuickSwitcherSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(18.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainer)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                     .padding(horizontal = 14.dp, vertical = 10.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
@@ -801,7 +837,7 @@ fun ThemeQuickSwitcherSheet(
 @Composable
 fun ThemeSwatches(preset: UiStyle) {
     val colors = when (preset) {
-        UiStyle.COLOR_OS_FLUID -> listOf(Color(0xFF0A84FF), Color(0xFF10B981), Color(0xFF0A0B0E))
+        UiStyle.COLOR_OS_FLUID -> listOf(Color(0xFF007AFF), Color(0xFFFFFFFF), Color(0xFF191B1F))
         UiStyle.MATERIAL_YOU -> listOf(Color(0xFF6750A4), Color(0xFFA8C7FA), Color(0xFF1E2128))
         UiStyle.STEALTH_GYM -> listOf(Color(0xFF145346), Color(0xFF1E293B), Color(0xFF0F172A))
     }
@@ -812,7 +848,7 @@ fun ThemeSwatches(preset: UiStyle) {
                     .size(12.dp)
                     .clip(CircleShape)
                     .background(color)
-                    .border(0.5.dp, Color.White.copy(alpha = 0.25f), CircleShape)
+                    .border(0.5.dp, Color.Gray.copy(alpha = 0.3f), CircleShape)
             )
         }
     }

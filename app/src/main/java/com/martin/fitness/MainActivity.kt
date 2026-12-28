@@ -52,6 +52,7 @@ class MainActivity : ComponentActivity() {
                     themeSettings = themeSettings,
                     activeWeek = activeWeek,
                     updateDownloadState = updateDownloadState,
+                    onSelectWeek = mainViewModel::selectActiveWeek,
                     onSelectUiStyle = mainViewModel::setUiStyle,
                     onSelectDarkMode = mainViewModel::setDarkMode,
                     onToggleAmoled = mainViewModel::setAmoledBlack,

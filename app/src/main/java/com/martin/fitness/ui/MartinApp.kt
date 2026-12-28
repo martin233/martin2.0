@@ -1,6 +1,7 @@
 package com.martin.fitness.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -53,11 +55,12 @@ import com.martin.fitness.ui.components.MainTab
 import com.martin.fitness.ui.components.SemanticBadge
 import com.martin.fitness.ui.components.ThemeQuickSwitcherSheet
 import com.martin.fitness.ui.components.UpdateAvailableSheet
+import com.martin.fitness.ui.components.WeekPickerBottomSheet
 import com.martin.fitness.ui.screens.cardio.CardioPlyoScreen
 import com.martin.fitness.ui.screens.plan.PlanCuesScreen
 import com.martin.fitness.ui.screens.prs.PrsVolumeScreen
 import com.martin.fitness.ui.screens.today.TodayScreen
-import com.martin.fitness.ui.theme.ColorOsGlassPillButton
+import com.martin.fitness.ui.theme.ColorOsCircularIconButton
 import com.martin.fitness.ui.theme.DarkMode
 import com.martin.fitness.ui.theme.LocalAppStyle
 import com.martin.fitness.ui.theme.LocalHazeState
@@ -77,6 +80,7 @@ fun MartinApp(
     themeSettings: ThemeSettings,
     activeWeek: Int,
     updateDownloadState: DownloadState,
+    onSelectWeek: (Int) -> Unit,
     onSelectUiStyle: (UiStyle) -> Unit,
     onSelectDarkMode: (DarkMode) -> Unit,
     onToggleAmoled: (Boolean) -> Unit,
@@ -93,6 +97,7 @@ fun MartinApp(
 
     val hazeState = remember { HazeState() }
     var showThemeSheet by remember { mutableStateOf(false) }
+    var showWeekSheet by remember { mutableStateOf(false) }
 
     val navigateToTab: (MainTab) -> Unit = { tab ->
         navController.navigate(tab.route) {
@@ -111,7 +116,7 @@ fun MartinApp(
     CompositionLocalProvider(LocalHazeState provides hazeState) {
         if (isColorOs) {
             val density = LocalDensity.current
-            var headerHeightDp by remember { mutableStateOf(156.dp) }
+            var headerHeightDp by remember { mutableStateOf(148.dp) }
             val collapsedFraction = scrollBehavior.state.collapsedFraction
             val headerBg = MaterialTheme.colorScheme.background
 
@@ -121,8 +126,8 @@ fun MartinApp(
                     .background(headerBg)
                     .nestedScroll(scrollBehavior.nestedScrollConnection)
             ) {
-                // Full-bleed scrolling screens behind BOTH collapsing frosted header and floating island
-                CompositionLocalProvider(LocalTopOverlayPadding provides (headerHeightDp + 6.dp)) {
+                // Full-bleed scrolling screens behind both minimal header and floating dock
+                CompositionLocalProvider(LocalTopOverlayPadding provides (headerHeightDp + 2.dp)) {
                     NavHost(
                         navController = navController,
                         startDestination = MainTab.TODAY.route,
@@ -131,7 +136,8 @@ fun MartinApp(
                         composable(MainTab.TODAY.route) {
                             TodayScreen(
                                 keepScreenAwake = themeSettings.keepScreenAwake,
-                                onOpenCardioTab = { navigateToTab(MainTab.CARDIO_PLYO) }
+                                onOpenCardioTab = { navigateToTab(MainTab.CARDIO_PLYO) },
+                                onOpenWeekPicker = { showWeekSheet = true }
                             )
                         }
                         composable(MainTab.CARDIO_PLYO.route) {
@@ -146,7 +152,7 @@ fun MartinApp(
                     }
                 }
 
-                // ColorOS 17 Collapsing Large Header with Progressive Vertical Blur
+                // Minimal OPPO System-App Collapsing Large Header (no eyebrow text, circular white buttons)
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -169,8 +175,8 @@ fun MartinApp(
                         .background(
                             Brush.verticalGradient(
                                 colors = listOf(
-                                    headerBg.copy(alpha = if (isDark) 0.72f else 0.78f),
-                                    headerBg.copy(alpha = if (isDark) 0.35f else 0.42f),
+                                    headerBg.copy(alpha = if (isDark) 0.78f else 0.86f),
+                                    headerBg.copy(alpha = if (isDark) 0.36f else 0.44f),
                                     Color.Transparent
                                 )
                             )
@@ -185,56 +191,50 @@ fun MartinApp(
                         ),
                         title = {
                             val titleFontSize = (30f - (10f * collapsedFraction)).sp
-                            Column {
-                                if (collapsedFraction < 0.45f) {
-                                    Text(
-                                        text = "MARTIN 2.0",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        fontWeight = FontWeight.Bold,
-                                        letterSpacing = 1.2.sp
-                                    )
-                                }
+                            Column(
+                                modifier = Modifier.clickable { showWeekSheet = true }
+                            ) {
                                 Text(
                                     text = currentTab.label,
                                     fontSize = titleFontSize,
                                     lineHeight = (titleFontSize.value + 4f).sp,
                                     fontWeight = FontWeight.Bold,
-                                    letterSpacing = (-0.4).sp,
+                                    letterSpacing = (-0.5).sp,
                                     maxLines = 1
                                 )
+                                if (collapsedFraction < 0.45f && currentTab != MainTab.TODAY) {
+                                    Text(
+                                        text = "Week $activeWeek of 7 · ${waveSpec.rirTarget}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                             }
                         },
                         actions = {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.padding(end = 12.dp)
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.padding(end = 16.dp)
                             ) {
-                                ColorOsGlassPillButton(
-                                    onClick = { navigateToTab(MainTab.TODAY) },
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(
-                                        alpha = if (isDark) 0.85f else 0.92f
-                                    )
+                                ColorOsCircularIconButton(
+                                    onClick = { showWeekSheet = true }
                                 ) {
                                     Text(
-                                        text = "W$activeWeek • ${waveSpec.rirTarget}",
+                                        text = "W$activeWeek",
                                         style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.primary,
+                                        color = MaterialTheme.colorScheme.onSurface,
                                         fontWeight = FontWeight.Bold
                                     )
                                 }
-                                ColorOsGlassPillButton(
-                                    onClick = { showThemeSheet = true },
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(
-                                        alpha = if (isDark) 0.85f else 0.92f
-                                    )
+                                ColorOsCircularIconButton(
+                                    onClick = { showThemeSheet = true }
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Rounded.Palette,
-                                        contentDescription = "Quick Theme Switcher",
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(18.dp)
+                                        imageVector = Icons.Outlined.Palette,
+                                        contentDescription = "Appearance",
+                                        tint = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.size(20.dp)
                                     )
                                 }
                             }
@@ -242,7 +242,7 @@ fun MartinApp(
                     )
                 }
 
-                // ColorOS 17 Global Floating Island + Bottom Progressive Scrim
+                // Native ColorOS Floating Bottom Dock + Progressive Scrim
                 AdaptiveBottomBar(
                     currentTab = currentTab,
                     onSelectTab = navigateToTab,
@@ -309,7 +309,8 @@ fun MartinApp(
                         composable(MainTab.TODAY.route) {
                             TodayScreen(
                                 keepScreenAwake = themeSettings.keepScreenAwake,
-                                onOpenCardioTab = { navigateToTab(MainTab.CARDIO_PLYO) }
+                                onOpenCardioTab = { navigateToTab(MainTab.CARDIO_PLYO) },
+                                onOpenWeekPicker = { showWeekSheet = true }
                             )
                         }
                         composable(MainTab.CARDIO_PLYO.route) {
@@ -333,6 +334,14 @@ fun MartinApp(
                 }
             }
         }
+    }
+
+    if (showWeekSheet) {
+        WeekPickerBottomSheet(
+            activeWeek = activeWeek,
+            onSelectWeek = onSelectWeek,
+            onDismiss = { showWeekSheet = false }
+        )
     }
 
     if (showThemeSheet) {

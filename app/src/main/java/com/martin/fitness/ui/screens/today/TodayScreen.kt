@@ -94,6 +94,7 @@ import com.martin.fitness.ui.components.adaptiveBottomContentPadding
 import com.martin.fitness.ui.components.adaptiveTopContentPadding
 import com.martin.fitness.ui.theme.ColorOsAdaptiveSetCheck
 import com.martin.fitness.ui.theme.ColorOsAdaptiveSwitch
+import com.martin.fitness.ui.theme.ColorOsBorderlessNumberField
 import com.martin.fitness.ui.theme.LocalAppStyle
 import com.martin.fitness.ui.theme.LocalHazeState
 import com.martin.fitness.ui.theme.LocalIsDarkTheme
@@ -107,6 +108,7 @@ import dev.chrisbanes.haze.hazeSource
 fun TodayScreen(
     keepScreenAwake: Boolean,
     onOpenCardioTab: () -> Unit,
+    onOpenWeekPicker: () -> Unit = {},
     viewModel: TodayViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -151,13 +153,49 @@ fun TodayScreen(
         ),
         verticalArrangement = Arrangement.spacedBy(style.sectionSpacing)
     ) {
+        // Minimal ColorOS Split + Tappable Week Subtitle right at the top (so exercises start high on screen)
+        if (style.isColorOsFluid) {
+            item(key = "coloros_day_summary") {
+                val totalDaySets = state.exercises.sumOf { it.effectiveSetCount }
+                val completedDaySets = state.exercises.sumOf { ex -> ex.sets.count { it.isCompleted } }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable(onClick = onOpenWeekPicker)
+                        .padding(horizontal = 4.dp, vertical = 2.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = "${dayMeta.fullDayName} — ${dayMeta.splitTitle}",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                    Text(
+                        text = buildString {
+                            append("Week ${state.activeWeek} of 7 · ${waveSpec.rirTarget}")
+                            if (totalDaySets > 0) {
+                                append(" · $completedDaySets/$totalDaySets sets")
+                            }
+                            if (waveSpec.isDeload) {
+                                append(" · Deload")
+                            }
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+
         // Day-switcher chips (Mon–Sun)
         item(key = "day_switcher") {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 DefaultProgramSeed.daySchedules.forEach { schedule ->
                     val selected = schedule.dayOfWeek == state.selectedDayOfWeek
@@ -166,28 +204,20 @@ fun TodayScreen(
                             modifier = Modifier
                                 .clip(CircleShape)
                                 .background(
-                                    if (selected) MaterialTheme.colorScheme.primary
+                                    if (selected) Color(0xFF007AFF)
                                     else MaterialTheme.colorScheme.surfaceContainer
                                 )
-                                .border(
-                                    width = 1.dp,
-                                    brush = contourGlowBrush(
-                                        isDark = isDark,
-                                        accentColor = if (selected) MaterialTheme.colorScheme.primary else Color.Unspecified
-                                    ),
-                                    shape = CircleShape
-                                )
                                 .colorOsElasticPress(
-                                    glowColor = if (selected) Color.White else MaterialTheme.colorScheme.primary,
+                                    glowColor = if (selected) Color.White else Color(0xFF007AFF),
                                     onClick = { viewModel.selectDay(schedule.dayOfWeek) }
                                 )
-                                .padding(horizontal = 14.dp, vertical = 9.dp)
+                                .padding(horizontal = 14.dp, vertical = 8.dp)
                         ) {
                             Text(
-                                text = "${schedule.shortLabel} • ${schedule.splitTitle}",
+                                text = "${schedule.shortLabel} · ${schedule.splitTitle}",
                                 style = MaterialTheme.typography.labelMedium,
-                                color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
                             )
                         }
                     } else {
@@ -206,12 +236,14 @@ fun TodayScreen(
             }
         }
 
-        // Active Mesocycle Week / RIR Banner
-        item(key = "week_banner") {
-            WeekWaveBanner(
-                activeWeek = state.activeWeek,
-                onSelectWeek = viewModel::selectWeek
-            )
+        // Permanent inline WeekWaveBanner only for MATERIAL_YOU & STEALTH_GYM (ColorOS uses modal WeekPickerBottomSheet)
+        if (!style.isColorOsFluid) {
+            item(key = "week_banner") {
+                WeekWaveBanner(
+                    activeWeek = state.activeWeek,
+                    onSelectWeek = viewModel::selectWeek
+                )
+            }
         }
 
         // Inline Rest Timer Banner
@@ -226,40 +258,42 @@ fun TodayScreen(
             }
         }
 
-        // Day Header Summary
-        item(key = "day_header") {
-            val totalDaySets = state.exercises.sumOf { it.effectiveSetCount }
-            val completedDaySets = state.exercises.sumOf { ex -> ex.sets.count { it.isCompleted } }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "${dayMeta.fullDayName} — ${dayMeta.splitTitle}",
-                        style = MaterialTheme.typography.headlineSmall
-                    )
-                    Text(
-                        text = dayMeta.subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                if (totalDaySets > 0) {
-                    SemanticBadge(
-                        text = "$completedDaySets / $totalDaySets sets",
-                        containerColor = if (completedDaySets == totalDaySets) {
-                            LocalSemanticColors.current.optimalGreenContainer
-                        } else {
-                            MaterialTheme.colorScheme.primaryContainer
-                        },
-                        contentColor = if (completedDaySets == totalDaySets) {
-                            LocalSemanticColors.current.optimalGreenOnContainer
-                        } else {
-                            MaterialTheme.colorScheme.onPrimaryContainer
-                        }
-                    )
+        // Day Header Summary for MATERIAL_YOU & STEALTH_GYM
+        if (!style.isColorOsFluid) {
+            item(key = "day_header") {
+                val totalDaySets = state.exercises.sumOf { it.effectiveSetCount }
+                val completedDaySets = state.exercises.sumOf { ex -> ex.sets.count { it.isCompleted } }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "${dayMeta.fullDayName} — ${dayMeta.splitTitle}",
+                            style = MaterialTheme.typography.headlineSmall
+                        )
+                        Text(
+                            text = dayMeta.subtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    if (totalDaySets > 0) {
+                        SemanticBadge(
+                            text = "$completedDaySets / $totalDaySets sets",
+                            containerColor = if (completedDaySets == totalDaySets) {
+                                LocalSemanticColors.current.optimalGreenContainer
+                            } else {
+                                MaterialTheme.colorScheme.primaryContainer
+                            },
+                            contentColor = if (completedDaySets == totalDaySets) {
+                                LocalSemanticColors.current.optimalGreenOnContainer
+                            } else {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            }
+                        )
+                    }
                 }
             }
         }
@@ -605,8 +639,16 @@ private fun TodayExerciseCard(
 ) {
     val exercise = item.exercise
     val semantics = LocalSemanticColors.current
+    val style = LocalAppStyle.current
     val haptics = LocalHapticFeedback.current
     var showCue by remember(exercise.id) { mutableStateOf(false) }
+    var focusedSetNumber by remember(exercise.id) { mutableStateOf<Int?>(null) }
+
+    val restLabel = if (exercise.topSetRestSeconds != null) {
+        "${exercise.restSeconds}–${exercise.topSetRestSeconds}s rest"
+    } else {
+        "${exercise.restSeconds}s rest"
+    }
 
     MartinCard(
         borderColor = when {
@@ -632,7 +674,7 @@ private fun TodayExerciseCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    if (exercise.isTopSetAnchor) {
+                    if (!style.isColorOsFluid && exercise.isTopSetAnchor) {
                         Icon(
                             imageVector = Icons.Rounded.Star,
                             contentDescription = "Top-Set Anchor",
@@ -642,17 +684,35 @@ private fun TodayExerciseCard(
                     }
                     Text(
                         text = exercise.name,
-                        style = MaterialTheme.typography.titleMedium
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.weight(1f, fill = false)
                     )
+                    if (style.isColorOsFluid && exercise.isTopSetAnchor) {
+                        SemanticBadge(
+                            text = "★ TOP",
+                            containerColor = semantics.topSetAmberContainer,
+                            contentColor = semantics.topSetAmberOnContainer
+                        )
+                    }
                 }
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(3.dp))
                 Text(
-                    text = "${exercise.muscleGroup.displayName} • ${exercise.repRangeLabel} • Rest ${
-                        if (exercise.topSetRestSeconds != null) "${exercise.restSeconds}–${exercise.topSetRestSeconds}s"
-                        else "${exercise.restSeconds}s"
-                    } • Tap for history",
+                    text = if (style.isColorOsFluid) {
+                        buildString {
+                            append("${exercise.muscleGroup.displayName} · $restLabel")
+                            if (exercise.tempoOrNote?.contains("pause", ignoreCase = true) == true) {
+                                append(" · 2s pause")
+                            }
+                        }
+                    } else {
+                        "${exercise.muscleGroup.displayName} • ${exercise.repRangeLabel} • Rest ${
+                            if (exercise.topSetRestSeconds != null) "${exercise.restSeconds}–${exercise.topSetRestSeconds}s"
+                            else "${exercise.restSeconds}s"
+                        } • Tap for history"
+                    },
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1
                 )
             }
             Row(
@@ -674,7 +734,7 @@ private fun TodayExerciseCard(
                         )
                         Spacer(Modifier.width(4.dp))
                         Text(
-                            text = "Fill Last Week",
+                            text = if (style.isColorOsFluid) "Last Wk" else "Fill Last Week",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -693,48 +753,55 @@ private fun TodayExerciseCard(
             }
         }
 
-        // Semantic badges row
-        Spacer(Modifier.height(8.dp))
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            if (exercise.isTopSetAnchor) {
-                SemanticBadge(
-                    text = "★ Top-Set Anchor (-15% Back-Off)",
-                    containerColor = semantics.topSetAmberContainer,
-                    contentColor = semantics.topSetAmberOnContainer
-                )
-            }
-            if (!exercise.supersetLabel.isNullOrBlank()) {
-                SemanticBadge(
-                    text = exercise.supersetLabel,
-                    containerColor = semantics.supersetIndigoContainer,
-                    contentColor = semantics.supersetIndigoOnContainer
-                )
-            }
-            if (item.showLengthenedPartialsBadge) {
-                SemanticBadge(
-                    text = "Lengthened Partials (+4–5)",
-                    containerColor = semantics.plyoVioletContainer,
-                    contentColor = semantics.plyoVioletOnContainer
-                )
-            }
-            if (!exercise.tempoOrNote.isNullOrBlank()) {
-                SemanticBadge(
-                    text = exercise.tempoOrNote,
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            if (isDeloadWeek) {
-                SemanticBadge(
-                    text = "Deload: ${item.effectiveSetCount}/${exercise.setsCount} sets • ~85% load",
-                    containerColor = semantics.zone2CyanContainer,
-                    contentColor = semantics.zone2CyanOnContainer
-                )
+        // Semantic badges row — strictly minimal in COLOR_OS_FLUID (zero clutter or clipping)
+        val hasOptionalBadges = item.showLengthenedPartialsBadge ||
+            !exercise.supersetLabel.isNullOrBlank() ||
+            isDeloadWeek ||
+            (!style.isColorOsFluid && (exercise.isTopSetAnchor || !exercise.tempoOrNote.isNullOrBlank()))
+
+        if (hasOptionalBadges) {
+            Spacer(Modifier.height(8.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                if (!style.isColorOsFluid && exercise.isTopSetAnchor) {
+                    SemanticBadge(
+                        text = "★ Top-Set Anchor (-15% Back-Off)",
+                        containerColor = semantics.topSetAmberContainer,
+                        contentColor = semantics.topSetAmberOnContainer
+                    )
+                }
+                if (!exercise.supersetLabel.isNullOrBlank()) {
+                    SemanticBadge(
+                        text = exercise.supersetLabel,
+                        containerColor = semantics.supersetIndigoContainer,
+                        contentColor = semantics.supersetIndigoOnContainer
+                    )
+                }
+                if (item.showLengthenedPartialsBadge) {
+                    SemanticBadge(
+                        text = "Lengthened Partials (+4–5)",
+                        containerColor = semantics.plyoVioletContainer,
+                        contentColor = semantics.plyoVioletOnContainer
+                    )
+                }
+                if (!style.isColorOsFluid && !exercise.tempoOrNote.isNullOrBlank()) {
+                    SemanticBadge(
+                        text = exercise.tempoOrNote,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (isDeloadWeek) {
+                    SemanticBadge(
+                        text = "Deload · ${item.effectiveSetCount}/${exercise.setsCount} sets · ~85%",
+                        containerColor = semantics.zone2CyanContainer,
+                        contentColor = semantics.zone2CyanOnContainer
+                    )
+                }
             }
         }
 
@@ -800,10 +867,21 @@ private fun TodayExerciseCard(
         Spacer(Modifier.height(8.dp))
 
         // Set Rows
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(if (style.isColorOsFluid) 10.dp else 8.dp)) {
             item.sets.forEach { setRow ->
                 SetInputRow(
                     row = setRow,
+                    isRowFocused = focusedSetNumber == setRow.setNumber,
+                    onFocusRow = { focused ->
+                        if (focused) {
+                            focusedSetNumber = setRow.setNumber
+                        } else if (focusedSetNumber == setRow.setNumber) {
+                            // Keep bar visible while switching between kg/reps/rir fields in the same row
+                        }
+                    },
+                    onToggleStepperBar = {
+                        focusedSetNumber = if (focusedSetNumber == setRow.setNumber) null else setRow.setNumber
+                    },
                     onUpdate = { weight, reps, rir, completed, triggerTimer ->
                         onUpdateSet(setRow.setNumber, weight, reps, rir, completed, triggerTimer)
                     }
@@ -816,6 +894,9 @@ private fun TodayExerciseCard(
 @Composable
 private fun SetInputRow(
     row: TodaySetUiRow,
+    isRowFocused: Boolean,
+    onFocusRow: (Boolean) -> Unit,
+    onToggleStepperBar: () -> Unit,
     onUpdate: (Double?, Int?, Double?, Boolean, Boolean) -> Unit
 ) {
     val semantics = LocalSemanticColors.current
@@ -883,9 +964,11 @@ private fun SetInputRow(
         )
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(if (style.isColorOsFluid) Modifier.clickable(onClick = onToggleStepperBar) else Modifier),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -895,8 +978,8 @@ private fun SetInputRow(
             ) {
                 Text(
                     text = when {
-                        row.isTopSet -> "Set ${row.setNumber} • ★ TOP (${row.targetRepRange})"
-                        row.isBackOffSet -> "Set ${row.setNumber} • Back-Off (${row.targetRepRange})"
+                        row.isTopSet -> "Set ${row.setNumber} · ★ TOP (${row.targetRepRange})"
+                        row.isBackOffSet -> "Set ${row.setNumber} · Back-Off (${row.targetRepRange})"
                         else -> "Set ${row.setNumber}"
                     },
                     style = MaterialTheme.typography.labelMedium,
@@ -921,116 +1004,257 @@ private fun SetInputRow(
             }
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            OutlinedTextField(
-                value = weightText,
-                onValueChange = { input ->
-                    val clean = input.filter { it.isDigit() || it == '.' }
-                    weightText = clean
-                    onUpdate(
-                        clean.toDoubleOrNull(),
-                        repsText.toIntOrNull(),
-                        rirText.toDoubleOrNull(),
-                        row.isCompleted,
-                        false
+        if (style.isColorOsFluid) {
+            // Native ColorOS borderless soft-grey pill inputs + circular check button
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                ColorOsBorderlessNumberField(
+                    value = weightText,
+                    onValueChange = { input ->
+                        val clean = input.filter { it.isDigit() || it == '.' }
+                        weightText = clean
+                        onUpdate(
+                            clean.toDoubleOrNull(),
+                            repsText.toIntOrNull(),
+                            rirText.toDoubleOrNull(),
+                            row.isCompleted,
+                            false
+                        )
+                    },
+                    placeholder = weightPlaceholder,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    onFocusChange = onFocusRow,
+                    modifier = Modifier.weight(1.25f)
+                )
+                ColorOsBorderlessNumberField(
+                    value = repsText,
+                    onValueChange = { input ->
+                        val clean = input.filter { it.isDigit() }
+                        repsText = clean
+                        onUpdate(
+                            weightText.toDoubleOrNull(),
+                            clean.toIntOrNull(),
+                            rirText.toDoubleOrNull(),
+                            row.isCompleted,
+                            false
+                        )
+                    },
+                    placeholder = "Reps",
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    onFocusChange = onFocusRow,
+                    modifier = Modifier.weight(1f)
+                )
+                ColorOsBorderlessNumberField(
+                    value = rirText,
+                    onValueChange = { input ->
+                        val clean = input.filter { it.isDigit() || it == '.' }
+                        rirText = clean
+                        onUpdate(
+                            weightText.toDoubleOrNull(),
+                            repsText.toIntOrNull(),
+                            clean.toDoubleOrNull(),
+                            row.isCompleted,
+                            false
+                        )
+                    },
+                    placeholder = "RIR",
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    onFocusChange = onFocusRow,
+                    modifier = Modifier.weight(0.85f)
+                )
+                ColorOsAdaptiveSetCheck(
+                    checked = row.isCompleted,
+                    onCheckedChange = { checked ->
+                        haptics.performHapticFeedback(
+                            if (checked) HapticFeedbackType.LongPress else HapticFeedbackType.TextHandleMove
+                        )
+                        onUpdate(
+                            weightText.toDoubleOrNull(),
+                            repsText.toIntOrNull(),
+                            rirText.toDoubleOrNull(),
+                            checked,
+                            checked
+                        )
+                    }
+                )
+            }
+
+            // Calm, scannable card: compact segmented quick-stepper bar appears cleanly for the focused set row
+            AnimatedVisibility(visible = isRowFocused) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .padding(horizontal = 4.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    SegmentedStepItem(
+                        label = "-2.5 kg",
+                        onClick = { stepWeightBy(-2.5) },
+                        modifier = Modifier.weight(1f)
                     )
-                },
-                placeholder = { Text(weightPlaceholder, style = MaterialTheme.typography.bodySmall) },
-                singleLine = true,
-                shape = inputShape,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                textStyle = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.weight(1.3f)
-            )
-            OutlinedTextField(
-                value = repsText,
-                onValueChange = { input ->
-                    val clean = input.filter { it.isDigit() }
-                    repsText = clean
-                    onUpdate(
-                        weightText.toDoubleOrNull(),
-                        clean.toIntOrNull(),
-                        rirText.toDoubleOrNull(),
-                        row.isCompleted,
-                        false
+                    SegmentedStepItem(
+                        label = "+2.5 kg",
+                        onClick = { stepWeightBy(2.5) },
+                        modifier = Modifier.weight(1f)
                     )
-                },
-                placeholder = { Text("Reps", style = MaterialTheme.typography.bodySmall) },
-                singleLine = true,
-                shape = inputShape,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                textStyle = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.weight(1f)
-            )
-            OutlinedTextField(
-                value = rirText,
-                onValueChange = { input ->
-                    val clean = input.filter { it.isDigit() || it == '.' }
-                    rirText = clean
-                    onUpdate(
-                        weightText.toDoubleOrNull(),
-                        repsText.toIntOrNull(),
-                        clean.toDoubleOrNull(),
-                        row.isCompleted,
-                        false
+                    Box(
+                        modifier = Modifier
+                            .width(1.dp)
+                            .height(16.dp)
+                            .background(MaterialTheme.colorScheme.outlineVariant)
                     )
-                },
-                placeholder = { Text("RIR", style = MaterialTheme.typography.bodySmall) },
-                singleLine = true,
-                shape = inputShape,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                textStyle = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.weight(0.85f)
-            )
-            ColorOsAdaptiveSetCheck(
-                checked = row.isCompleted,
-                onCheckedChange = { checked ->
-                    haptics.performHapticFeedback(
-                        if (checked) HapticFeedbackType.LongPress else HapticFeedbackType.TextHandleMove
+                    SegmentedStepItem(
+                        label = "-1 rep",
+                        onClick = { stepRepsBy(-1) },
+                        modifier = Modifier.weight(0.9f)
                     )
-                    onUpdate(
-                        weightText.toDoubleOrNull(),
-                        repsText.toIntOrNull(),
-                        rirText.toDoubleOrNull(),
-                        checked,
-                        checked
+                    SegmentedStepItem(
+                        label = "+1 rep",
+                        onClick = { stepRepsBy(1) },
+                        modifier = Modifier.weight(0.9f)
                     )
                 }
-            )
-        }
+            }
+        } else {
+            // MATERIAL_YOU and STEALTH_GYM remain untouched
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                OutlinedTextField(
+                    value = weightText,
+                    onValueChange = { input ->
+                        val clean = input.filter { it.isDigit() || it == '.' }
+                        weightText = clean
+                        onUpdate(
+                            clean.toDoubleOrNull(),
+                            repsText.toIntOrNull(),
+                            rirText.toDoubleOrNull(),
+                            row.isCompleted,
+                            false
+                        )
+                    },
+                    placeholder = { Text(weightPlaceholder, style = MaterialTheme.typography.bodySmall) },
+                    singleLine = true,
+                    shape = inputShape,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    textStyle = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.weight(1.3f)
+                )
+                OutlinedTextField(
+                    value = repsText,
+                    onValueChange = { input ->
+                        val clean = input.filter { it.isDigit() }
+                        repsText = clean
+                        onUpdate(
+                            weightText.toDoubleOrNull(),
+                            clean.toIntOrNull(),
+                            rirText.toDoubleOrNull(),
+                            row.isCompleted,
+                            false
+                        )
+                    },
+                    placeholder = { Text("Reps", style = MaterialTheme.typography.bodySmall) },
+                    singleLine = true,
+                    shape = inputShape,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    textStyle = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.weight(1f)
+                )
+                OutlinedTextField(
+                    value = rirText,
+                    onValueChange = { input ->
+                        val clean = input.filter { it.isDigit() || it == '.' }
+                        rirText = clean
+                        onUpdate(
+                            weightText.toDoubleOrNull(),
+                            repsText.toIntOrNull(),
+                            clean.toDoubleOrNull(),
+                            row.isCompleted,
+                            false
+                        )
+                    },
+                    placeholder = { Text("RIR", style = MaterialTheme.typography.bodySmall) },
+                    singleLine = true,
+                    shape = inputShape,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    textStyle = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.weight(0.85f)
+                )
+                ColorOsAdaptiveSetCheck(
+                    checked = row.isCompleted,
+                    onCheckedChange = { checked ->
+                        haptics.performHapticFeedback(
+                            if (checked) HapticFeedbackType.LongPress else HapticFeedbackType.TextHandleMove
+                        )
+                        onUpdate(
+                            weightText.toDoubleOrNull(),
+                            repsText.toIntOrNull(),
+                            rirText.toDoubleOrNull(),
+                            checked,
+                            checked
+                        )
+                    }
+                )
+            }
 
-        // One-handed compact quick-steppers (-2.5/+2.5 kg & -1/+1 rep)
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            QuickStepperPill(
-                label = "-2.5 kg",
-                onClick = { stepWeightBy(-2.5) },
-                modifier = Modifier.weight(1f)
-            )
-            QuickStepperPill(
-                label = "+2.5 kg",
-                onClick = { stepWeightBy(2.5) },
-                modifier = Modifier.weight(1f)
-            )
-            Spacer(Modifier.width(4.dp))
-            QuickStepperPill(
-                label = "-1 rep",
-                onClick = { stepRepsBy(-1) },
-                modifier = Modifier.weight(0.9f)
-            )
-            QuickStepperPill(
-                label = "+1 rep",
-                onClick = { stepRepsBy(1) },
-                modifier = Modifier.weight(0.9f)
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                QuickStepperPill(
+                    label = "-2.5 kg",
+                    onClick = { stepWeightBy(-2.5) },
+                    modifier = Modifier.weight(1f)
+                )
+                QuickStepperPill(
+                    label = "+2.5 kg",
+                    onClick = { stepWeightBy(2.5) },
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(Modifier.width(4.dp))
+                QuickStepperPill(
+                    label = "-1 rep",
+                    onClick = { stepRepsBy(-1) },
+                    modifier = Modifier.weight(0.9f)
+                )
+                QuickStepperPill(
+                    label = "+1 rep",
+                    onClick = { stepRepsBy(1) },
+                    modifier = Modifier.weight(0.9f)
+                )
+            }
         }
+    }
+}
+
+@Composable
+private fun SegmentedStepItem(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .height(28.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .colorOsElasticPress(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+            fontWeight = FontWeight.SemiBold
+        )
     }
 }
 

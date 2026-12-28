@@ -3,6 +3,17 @@
 All notable changes to **Martin 2.0** (`com.martin.fitness`) are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.1] - 2026-12-28
+
+### Changed
+- **Native OPPO ColorOS System-App UI Refinement (`COLOR_OS_FLUID` preset):**
+  - Updated the floating bottom dock to a pure `#FFFFFF` pill in light mode (frosted `#1C1E22` in dark mode) with soft `10.dp` ambient shadow, `0.5.dp` whisper hairline, and **no blue selection bubble**—active tabs now display filled icons + crisp `#111111` / `#FFFFFF` labels, while inactive tabs use outlined icons + muted `#6E737D` / `#8A909B` labels.
+  - Switched `COLOR_OS_FLUID` cards to pure borderless `24.dp` surfaces (`0.dp` border width, zero amber outlines on Top-Set cards) using `#FFFFFF` on `#F5F6F8` light canvas and `#191B1F` on `#0A0B0E` dark canvas (`#121214` on `#000000` in AMOLED Pure Black).
+  - Decluttered the `TodayScreen` header: removed the `MARTIN 2.0` eyebrow text, replaced pill actions with circular floating icon buttons (`ColorOsCircularIconButton`), and moved `W1–W7` week selection into `WeekPickerBottomSheet` triggered from the circular `W1` button or muted subtitle so the exercise list starts higher on screen.
+  - Replaced thick `OutlinedTextField` boxes in `COLOR_OS_FLUID` with borderless `14.dp` soft-grey (`#F2F4F7` light / `#252830` dark) pill fields (`ColorOsBorderlessNumberField`) that show a subtle `#007AFF` focus ring only while focused, paired with clean circular check toggles (`ColorOsAdaptiveSetCheck`) and a compact segmented `-2.5/+2.5 kg` & `-1/+1 rep` bar revealed only for the focused set row.
+  - Preserved `MATERIAL_YOU` and `STEALTH_GYM` presets untouched.
+- Bumped Android version metadata to `versionCode = 3` and `versionName = "1.1.1"`.
+
 ## [1.1.0] - 2026-12-28
 
 ### Added
