@@ -1,15 +1,14 @@
 package com.martin.fitness.ui.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -28,6 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -49,7 +49,6 @@ import com.martin.fitness.ui.theme.LocalAppStyle
 import com.martin.fitness.ui.theme.LocalIsDarkTheme
 import com.martin.fitness.ui.theme.LocalSemanticColors
 import com.martin.fitness.ui.theme.colorOsElasticPress
-import com.martin.fitness.ui.theme.contourGlowBrush
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -99,6 +98,7 @@ fun UpdateAvailableSheet(
         }
     }
 
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val sheetShape = RoundedCornerShape(
         topStart = if (style.isColorOsFluid) 28.dp else 20.dp,
         topEnd = if (style.isColorOsFluid) 28.dp else 20.dp
@@ -108,21 +108,20 @@ fun UpdateAvailableSheet(
         onDismissRequest = {
             if (state !is DownloadState.Downloading) onDismiss()
         },
+        sheetState = sheetState,
         shape = sheetShape,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        containerColor = if (style.isColorOsFluid) {
+            MaterialTheme.colorScheme.surfaceContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLow
+        }
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .then(
-                    if (style.isColorOsFluid) {
-                        Modifier.border(1.dp, contourGlowBrush(isDark = isDark), sheetShape)
-                    } else {
-                        Modifier
-                    }
-                )
+                .navigationBarsPadding()
                 .padding(horizontal = 20.dp)
-                .padding(bottom = 28.dp),
+                .padding(bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Row(
@@ -192,9 +191,15 @@ fun UpdateAvailableSheet(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 220.dp)
+                    .heightIn(max = 260.dp)
                     .clip(RoundedCornerShape(if (style.isColorOsFluid) 20.dp else 14.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainer)
+                    .background(
+                        if (style.isColorOsFluid) {
+                            MaterialTheme.colorScheme.surfaceContainerHigh
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainer
+                        }
+                    )
                     .padding(14.dp)
                     .verticalScroll(rememberScrollState())
             ) {

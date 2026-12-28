@@ -3,6 +3,13 @@
 All notable changes to **Martin 2.0** (`com.martin.fitness`) are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.1] - 2026-12-28
+
+### Fixed
+- **In-App Updater Modal Cut-Off (`UpdateAvailableSheet`):** Configured `ModalBottomSheet` with `rememberModalBottomSheetState(skipPartiallyExpanded = true)` and added `navigationBarsPadding()` so the update sheet always opens fully expanded with the **Later** and **Download & Install** buttons cleanly above the Android 15 navigation bar instead of clipped at the half-sheet height.
+- **ColorOS 17 Update Sheet Surface Polish:** Matched `UpdateAvailableSheet` to the native borderless ColorOS 17 sheet surface (`surfaceContainer` sheet + `surfaceContainerHigh` `20.dp` scrollable release notes container) and increased release-notes scroll height to `260.dp`.
+- Bumped version metadata to `versionCode = 7` and `versionName = "1.2.1"`.
+
 ## [1.2.0] - 2026-12-28
 
 ### Added
@@ -78,6 +85,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - 4-tab gym UX (`Today`, `Cardio & Plyo`, `PRs & Volume`, `Plan & Cues`) featuring one-handed `-2.5/+2.5 kg` and `-1/+1 rep` quick-steppers, 1-tap **Fill Last Week**, Exercise History bottom sheet with 1RM trend sparkline, automatic Epley 1RM `PR` badges, Wed Plyo `ta-dam STOP` red alert gate, drift-free foreground chronometer `RestTimerService`, 5-Anchor Compose `Canvas` chart, 15-Muscle audit, 12-week skip-proof body log, `Keep Screen Awake` toggle, and SAF JSON Backup Export/Import.
 - Athletic obsidian/emerald Adaptive Icon (with monochrome themed layer), Android 12+ `core-splashscreen`, and R8-minified release packaging.
 
+[1.2.1]: https://github.com/martin233/martin2.0/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/martin233/martin2.0/compare/v1.1.3...v1.2.0
 [1.1.3]: https://github.com/martin233/martin2.0/compare/v1.1.2...v1.1.3
 [1.1.2]: https://github.com/martin233/martin2.0/compare/v1.1.1...v1.1.2
