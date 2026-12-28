@@ -3,6 +3,18 @@
 All notable changes to **Martin 2.0** (`com.martin.fitness`) are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.3] - 2026-12-28
+
+### Changed
+- **Full Iris UI Kit Migration (`COLOR_OS_FLUID`) & Complete Removal of `Haze`:**
+  - Vendored all 8 **Iris UI Kit** (`Markus-Q/ColorOS-17-Jetpack-Compose`, Apache 2.0) modules directly under `iris/` (zero git submodules, zero external paths) and removed `dev.chrisbanes.haze` (`haze` / `haze-materials`) and legacy hand-rolled `ColorOsEffects.kt` so only one native blur/motion engine runs.
+  - Upgraded Compose BOM to `2025.05.00` (for Compose Foundation 1.8's `OverscrollFactory` / `LocalOverscrollFactory`) while keeping `minSdk = 26` and `compileSdk = 35`.
+  - Wrapped `COLOR_OS_FLUID` in `IrisApp` at the root (native `IrisTheme`, `LocalColorOSHaptics`, ColorOS bounce `IrisOverscrollFactory`, and `IrisPopupHost` — never nested inside a Material 3 `Scaffold`), preserving `AMOLED Pure Black` (`#000000` / `#121214`), locked semantic colors, and untouched `MATERIAL_YOU` / `STEALTH_GYM` presets.
+  - Migrated all 4 tabs (`Today`, `Cardio & Plyo`, `PRs & Volume`, `Plan & Cues`) to a shared `AdaptiveTabScaffold` (`IrisLargeTitleScaffold` with collapsing `LargeTitle`, `ProgressiveBlur` top bar, unified circular glass `W#` + palette actions, and tap/slide `IrisBottomNavPill` with live `RenderEffect` blur).
+  - Migrated the floating Rest Timer to Iris glass (`GlassDefaults.bottomBar()`), `IrisProgressBar`, and `touchMotion`/`touchGlow` action pills docked above `IrisBottomNavPill`.
+  - Adopted native Iris controls across every screen: `IrisCheckbox`, `IrisChip`, `IrisCard`, `IrisSwitch`, `IrisSegmentedTabs`, `IrisProgressBar`, `IrisDialog`, and `IrisBottomSheet` (Exercise History, Week Picker, Theme Quick Switcher, and GitHub Update Available sheet with formatted Markdown release notes).
+- Bumped version metadata to `versionCode = 8` and `versionName = "1.2.3"`.
+
 ## [1.2.1] - 2026-12-28
 
 ### Fixed
@@ -85,6 +97,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - 4-tab gym UX (`Today`, `Cardio & Plyo`, `PRs & Volume`, `Plan & Cues`) featuring one-handed `-2.5/+2.5 kg` and `-1/+1 rep` quick-steppers, 1-tap **Fill Last Week**, Exercise History bottom sheet with 1RM trend sparkline, automatic Epley 1RM `PR` badges, Wed Plyo `ta-dam STOP` red alert gate, drift-free foreground chronometer `RestTimerService`, 5-Anchor Compose `Canvas` chart, 15-Muscle audit, 12-week skip-proof body log, `Keep Screen Awake` toggle, and SAF JSON Backup Export/Import.
 - Athletic obsidian/emerald Adaptive Icon (with monochrome themed layer), Android 12+ `core-splashscreen`, and R8-minified release packaging.
 
+[1.2.3]: https://github.com/martin233/martin2.0/compare/v1.2.1...v1.2.3
 [1.2.1]: https://github.com/martin233/martin2.0/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/martin233/martin2.0/compare/v1.1.3...v1.2.0
 [1.1.3]: https://github.com/martin233/martin2.0/compare/v1.1.2...v1.1.3

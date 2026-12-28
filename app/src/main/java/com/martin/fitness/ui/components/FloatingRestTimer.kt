@@ -8,7 +8,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,17 +38,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.martin.fitness.ui.theme.LocalAppStyle
 import com.martin.fitness.ui.theme.LocalSemanticColors
-import com.martin.fitness.ui.theme.colorOsElasticPress
-import com.martin.fitness.ui.theme.contourGlowBrush
 import com.martin.fitness.ui.timer.RestTimerState
+import dev.irisui.core.IrisIcon
+import dev.irisui.core.IrisText
+import dev.irisui.core.IrisTheme
+import dev.irisui.effects.GlassDefaults
+import dev.irisui.effects.glass
+import dev.irisui.effects.irisClickable
+import dev.irisui.effects.touchGlow
+import dev.irisui.effects.touchMotion
+import dev.irisui.inputs.IrisProgressBar
 import java.util.Locale
 
 @Composable
@@ -65,7 +69,7 @@ fun FloatingRestTimerOverlay(
         enter = slideInVertically(
             initialOffsetY = { it / 2 },
             animationSpec = spring(
-                dampingRatio = Spring.DampingRatioMediumBouncy,
+                dampingRatio = Spring.DampingRatioNoBouncy,
                 stiffness = Spring.StiffnessMediumLow
             )
         ) + fadeIn(),
@@ -95,29 +99,14 @@ private fun FloatingRestTimerCard(
     val formatted = String.format(Locale.US, "%d:%02d", mins, secs)
 
     if (style.isColorOsFluid) {
-        // ColorOS 17 Live Alert-style dark glossy floating capsule
-        val capsuleShape = RoundedCornerShape(26.dp)
-        val glowAccent = if (timer.finishedAlert) semantics.optimalGreen else MaterialTheme.colorScheme.primary
+        val colors = IrisTheme.colors
+        val accent = if (timer.finishedAlert) semantics.optimalGreen else colors.accent
+        val shape = IrisTheme.shapes.card
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .shadow(
-                    elevation = 18.dp,
-                    shape = capsuleShape,
-                    ambientColor = glowAccent.copy(alpha = 0.28f),
-                    spotColor = glowAccent.copy(alpha = 0.36f)
-                )
-                .clip(capsuleShape)
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(Color(0xF5171A21), Color(0xF50C0E12))
-                    )
-                )
-                .border(
-                    width = 1.dp,
-                    brush = contourGlowBrush(isDark = true, accentColor = glowAccent, intensity = 1.25f),
-                    shape = capsuleShape
-                )
+                .glass(shape, GlassDefaults.bottomBar())
+                .clip(shape)
                 .padding(horizontal = 16.dp, vertical = 12.dp)
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -134,15 +123,15 @@ private fun FloatingRestTimerCard(
                         Box(
                             modifier = Modifier
                                 .size(36.dp)
-                                .clip(CircleShape)
-                                .background(glowAccent.copy(alpha = 0.22f)),
+                                .clip(IrisTheme.shapes.pill)
+                                .background(accent.copy(alpha = 0.18f)),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(
+                            IrisIcon(
                                 imageVector = if (timer.finishedAlert) Icons.Rounded.CheckCircle else Icons.Rounded.Timer,
                                 contentDescription = "Rest timer",
-                                tint = glowAccent,
-                                modifier = Modifier.size(19.dp)
+                                tint = accent,
+                                size = 19.dp
                             )
                         }
                         Column(modifier = Modifier.weight(1f)) {
@@ -150,25 +139,23 @@ private fun FloatingRestTimerCard(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Text(
+                                IrisText(
                                     text = if (timer.finishedAlert) "Rest Complete" else formatted,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = Color.White,
-                                    fontWeight = FontWeight.Bold
+                                    style = IrisTheme.typography.title.copy(fontWeight = FontWeight.Bold),
+                                    color = colors.content
                                 )
                                 if (timer.isPaused && !timer.finishedAlert) {
-                                    Text(
+                                    IrisText(
                                         text = "PAUSED",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = glowAccent,
-                                        fontWeight = FontWeight.SemiBold
+                                        style = IrisTheme.typography.label.copy(fontWeight = FontWeight.SemiBold),
+                                        color = accent
                                     )
                                 }
                             }
-                            Text(
+                            IrisText(
                                 text = timer.exerciseName.ifBlank { "Live Rest Alert" },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Color(0xFFA6B0C0),
+                                style = IrisTheme.typography.subtitleSmall,
+                                color = colors.contentSecondary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -178,68 +165,48 @@ private fun FloatingRestTimerCard(
                     Box(
                         modifier = Modifier
                             .size(32.dp)
-                            .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.10f))
-                            .colorOsElasticPress(glowColor = Color.White, onClick = onDismiss),
+                            .touchMotion(shape = IrisTheme.shapes.pill, highlightAlpha = 0f)
+                            .clip(IrisTheme.shapes.pill)
+                            .background(colors.content.copy(alpha = 0.10f))
+                            .touchGlow(strength = 0.16f, radius = 60.dp)
+                            .irisClickable(onClick = onDismiss, haptic = null),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            Icons.Rounded.Close,
+                        IrisIcon(
+                            imageVector = Icons.Rounded.Close,
                             contentDescription = "Dismiss timer",
-                            tint = Color.White,
-                            modifier = Modifier.size(16.dp)
+                            tint = colors.content,
+                            size = 16.dp
                         )
                     }
                 }
 
-                // Luminous progress glow bar
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(5.dp)
-                        .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.12f))
-                ) {
-                    val fraction = if (timer.finishedAlert) 1f else timer.progress
-                    if (fraction > 0.01f) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth(fraction)
-                                .height(5.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    Brush.horizontalGradient(
-                                        colors = listOf(
-                                            glowAccent.copy(alpha = 0.7f),
-                                            glowAccent,
-                                            Color.White.copy(alpha = 0.9f)
-                                        )
-                                    )
-                                )
-                        )
-                    }
-                }
+                IrisProgressBar(
+                    progress = if (timer.finishedAlert) 1f else timer.progress,
+                    color = accent,
+                    trackColor = colors.trackEmpty
+                )
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    LiveAlertActionPill(
+                    IrisTimerActionPill(
                         label = "-15s",
-                        accent = glowAccent,
+                        accent = accent,
                         onClick = { onAdjust(-15) },
                         modifier = Modifier.weight(1f)
                     )
-                    LiveAlertActionPill(
+                    IrisTimerActionPill(
                         label = if (timer.isPaused) "Resume" else "Pause",
-                        accent = glowAccent,
+                        accent = accent,
                         filled = true,
                         onClick = onTogglePause,
                         modifier = Modifier.weight(1.2f)
                     )
-                    LiveAlertActionPill(
+                    IrisTimerActionPill(
                         label = "+15s",
-                        accent = glowAccent,
+                        accent = accent,
                         onClick = { onAdjust(15) },
                         modifier = Modifier.weight(1f)
                     )
@@ -340,31 +307,29 @@ private fun FloatingRestTimerCard(
 }
 
 @Composable
-private fun LiveAlertActionPill(
+private fun IrisTimerActionPill(
     label: String,
     accent: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     filled: Boolean = false
 ) {
+    val colors = IrisTheme.colors
+    val shape = IrisTheme.shapes.pill
     Box(
         modifier = modifier
-            .height(32.dp)
-            .clip(CircleShape)
-            .background(if (filled) accent.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.09f))
-            .border(
-                width = 0.8.dp,
-                brush = contourGlowBrush(isDark = true, accentColor = if (filled) accent else Color.Unspecified),
-                shape = CircleShape
-            )
-            .colorOsElasticPress(glowColor = accent, onClick = onClick),
+            .height(34.dp)
+            .touchMotion(shape = shape, highlightAlpha = 0f)
+            .clip(shape)
+            .background(if (filled) accent.copy(alpha = 0.22f) else colors.content.copy(alpha = 0.08f))
+            .touchGlow(strength = 0.16f, radius = 80.dp)
+            .irisClickable(onClick = onClick, haptic = null),
         contentAlignment = Alignment.Center
     ) {
-        Text(
+        IrisText(
             text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = Color.White,
-            fontWeight = FontWeight.SemiBold
+            style = IrisTheme.typography.label.copy(fontWeight = FontWeight.SemiBold),
+            color = if (filled) accent else colors.content
         )
     }
 }

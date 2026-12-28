@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -38,9 +39,7 @@ import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Upload
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -49,15 +48,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -80,23 +74,19 @@ import com.martin.fitness.data.update.DownloadState
 import com.martin.fitness.domain.DefaultProgramSeed
 import com.martin.fitness.domain.MuscleGroup
 import com.martin.fitness.domain.TrainingCalculators
-import com.martin.fitness.ui.LocalColorOsHeaderController
+import com.martin.fitness.ui.components.AdaptiveDialog
+import com.martin.fitness.ui.components.AdaptiveSegmentedTabs
+import com.martin.fitness.ui.components.AdaptiveSwitch
+import com.martin.fitness.ui.components.AdaptiveTabScaffold
 import com.martin.fitness.ui.components.MartinCard
 import com.martin.fitness.ui.components.SemanticBadge
-import com.martin.fitness.ui.components.adaptiveBottomContentPadding
-import com.martin.fitness.ui.components.adaptiveTopContentPadding
-import com.martin.fitness.ui.theme.ColorOsAdaptiveSwitch
+import com.martin.fitness.ui.components.adaptivePress
 import com.martin.fitness.ui.theme.DarkMode
 import com.martin.fitness.ui.theme.LocalAppStyle
-import com.martin.fitness.ui.theme.LocalHazeState
-import com.martin.fitness.ui.theme.LocalIsDarkTheme
 import com.martin.fitness.ui.theme.LocalSemanticColors
 import com.martin.fitness.ui.theme.ThemeSettings
 import com.martin.fitness.ui.theme.UiStyle
-import com.martin.fitness.ui.theme.colorOsElasticPress
-import dev.chrisbanes.haze.hazeSource
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlanCuesScreen(
     activeWeekForHeader: Int = 1,
@@ -105,27 +95,21 @@ fun PlanCuesScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val style = LocalAppStyle.current
-    val isDark = LocalIsDarkTheme.current
-    val hazeState = LocalHazeState.current
-    val headerController = LocalColorOsHeaderController.current
     val listState = rememberLazyListState()
     val semantics = LocalSemanticColors.current
     val waveSpec = TrainingCalculators.weekWaveSpec(state.mesocycle?.activeWeek ?: activeWeekForHeader)
 
-    val scrolledPastTitle by remember {
-        derivedStateOf {
-            listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 70
-        }
-    }
-    LaunchedEffect(scrolledPastTitle, style.isColorOsFluid) {
-        if (style.isColorOsFluid) {
-            headerController?.update(scrolledPastTitle, "Plan & Cues")
-        }
-    }
-
     var selectedDayFilter by remember { mutableStateOf(0) } // 0 = All
     var editingExercise by remember { mutableStateOf<ExercisePlanEntity?>(null) }
+    var lastEditingExercise by remember { mutableStateOf<ExercisePlanEntity?>(null) }
+    if (editingExercise != null) {
+        lastEditingExercise = editingExercise
+    }
     var confirmAction by remember { mutableStateOf<String?>(null) }
+    var lastConfirmAction by remember { mutableStateOf<String?>(null) }
+    if (confirmAction != null) {
+        lastConfirmAction = confirmAction
+    }
 
     val exportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json")
@@ -144,51 +128,24 @@ fun PlanCuesScreen(
         else state.exercises.filter { it.dayOfWeek == selectedDayFilter }
     }
 
-    val listModifier = if (hazeState != null && style.isColorOsFluid) {
-        Modifier
-            .fillMaxSize()
-            .hazeSource(state = hazeState)
-    } else {
-        Modifier.fillMaxSize()
-    }
-
-    LazyColumn(
-        state = listState,
-        modifier = listModifier,
-        contentPadding = PaddingValues(
-            start = 16.dp,
-            end = 16.dp,
-            top = adaptiveTopContentPadding(),
-            bottom = adaptiveBottomContentPadding()
-        ),
-        verticalArrangement = Arrangement.spacedBy(style.sectionSpacing)
-    ) {
-        if (style.isColorOsFluid) {
-            item(key = "coloros_plan_header") {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .clickable(onClick = onOpenWeekPicker)
-                        .padding(top = 4.dp, bottom = 2.dp)
-                ) {
-                    Text(
-                        text = "Plan & Cues",
-                        fontSize = 32.sp,
-                        lineHeight = 38.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = (-0.5).sp,
-                        color = if (isDark) Color(0xFFF5F5F7) else Color(0xFF191919)
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = "Week ${waveSpec.weekNumber} of 7 · ${waveSpec.rirTarget} · Appearance, Cues & Backup",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color(0xFF8A8A8E)
-                    )
+    AdaptiveTabScaffold(
+        title = "Plan & Cues",
+        subtitle = "Week ${waveSpec.weekNumber} of 7 · ${waveSpec.rirTarget} · Appearance, Cues & Backup",
+        listState = listState
+    ) { scaffoldPadding, largeTitle ->
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = scaffoldPadding,
+            verticalArrangement = Arrangement.spacedBy(style.sectionSpacing)
+        ) {
+            if (largeTitle != null) {
+                item(key = "iris_plan_header") {
+                    Box(modifier = Modifier.clickable(onClick = onOpenWeekPicker)) {
+                        largeTitle()
+                    }
                 }
             }
-        }
         // Status Feedback Banner
         if (state.statusMessage != null) {
             item(key = "status_banner") {
@@ -348,60 +305,52 @@ fun PlanCuesScreen(
             )
         }
     }
+    }
 
     // Edit / Swap Exercise Dialog
-    editingExercise?.let { target ->
-        EditSwapExerciseDialog(
-            exercise = target,
-            onDismiss = { editingExercise = null },
-            onSave = { updated ->
-                viewModel.updateExercise(updated)
-                editingExercise = null
-            }
-        )
-    }
+    EditSwapExerciseDialog(
+        visible = editingExercise != null,
+        exercise = editingExercise ?: lastEditingExercise,
+        onDismiss = { editingExercise = null },
+        onSave = { updated ->
+            viewModel.updateExercise(updated)
+            editingExercise = null
+        }
+    )
 
     // Confirmation Dialog for Mesocycle / Seed Reset
-    confirmAction?.let { action ->
-        val (title, body, onConfirm) = when (action) {
-            "NEW_MESO" -> Triple(
-                "Start New 7-Week Mesocycle?",
-                "Archives the current mesocycle and creates a fresh 7-week wave starting at Week 1.",
-                viewModel::startNewMesocycle
-            )
-            "RESET_MESO" -> Triple(
-                "Reset Current Mesocycle?",
-                "Clears all logged lifting sets, cardio/plyo entries, and body logs for the active mesocycle and returns to Week 1.",
-                viewModel::resetActiveMesocycle
-            )
-            else -> Triple(
-                "Restore Default 99-Set Program?",
-                "Resets all exercises, sets, and setup cues back to the default Martin 2.0 99-set split.",
-                viewModel::restoreDefaultSeedProgram
-            )
-        }
-        AlertDialog(
-            onDismissRequest = { confirmAction = null },
-            title = { Text(title) },
-            text = { Text(body) },
-            confirmButton = {
-                Button(onClick = {
-                    onConfirm()
-                    confirmAction = null
-                }) {
-                    Text("Confirm")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmAction = null }) {
-                    Text("Cancel")
-                }
-            }
+    val activeConfirm = confirmAction ?: lastConfirmAction
+    val (confirmTitle, confirmBody, onConfirmCallback) = when (activeConfirm) {
+        "NEW_MESO" -> Triple(
+            "Start New 7-Week Mesocycle?",
+            "Archives the current mesocycle and creates a fresh 7-week wave starting at Week 1.",
+            viewModel::startNewMesocycle
+        )
+        "RESET_MESO" -> Triple(
+            "Reset Current Mesocycle?",
+            "Clears all logged lifting sets, cardio/plyo entries, and body logs for the active mesocycle and returns to Week 1.",
+            viewModel::resetActiveMesocycle
+        )
+        else -> Triple(
+            "Restore Default 99-Set Program?",
+            "Resets all exercises, sets, and setup cues back to the default Martin 2.0 99-set split.",
+            viewModel::restoreDefaultSeedProgram
         )
     }
+    AdaptiveDialog(
+        visible = confirmAction != null,
+        onDismissRequest = { confirmAction = null },
+        title = confirmTitle,
+        message = confirmBody,
+        confirmText = "Confirm",
+        destructive = activeConfirm != "NEW_MESO",
+        onConfirm = {
+            onConfirmCallback()
+            confirmAction = null
+        }
+    )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AppearanceSectionCard(
     settings: ThemeSettings,
@@ -440,17 +389,13 @@ private fun AppearanceSectionCard(
             style = MaterialTheme.typography.labelLarge
         )
         Spacer(Modifier.height(6.dp))
-        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-            DarkMode.entries.forEachIndexed { index, mode ->
-                SegmentedButton(
-                    shape = SegmentedButtonDefaults.itemShape(index, DarkMode.entries.size),
-                    selected = settings.darkMode == mode,
-                    onClick = { onSelectDarkMode(mode) }
-                ) {
-                    Text(mode.displayName)
-                }
+        AdaptiveSegmentedTabs(
+            options = DarkMode.entries.map { it.displayName },
+            selectedIndex = DarkMode.entries.indexOf(settings.darkMode).coerceAtLeast(0),
+            onSelectedChange = { idx ->
+                DarkMode.entries.getOrNull(idx)?.let(onSelectDarkMode)
             }
-        }
+        )
 
         Spacer(Modifier.height(12.dp))
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
@@ -472,7 +417,7 @@ private fun AppearanceSectionCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            ColorOsAdaptiveSwitch(
+            AdaptiveSwitch(
                 checked = settings.amoledBlack,
                 onCheckedChange = onToggleAmoled
             )
@@ -498,7 +443,7 @@ private fun AppearanceSectionCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            ColorOsAdaptiveSwitch(
+            AdaptiveSwitch(
                 checked = settings.keepScreenAwake,
                 onCheckedChange = onToggleKeepScreenAwake
             )
@@ -528,7 +473,7 @@ private fun VisualThemePresetCard(
                 if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.28f)
                 else MaterialTheme.colorScheme.surfaceContainerLow
             )
-            .colorOsElasticPress(onClick = onClick)
+            .adaptivePress(shape = RoundedCornerShape(18.dp), onClick = onClick)
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -684,7 +629,7 @@ private fun AppUpdatesCard(
             enabled = downloadState !is DownloadState.Checking && downloadState !is DownloadState.Downloading,
             modifier = Modifier
                 .fillMaxWidth()
-                .colorOsElasticPress()
+                .adaptivePress(shape = RoundedCornerShape(24.dp))
         ) {
             Icon(Icons.Rounded.SystemUpdate, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
@@ -831,27 +776,48 @@ private fun ExerciseCueCard(
 
 @Composable
 private fun EditSwapExerciseDialog(
-    exercise: ExercisePlanEntity,
+    visible: Boolean,
+    exercise: ExercisePlanEntity?,
     onDismiss: () -> Unit,
     onSave: (ExercisePlanEntity) -> Unit
 ) {
-    var name by remember { mutableStateOf(exercise.name) }
-    var setsText by remember { mutableStateOf(exercise.setsCount.toString()) }
-    var repRange by remember { mutableStateOf(exercise.repRangeLabel) }
-    var restText by remember { mutableStateOf(exercise.restSeconds.toString()) }
-    var cue by remember { mutableStateOf(exercise.setupCue) }
-    var muscle by remember { mutableStateOf(exercise.muscleGroup) }
-    var isAnchor by remember { mutableStateOf(exercise.isTopSetAnchor) }
-    var isPartials by remember { mutableStateOf(exercise.isLengthenedPartialsEligible) }
+    if (exercise == null) return
+    var name by remember(exercise.id) { mutableStateOf(exercise.name) }
+    var setsText by remember(exercise.id) { mutableStateOf(exercise.setsCount.toString()) }
+    var repRange by remember(exercise.id) { mutableStateOf(exercise.repRangeLabel) }
+    var restText by remember(exercise.id) { mutableStateOf(exercise.restSeconds.toString()) }
+    var cue by remember(exercise.id) { mutableStateOf(exercise.setupCue) }
+    var muscle by remember(exercise.id) { mutableStateOf(exercise.muscleGroup) }
+    var isAnchor by remember(exercise.id) { mutableStateOf(exercise.isTopSetAnchor) }
+    var isPartials by remember(exercise.id) { mutableStateOf(exercise.isLengthenedPartialsEligible) }
     val alternatives = remember(exercise) { exercise.swapAlternativesList() }
 
-    AlertDialog(
+    AdaptiveDialog(
+        visible = visible,
         onDismissRequest = onDismiss,
-        title = { Text("Edit / Swap Exercise") },
-        text = {
+        title = "Edit / Swap Exercise",
+        confirmText = "Save",
+        onConfirm = {
+            val sets = (setsText.toIntOrNull() ?: exercise.setsCount).coerceIn(1, 10)
+            val rest = (restText.toIntOrNull() ?: exercise.restSeconds).coerceIn(0, 600)
+            onSave(
+                exercise.copy(
+                    name = name.trim().ifEmpty { exercise.name },
+                    setsCount = sets,
+                    repRangeLabel = repRange.trim().ifEmpty { exercise.repRangeLabel },
+                    restSeconds = rest,
+                    muscleGroup = muscle,
+                    isTopSetAnchor = isAnchor,
+                    isLengthenedPartialsEligible = isPartials,
+                    setupCue = cue.trim().ifEmpty { exercise.setupCue }
+                )
+            )
+        },
+        content = {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .heightIn(max = 380.dp)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -925,7 +891,7 @@ private fun EditSwapExerciseDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text("★ Top-Set Anchor (-15% Back-Off)", style = MaterialTheme.typography.bodySmall)
-                    Switch(checked = isAnchor, onCheckedChange = { isAnchor = it })
+                    AdaptiveSwitch(checked = isAnchor, onCheckedChange = { isAnchor = it })
                 }
 
                 Row(
@@ -934,7 +900,7 @@ private fun EditSwapExerciseDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text("Lengthened Partials (W5–6)", style = MaterialTheme.typography.bodySmall)
-                    Switch(checked = isPartials, onCheckedChange = { isPartials = it })
+                    AdaptiveSwitch(checked = isPartials, onCheckedChange = { isPartials = it })
                 }
 
                 OutlinedTextField(
@@ -944,33 +910,6 @@ private fun EditSwapExerciseDialog(
                     minLines = 3,
                     modifier = Modifier.fillMaxWidth()
                 )
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    val sets = (setsText.toIntOrNull() ?: exercise.setsCount).coerceIn(1, 10)
-                    val rest = (restText.toIntOrNull() ?: exercise.restSeconds).coerceIn(0, 600)
-                    onSave(
-                        exercise.copy(
-                            name = name.trim().ifEmpty { exercise.name },
-                            setsCount = sets,
-                            repRangeLabel = repRange.trim().ifEmpty { exercise.repRangeLabel },
-                            restSeconds = rest,
-                            muscleGroup = muscle,
-                            isTopSetAnchor = isAnchor,
-                            isLengthenedPartialsEligible = isPartials,
-                            setupCue = cue.trim().ifEmpty { exercise.setupCue }
-                        )
-                    )
-                }
-            ) {
-                Text("Save")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
             }
         }
     )

@@ -4,7 +4,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,7 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
@@ -23,6 +22,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -38,56 +38,42 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarDefaults
 import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.martin.fitness.domain.TrainingCalculators
-import com.martin.fitness.ui.theme.ColorOsAdaptiveSwitch
 import com.martin.fitness.ui.theme.DarkMode
 import com.martin.fitness.ui.theme.LocalAppStyle
-import com.martin.fitness.ui.theme.LocalHazeState
-import com.martin.fitness.ui.theme.LocalIsDarkTheme
 import com.martin.fitness.ui.theme.LocalSemanticColors
 import com.martin.fitness.ui.theme.NavBarStyle
 import com.martin.fitness.ui.theme.ThemeSettings
 import com.martin.fitness.ui.theme.UiStyle
-import com.martin.fitness.ui.theme.colorOsElasticPress
-import dev.chrisbanes.haze.HazeProgressive
-import dev.chrisbanes.haze.HazeStyle
-import dev.chrisbanes.haze.HazeTint
-import dev.chrisbanes.haze.hazeEffect
-import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
-import dev.chrisbanes.haze.materials.HazeMaterials
+import com.martin.fitness.ui.timer.RestTimerState
+import dev.irisui.content.IrisCard
+import dev.irisui.core.IrisTheme
+import dev.irisui.navigation.IrisBottomNavPill
+import dev.irisui.navigation.IrisLargeTitleScaffold
+import dev.irisui.navigation.LargeTitleScope
+import dev.irisui.navigation.NavItem
+import dev.irisui.navigation.titleScrollOffset
 
 enum class MainTab(
     val route: String,
@@ -126,44 +112,158 @@ enum class MainTab(
     )
 }
 
-val LocalTopOverlayPadding = staticCompositionLocalOf { 8.dp }
+@Immutable
+data class IrisTabChrome(
+    val activeWeek: Int,
+    val currentTab: MainTab,
+    val onSelectTab: (MainTab) -> Unit,
+    val onOpenWeekPicker: () -> Unit,
+    val onOpenThemeSwitcher: () -> Unit,
+    val timerState: RestTimerState,
+    val onAdjustTimer: (Int) -> Unit,
+    val onToggleTimerPause: () -> Unit,
+    val onDismissTimer: () -> Unit
+)
+
+val LocalIrisTabChrome = staticCompositionLocalOf<IrisTabChrome?> { null }
+
+/**
+ * Shared tab scaffold boundary:
+ * - COLOR_OS_FLUID: native `IrisLargeTitleScaffold` with collapsing LargeTitle,
+ *   progressive top-bar blur, unified circular glass `W#` + palette actions,
+ *   floating glass `FloatingRestTimerOverlay`, and `IrisBottomNavPill`.
+ * - MATERIAL_YOU / STEALTH_GYM: passes through inside the untouched Material 3 `Scaffold`.
+ */
+@Composable
+fun AdaptiveTabScaffold(
+    title: String,
+    subtitle: String?,
+    listState: LazyListState,
+    content: @Composable (PaddingValues, (@Composable () -> Unit)?) -> Unit
+) {
+    val style = LocalAppStyle.current
+    val chrome = LocalIrisTabChrome.current
+
+    if (style.isColorOsFluid && chrome != null) {
+        val navItems = remember {
+            MainTab.entries.map { tab ->
+                NavItem(
+                    label = tab.shortLabel,
+                    icon = tab.unselectedIcon,
+                    selectedIcon = tab.selectedIcon
+                )
+            }
+        }
+        val selectedIndex = MainTab.entries.indexOf(chrome.currentTab).coerceAtLeast(0)
+        val extraTimerBottom = if (chrome.timerState.isActive) 144.dp else 0.dp
+
+        IrisLargeTitleScaffold(
+            title = title,
+            subtitle = subtitle,
+            scrollOffset = listState.titleScrollOffset(),
+            actions = {
+                IrisGlassWeekButton(
+                    activeWeek = chrome.activeWeek,
+                    onClick = chrome.onOpenWeekPicker
+                )
+                IrisGlassPaletteButton(
+                    onClick = chrome.onOpenThemeSwitcher
+                )
+            },
+            bottomBar = {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    FloatingRestTimerOverlay(
+                        timer = chrome.timerState,
+                        onAdjust = chrome.onAdjustTimer,
+                        onTogglePause = chrome.onToggleTimerPause,
+                        onDismiss = chrome.onDismissTimer
+                    )
+                    IrisBottomNavPill(
+                        items = navItems,
+                        selectedIndex = selectedIndex,
+                        onSelectedChange = { index ->
+                            MainTab.entries.getOrNull(index)?.let(chrome.onSelectTab)
+                        }
+                    )
+                }
+            }
+        ) { scaffoldPadding ->
+            val mergedPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = scaffoldPadding.calculateTopPadding(),
+                bottom = scaffoldPadding.calculateBottomPadding() + extraTimerBottom
+            )
+            val largeTitleSlot: @Composable () -> Unit = {
+                // LargeTitle already includes 16.dp horizontal padding; pull flush with screen edge
+                // when rendered inside a 16.dp-padded LazyColumn, or let screens place it cleanly.
+                LargeTitle()
+            }
+            content(mergedPadding, largeTitleSlot)
+        }
+    } else {
+        val extraTimerBottom = if (chrome?.timerState?.isActive == true) 136.dp else 0.dp
+        val m3Padding = PaddingValues(
+            start = 16.dp,
+            end = 16.dp,
+            top = 8.dp,
+            bottom = adaptiveBottomContentPadding() + extraTimerBottom
+        )
+        Box(modifier = Modifier.fillMaxSize()) {
+            content(m3Padding, null)
+        }
+    }
+}
 
 @Composable
 fun MartinCard(
     modifier: Modifier = Modifier,
-    containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
+    containerColor: Color = Color.Unspecified,
     borderColor: Color = MaterialTheme.colorScheme.outlineVariant,
     contentPadding: PaddingValues? = null,
+    onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val style = LocalAppStyle.current
-    val isDark = LocalIsDarkTheme.current
-    val shape = RoundedCornerShape(style.cardCornerRadius)
+    if (style.isColorOsFluid) {
+        val resolvedBg = if (containerColor == Color.Unspecified) {
+            IrisTheme.colors.surface
+        } else {
+            containerColor
+        }
+        IrisCard(
+            modifier = modifier.fillMaxWidth(),
+            onClick = onClick,
+            color = resolvedBg,
+            shape = IrisTheme.shapes.card,
+            contentPadding = contentPadding ?: PaddingValues(style.cardPadding),
+            content = content
+        )
+        return
+    }
 
-    // COLOR_OS_FLUID uses pure borderless cards (0.dp border) so hierarchy comes from surface contrast & whitespace
-    val border = if (!style.isColorOsFluid && style.cardBorderWidth > 0.dp) {
+    val shape = RoundedCornerShape(style.cardCornerRadius)
+    val resolvedBg = if (containerColor == Color.Unspecified) {
+        MaterialTheme.colorScheme.surfaceContainer
+    } else {
+        containerColor
+    }
+    val border = if (style.cardBorderWidth > 0.dp) {
         BorderStroke(style.cardBorderWidth, borderColor)
     } else {
         null
     }
 
-    val cardModifier = if (style.isColorOsFluid && !isDark) {
-        modifier
-            .fillMaxWidth()
-            .shadow(
-                elevation = 4.dp,
-                shape = shape,
-                ambientColor = Color.Black.copy(alpha = 0.03f),
-                spotColor = Color.Black.copy(alpha = 0.04f)
-            )
-    } else {
-        modifier.fillMaxWidth()
-    }
-
     Card(
-        modifier = cardModifier,
+        modifier = modifier
+            .fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
         shape = shape,
-        colors = CardDefaults.cardColors(containerColor = containerColor),
+        colors = CardDefaults.cardColors(containerColor = resolvedBg),
         border = border,
         elevation = CardDefaults.cardElevation(defaultElevation = style.cardTonalElevation)
     ) {
@@ -183,9 +283,10 @@ fun SemanticBadge(
     leadingDotColor: Color? = null
 ) {
     val style = LocalAppStyle.current
+    val shape = if (style.isColorOsFluid) IrisTheme.shapes.pill else RoundedCornerShape(style.chipCornerRadius)
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(style.chipCornerRadius))
+            .clip(shape)
             .background(containerColor)
             .padding(horizontal = 9.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -299,45 +400,38 @@ fun WeekWaveBanner(
     }
 }
 
-/**
- * Clean Modal Bottom Sheet for selecting active mesocycle week (W1–W7)
- * triggered from the minimal ColorOS header subtitle or circular week action button.
- */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WeekPickerBottomSheet(
+    visible: Boolean,
     activeWeek: Int,
     onSelectWeek: (Int) -> Unit,
     onDismiss: () -> Unit
 ) {
     val style = LocalAppStyle.current
     val semantics = LocalSemanticColors.current
-    val sheetShape = RoundedCornerShape(
-        topStart = if (style.isColorOsFluid) 28.dp else 20.dp,
-        topEnd = if (style.isColorOsFluid) 28.dp else 20.dp
-    )
 
-    ModalBottomSheet(
+    AdaptiveBottomSheet(
+        visible = visible,
         onDismissRequest = onDismiss,
-        shape = sheetShape,
-        containerColor = MaterialTheme.colorScheme.surfaceContainer
+        showHandle = true
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp)
-                .padding(bottom = 28.dp),
+                .padding(top = 8.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text(
                 text = "Mesocycle Week",
                 style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                color = if (style.isColorOsFluid) IrisTheme.colors.content else MaterialTheme.colorScheme.onSurface
             )
             Text(
                 text = "7-Week RIR Wave progression & partials schedule",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = if (style.isColorOsFluid) IrisTheme.colors.contentSecondary else MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(Modifier.height(4.dp))
 
@@ -345,19 +439,23 @@ fun WeekPickerBottomSheet(
                 val spec = TrainingCalculators.weekWaveSpec(w)
                 val selected = w == activeWeek
                 val rowBg = if (selected) {
-                    MaterialTheme.colorScheme.surfaceContainerHigh
+                    if (style.isColorOsFluid) IrisTheme.colors.surfaceVariant else MaterialTheme.colorScheme.surfaceContainerHigh
                 } else {
                     Color.Transparent
                 }
+                val rowShape = if (style.isColorOsFluid) IrisTheme.shapes.small else RoundedCornerShape(16.dp)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
+                        .clip(rowShape)
                         .background(rowBg)
-                        .colorOsElasticPress(onClick = {
-                            onSelectWeek(w)
-                            onDismiss()
-                        })
+                        .adaptivePress(
+                            shape = rowShape,
+                            onClick = {
+                                onSelectWeek(w)
+                                onDismiss()
+                            }
+                        )
                         .padding(horizontal = 14.dp, vertical = 11.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
@@ -371,7 +469,7 @@ fun WeekPickerBottomSheet(
                                 text = "Week $w · ${spec.phaseTitle}",
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = if (style.isColorOsFluid) IrisTheme.colors.content else MaterialTheme.colorScheme.onSurface
                             )
                             if (spec.partialsActive) {
                                 SemanticBadge(
@@ -391,7 +489,7 @@ fun WeekPickerBottomSheet(
                         Text(
                             text = "${spec.rirTarget} · ${spec.guidance}",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (style.isColorOsFluid) IrisTheme.colors.contentSecondary else MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 2
                         )
                     }
@@ -400,7 +498,7 @@ fun WeekPickerBottomSheet(
                         Icon(
                             imageVector = Icons.Rounded.Check,
                             contentDescription = "Selected week",
-                            tint = Color(0xFF007AFF),
+                            tint = if (style.isColorOsFluid) IrisTheme.colors.accent else MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -422,16 +520,6 @@ fun adaptiveBottomContentPadding(): Dp {
 }
 
 @Composable
-fun adaptiveTopContentPadding(): Dp {
-    val style = LocalAppStyle.current
-    return if (style.isColorOsFluid) {
-        LocalTopOverlayPadding.current
-    } else {
-        8.dp
-    }
-}
-
-@Composable
 fun AdaptiveBottomBar(
     currentTab: MainTab,
     onSelectTab: (MainTab) -> Unit,
@@ -439,11 +527,9 @@ fun AdaptiveBottomBar(
 ) {
     val style = LocalAppStyle.current
     when (style.navBarStyle) {
-        NavBarStyle.FLOATING_PILL -> ColorOsFloatingIslandBottomBar(
-            currentTab = currentTab,
-            onSelectTab = onSelectTab,
-            modifier = modifier
-        )
+        NavBarStyle.FLOATING_PILL -> {
+            // In COLOR_OS_FLUID, IrisBottomNavPill is rendered directly by AdaptiveTabScaffold.
+        }
         NavBarStyle.MATERIAL_STANDARD -> NavigationBar(
             modifier = modifier,
             windowInsets = NavigationBarDefaults.windowInsets,
@@ -475,176 +561,6 @@ fun AdaptiveBottomBar(
             onSelectTab = onSelectTab,
             modifier = modifier
         )
-    }
-}
-
-/**
- * Native OPPO ColorOS Floating Bottom Dock:
- * - Pure white #FFFFFF pill in light mode (frosted #1C1E22 in dark mode) with soft ambient shadow
- *   and at most a 0.5.dp whisper hairline.
- * - Zero blue selection bubble behind the active tab.
- * - Active tab uses filled icon + crisp primary text (#111111 light / #FFFFFF dark);
- *   inactive tabs use outlined icons + muted grey (#6E737D light / #8A909B dark).
- * - Progressive vertical blur scrim beneath the dock + horizontal swipe gesture across tabs.
- */
-@OptIn(ExperimentalHazeMaterialsApi::class)
-@Composable
-private fun ColorOsFloatingIslandBottomBar(
-    currentTab: MainTab,
-    onSelectTab: (MainTab) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val hazeState = LocalHazeState.current
-    val isDark = LocalIsDarkTheme.current
-    val haptics = LocalHapticFeedback.current
-    val tabs = MainTab.entries
-    val selectedIndex = tabs.indexOf(currentTab).coerceAtLeast(0)
-    val dockShape = RoundedCornerShape(32.dp)
-
-    val scrimSurface = MaterialTheme.colorScheme.background
-    val progressiveScrimModifier = if (hazeState != null) {
-        Modifier.hazeEffect(
-            state = hazeState,
-            style = HazeMaterials.ultraThin(scrimSurface)
-        ) {
-            progressive = HazeProgressive.verticalGradient(
-                startIntensity = 0f,
-                endIntensity = 1f
-            )
-        }
-    } else {
-        Modifier.background(
-            Brush.verticalGradient(
-                colors = listOf(Color.Transparent, scrimSurface.copy(alpha = 0.85f))
-            )
-        )
-    }
-
-    val darkDockGlassStyle = HazeStyle(
-        backgroundColor = Color(0xFF1C1E22),
-        tints = listOf(HazeTint(color = Color(0xFF1C1E22).copy(alpha = 0.82f))),
-        blurRadius = 26.dp,
-        noiseFactor = 0.04f
-    )
-
-    val dockSurfaceModifier = if (isDark) {
-        if (hazeState != null) {
-            Modifier.hazeEffect(state = hazeState, style = darkDockGlassStyle)
-        } else {
-            Modifier.background(Color(0xFF1C1E22).copy(alpha = 0.96f))
-        }
-    } else {
-        Modifier.background(Color.White)
-    }
-
-    val hairlineColor = if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.05f)
-
-    Box(
-        modifier = modifier.fillMaxWidth(),
-        contentAlignment = Alignment.BottomCenter
-    ) {
-        // Soft progressive blur scrim dissolving cards passing behind the dock
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(98.dp)
-                .then(progressiveScrimModifier)
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            Color.Transparent,
-                            scrimSurface.copy(alpha = if (isDark) 0.50f else 0.45f)
-                        )
-                    )
-                )
-        )
-
-        var accumulatedDrag by remember { mutableFloatStateOf(0f) }
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 10.dp)
-                .height(62.dp)
-                .shadow(
-                    elevation = 12.dp,
-                    shape = dockShape,
-                    ambientColor = Color.Black.copy(alpha = if (isDark) 0.36f else 0.08f),
-                    spotColor = Color.Black.copy(alpha = if (isDark) 0.44f else 0.11f)
-                )
-                .clip(dockShape)
-                .then(dockSurfaceModifier)
-                .border(width = 0.5.dp, color = hairlineColor, shape = dockShape)
-                .pointerInput(selectedIndex) {
-                    detectHorizontalDragGestures(
-                        onDragStart = { accumulatedDrag = 0f },
-                        onDragEnd = { accumulatedDrag = 0f },
-                        onDragCancel = { accumulatedDrag = 0f },
-                        onHorizontalDrag = { _, dragAmount ->
-                            accumulatedDrag += dragAmount
-                            val threshold = 64f
-                            if (accumulatedDrag > threshold) {
-                                val next = (selectedIndex + 1).coerceAtMost(tabs.lastIndex)
-                                if (next != selectedIndex) {
-                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    onSelectTab(tabs[next])
-                                }
-                                accumulatedDrag = 0f
-                            } else if (accumulatedDrag < -threshold) {
-                                val prev = (selectedIndex - 1).coerceAtLeast(0)
-                                if (prev != selectedIndex) {
-                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    onSelectTab(tabs[prev])
-                                }
-                                accumulatedDrag = 0f
-                            }
-                        }
-                    )
-                }
-                .padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            val activeTint = if (isDark) Color.White else Color(0xFF111111)
-            val inactiveTint = if (isDark) Color(0xFF8A8A8E) else Color(0xFF6E6E73)
-
-            tabs.forEach { tab ->
-                val selected = tab == currentTab
-                val tint = if (selected) activeTint else inactiveTint
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .clip(RoundedCornerShape(24.dp))
-                        .colorOsElasticPress(
-                            glowColor = activeTint,
-                            onClick = {
-                                if (!selected) {
-                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    onSelectTab(tab)
-                                }
-                            }
-                        ),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Icon(
-                        imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                        contentDescription = tab.label,
-                        tint = tint,
-                        modifier = Modifier.size(22.dp)
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = tab.shortLabel,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = tint,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                        maxLines = 1
-                    )
-                }
-            }
-        }
     }
 }
 
@@ -704,9 +620,9 @@ private fun StealthCompactBottomBar(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ThemeQuickSwitcherSheet(
+    visible: Boolean,
     settings: ThemeSettings,
     onSelectStyle: (UiStyle) -> Unit,
     onSelectDarkMode: (DarkMode) -> Unit,
@@ -714,27 +630,26 @@ fun ThemeQuickSwitcherSheet(
     onDismiss: () -> Unit
 ) {
     val style = LocalAppStyle.current
-    val sheetShape = RoundedCornerShape(
-        topStart = if (style.isColorOsFluid) 28.dp else 20.dp,
-        topEnd = if (style.isColorOsFluid) 28.dp else 20.dp
-    )
+    val primaryText = if (style.isColorOsFluid) IrisTheme.colors.content else MaterialTheme.colorScheme.onSurface
+    val secondaryText = if (style.isColorOsFluid) IrisTheme.colors.contentSecondary else MaterialTheme.colorScheme.onSurfaceVariant
 
-    ModalBottomSheet(
+    AdaptiveBottomSheet(
+        visible = visible,
         onDismissRequest = onDismiss,
-        shape = sheetShape,
-        containerColor = MaterialTheme.colorScheme.surfaceContainer
+        showHandle = true
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp)
-                .padding(bottom = 28.dp),
+                .padding(top = 8.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Text(
                 text = "Appearance",
                 style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                color = primaryText
             )
 
             Row(
@@ -743,21 +658,19 @@ fun ThemeQuickSwitcherSheet(
             ) {
                 UiStyle.entries.forEach { preset ->
                     val selected = settings.uiStyle == preset
-                    val borderColor = if (selected) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.outlineVariant
-                    }
+                    val accent = if (style.isColorOsFluid) IrisTheme.colors.accent else MaterialTheme.colorScheme.primary
+                    val borderColor = if (selected) accent else MaterialTheme.colorScheme.outlineVariant
+                    val cardShape = if (style.isColorOsFluid) IrisTheme.shapes.small else RoundedCornerShape(16.dp)
                     Column(
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(16.dp))
-                            .border(if (selected) 2.dp else 0.75.dp, borderColor, RoundedCornerShape(16.dp))
+                            .clip(cardShape)
+                            .border(if (selected) 2.dp else 0.75.dp, borderColor, cardShape)
                             .background(
-                                if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)
-                                else MaterialTheme.colorScheme.surfaceContainerHigh
+                                if (selected) accent.copy(alpha = 0.14f)
+                                else if (style.isColorOsFluid) IrisTheme.colors.surfaceElevated else MaterialTheme.colorScheme.surfaceContainerHigh
                             )
-                            .colorOsElasticPress(onClick = { onSelectStyle(preset) })
+                            .adaptivePress(shape = cardShape, onClick = { onSelectStyle(preset) })
                             .padding(10.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
@@ -771,7 +684,7 @@ fun ThemeQuickSwitcherSheet(
                                 Icon(
                                     imageVector = Icons.Rounded.Check,
                                     contentDescription = "Selected",
-                                    tint = MaterialTheme.colorScheme.primary,
+                                    tint = accent,
                                     modifier = Modifier.size(16.dp)
                                 )
                             }
@@ -779,6 +692,7 @@ fun ThemeQuickSwitcherSheet(
                         Text(
                             text = preset.displayName,
                             style = MaterialTheme.typography.labelLarge,
+                            color = primaryText,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -790,26 +704,22 @@ fun ThemeQuickSwitcherSheet(
                 Text(
                     text = "Color Mode",
                     style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = secondaryText
                 )
-                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                    DarkMode.entries.forEachIndexed { index, mode ->
-                        SegmentedButton(
-                            shape = SegmentedButtonDefaults.itemShape(index, DarkMode.entries.size),
-                            selected = settings.darkMode == mode,
-                            onClick = { onSelectDarkMode(mode) }
-                        ) {
-                            Text(mode.displayName)
-                        }
+                AdaptiveSegmentedTabs(
+                    options = DarkMode.entries.map { it.displayName },
+                    selectedIndex = DarkMode.entries.indexOf(settings.darkMode).coerceAtLeast(0),
+                    onSelectedChange = { idx ->
+                        DarkMode.entries.getOrNull(idx)?.let(onSelectDarkMode)
                     }
-                }
+                )
             }
 
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .clip(if (style.isColorOsFluid) IrisTheme.shapes.card else RoundedCornerShape(18.dp))
+                    .background(if (style.isColorOsFluid) IrisTheme.colors.surfaceElevated else MaterialTheme.colorScheme.surfaceContainerHigh)
                     .padding(horizontal = 14.dp, vertical = 10.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
@@ -817,15 +727,16 @@ fun ThemeQuickSwitcherSheet(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "AMOLED Pure Black",
-                        style = MaterialTheme.typography.titleSmall
+                        style = MaterialTheme.typography.titleSmall,
+                        color = primaryText
                     )
                     Text(
                         text = "Forces #000000 background & #121214 cards in Dark Mode",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = secondaryText
                     )
                 }
-                ColorOsAdaptiveSwitch(
+                AdaptiveSwitch(
                     checked = settings.amoledBlack,
                     onCheckedChange = onToggleAmoled
                 )

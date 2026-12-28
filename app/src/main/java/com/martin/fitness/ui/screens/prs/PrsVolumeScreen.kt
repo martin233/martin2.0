@@ -24,13 +24,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,17 +50,14 @@ import com.martin.fitness.data.local.BodyRecoveryLogEntity
 import com.martin.fitness.domain.MuscleVolumeAuditItem
 import com.martin.fitness.domain.TrainingCalculators
 import com.martin.fitness.domain.VolumeStatus
-import com.martin.fitness.ui.LocalColorOsHeaderController
+import com.martin.fitness.ui.components.AdaptiveProgressBar
+import com.martin.fitness.ui.components.AdaptiveSegmentedTabs
+import com.martin.fitness.ui.components.AdaptiveTabScaffold
 import com.martin.fitness.ui.components.MartinCard
 import com.martin.fitness.ui.components.SemanticBadge
-import com.martin.fitness.ui.components.adaptiveBottomContentPadding
-import com.martin.fitness.ui.components.adaptiveTopContentPadding
-import com.martin.fitness.ui.theme.ColorOsAdaptiveProgressBar
 import com.martin.fitness.ui.theme.LocalAppStyle
-import com.martin.fitness.ui.theme.LocalHazeState
-import com.martin.fitness.ui.theme.LocalIsDarkTheme
 import com.martin.fitness.ui.theme.LocalSemanticColors
-import dev.chrisbanes.haze.hazeSource
+import dev.irisui.core.IrisTheme
 import java.util.Locale
 
 private val AnchorLinePalette = listOf(
@@ -83,69 +77,28 @@ fun PrsVolumeScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val style = LocalAppStyle.current
-    val isDark = LocalIsDarkTheme.current
-    val hazeState = LocalHazeState.current
-    val headerController = LocalColorOsHeaderController.current
     val listState = rememberLazyListState()
     val semantics = LocalSemanticColors.current
     val waveSpec = TrainingCalculators.weekWaveSpec(state.mesocycle?.activeWeek ?: activeWeekForHeader)
 
-    val scrolledPastTitle by remember {
-        derivedStateOf {
-            listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 70
-        }
-    }
-    LaunchedEffect(scrolledPastTitle, style.isColorOsFluid) {
-        if (style.isColorOsFluid) {
-            headerController?.update(scrolledPastTitle, "PRs & Volume")
-        }
-    }
-
-    val listModifier = if (hazeState != null && style.isColorOsFluid) {
-        Modifier
-            .fillMaxSize()
-            .hazeSource(state = hazeState)
-    } else {
-        Modifier.fillMaxSize()
-    }
-
-    LazyColumn(
-        state = listState,
-        modifier = listModifier,
-        contentPadding = PaddingValues(
-            start = 16.dp,
-            end = 16.dp,
-            top = adaptiveTopContentPadding(),
-            bottom = adaptiveBottomContentPadding()
-        ),
-        verticalArrangement = Arrangement.spacedBy(style.sectionSpacing)
-    ) {
-        if (style.isColorOsFluid) {
-            item(key = "coloros_prs_header") {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .clickable(onClick = onOpenWeekPicker)
-                        .padding(top = 4.dp, bottom = 2.dp)
-                ) {
-                    Text(
-                        text = "PRs & Volume",
-                        fontSize = 32.sp,
-                        lineHeight = 38.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = (-0.5).sp,
-                        color = if (isDark) Color(0xFFF5F5F7) else Color(0xFF191919)
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = "Week ${waveSpec.weekNumber} of 7 · ${state.volumeAudit.totalWeeklySets} weekly sets · 5 ★ anchors",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color(0xFF8A8A8E)
-                    )
+    AdaptiveTabScaffold(
+        title = "PRs & Volume",
+        subtitle = "Week ${waveSpec.weekNumber} of 7 · ${state.volumeAudit.totalWeeklySets} weekly sets · 5 ★ anchors",
+        listState = listState
+    ) { scaffoldPadding, largeTitle ->
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = scaffoldPadding,
+            verticalArrangement = Arrangement.spacedBy(style.sectionSpacing)
+        ) {
+            if (largeTitle != null) {
+                item(key = "iris_prs_header") {
+                    Box(modifier = Modifier.clickable(onClick = onOpenWeekPicker)) {
+                        largeTitle()
+                    }
                 }
             }
-        }
         // Section 1: 5-Anchor Epley 1RM Dashboard
         item(key = "epley_dashboard") {
             MartinCard {
@@ -240,53 +193,11 @@ fun PrsVolumeScreen(
                 }
 
                 Spacer(Modifier.height(10.dp))
-                // ColorOS 17 segmented pill toggle
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                        .padding(3.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    listOf(false to "Planned Split", true to "Completed (W${state.activeWeek})").forEach { (isCompletedTab, label) ->
-                        val selected = showCompletedVolume == isCompletedTab
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(CircleShape)
-                                .background(
-                                    if (selected) {
-                                        if (style.isColorOsFluid) {
-                                            if (isDark) Color(0xFF252830) else Color.White
-                                        } else {
-                                            MaterialTheme.colorScheme.primaryContainer
-                                        }
-                                    } else {
-                                        Color.Transparent
-                                    }
-                                )
-                                .clickable { showCompletedVolume = isCompletedTab }
-                                .padding(vertical = 7.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                color = if (selected) {
-                                    if (style.isColorOsFluid) {
-                                        if (isDark) Color.White else Color(0xFF191919)
-                                    } else {
-                                        MaterialTheme.colorScheme.onPrimaryContainer
-                                    }
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                }
-                            )
-                        }
-                    }
-                }
+                AdaptiveSegmentedTabs(
+                    options = listOf("Planned Split", "Completed (W${state.activeWeek})"),
+                    selectedIndex = if (showCompletedVolume) 1 else 0,
+                    onSelectedChange = { idx -> showCompletedVolume = idx == 1 }
+                )
 
                 Spacer(Modifier.height(12.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -319,6 +230,7 @@ fun PrsVolumeScreen(
             )
         }
     }
+    }
 }
 
 @Composable
@@ -326,15 +238,17 @@ private fun AnchorMultiLineChart(
     anchors: List<AnchorProgressionUi>,
     modifier: Modifier = Modifier
 ) {
+    val isIris = LocalAppStyle.current.isColorOsFluid
     val allPoints = anchors.flatMap { it.weeklyEpley1Rm.values }
-    val gridColor = MaterialTheme.colorScheme.outlineVariant
-    val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val gridColor = if (isIris) IrisTheme.colors.divider else MaterialTheme.colorScheme.outlineVariant
+    val labelColor = if (isIris) IrisTheme.colors.contentSecondary else MaterialTheme.colorScheme.onSurfaceVariant
+    val emptyBg = if (isIris) IrisTheme.colors.field else MaterialTheme.colorScheme.surfaceContainerHigh
 
     if (allPoints.isEmpty()) {
         Box(
             modifier = modifier
-                .clip(RoundedCornerShape(14.dp))
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                .clip(if (isIris) IrisTheme.shapes.small else RoundedCornerShape(14.dp))
+                .background(emptyBg),
             contentAlignment = Alignment.Center
         ) {
             Text(
@@ -571,10 +485,9 @@ private fun MuscleVolumeRow(item: MuscleVolumeAuditItem) {
                 )
             }
         }
-        ColorOsAdaptiveProgressBar(
+        AdaptiveProgressBar(
             progress = fillRatio,
-            color = barColor,
-            trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
+            color = barColor
         )
     }
 }

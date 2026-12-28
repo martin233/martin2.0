@@ -44,25 +44,17 @@ import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Warning
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -92,23 +84,20 @@ import com.martin.fitness.domain.DefaultProgramSeed
 import com.martin.fitness.domain.LandingSymmetry
 import com.martin.fitness.domain.PlyoContactStatus
 import com.martin.fitness.domain.TrainingCalculators
-import com.martin.fitness.ui.LocalColorOsHeaderController
+import com.martin.fitness.ui.components.AdaptiveBottomSheet
+import com.martin.fitness.ui.components.AdaptiveCheckbox
+import com.martin.fitness.ui.components.AdaptiveSwitch
+import com.martin.fitness.ui.components.AdaptiveTabScaffold
+import com.martin.fitness.ui.components.CompactNumberPillField
 import com.martin.fitness.ui.components.MartinCard
 import com.martin.fitness.ui.components.SemanticBadge
 import com.martin.fitness.ui.components.WeekWaveBanner
-import com.martin.fitness.ui.components.adaptiveBottomContentPadding
-import com.martin.fitness.ui.components.adaptiveTopContentPadding
-import com.martin.fitness.ui.theme.ColorOsAdaptiveSetCheck
-import com.martin.fitness.ui.theme.ColorOsAdaptiveSwitch
-import com.martin.fitness.ui.theme.ColorOsBorderlessNumberField
+import com.martin.fitness.ui.components.adaptivePress
 import com.martin.fitness.ui.theme.LocalAppStyle
-import com.martin.fitness.ui.theme.LocalHazeState
 import com.martin.fitness.ui.theme.LocalIsDarkTheme
 import com.martin.fitness.ui.theme.LocalSemanticColors
-import com.martin.fitness.ui.theme.colorOsElasticPress
-import com.martin.fitness.ui.theme.contourGlowBrush
-import com.martin.fitness.ui.timer.RestTimerState
-import dev.chrisbanes.haze.hazeSource
+import dev.irisui.core.IrisTheme
+import dev.irisui.navigation.IrisChip
 
 @Composable
 fun TodayScreen(
@@ -120,23 +109,21 @@ fun TodayScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val historySheetState by viewModel.historySheetState.collectAsStateWithLifecycle()
     val style = LocalAppStyle.current
-    val isDark = LocalIsDarkTheme.current
-    val hazeState = LocalHazeState.current
     val dayMeta = DefaultProgramSeed.dayMeta(state.selectedDayOfWeek)
     val waveSpec = TrainingCalculators.weekWaveSpec(state.activeWeek)
-    val headerController = LocalColorOsHeaderController.current
     val listState = rememberLazyListState()
     val view = LocalView.current
 
-    val pageTitle = "${dayMeta.fullDayName} — ${dayMeta.splitTitle}"
-    val scrolledPastTitle by remember {
-        derivedStateOf {
-            listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 70
+    val pageTitle = "${dayMeta.fullDayName} · ${dayMeta.splitTitle}"
+    val totalDaySets = state.exercises.sumOf { it.effectiveSetCount }
+    val completedDaySets = state.exercises.sumOf { ex -> ex.sets.count { it.isCompleted } }
+    val pageSubtitle = buildString {
+        append("Week ${state.activeWeek} of 7 · ${waveSpec.rirTarget}")
+        if (totalDaySets > 0) {
+            append(" · $completedDaySets/$totalDaySets sets")
         }
-    }
-    LaunchedEffect(scrolledPastTitle, pageTitle, style.isColorOsFluid) {
-        if (style.isColorOsFluid) {
-            headerController?.update(scrolledPastTitle, pageTitle)
+        if (waveSpec.isDeload) {
+            append(" · Deload")
         }
     }
 
@@ -155,112 +142,56 @@ fun TodayScreen(
     val plyoCards = state.cardioEntries.filter { it.sessionType == CardioSessionType.PLYO_PRIMER }
     val nonPlyoCardio = state.cardioEntries.filter { it.sessionType != CardioSessionType.PLYO_PRIMER }
 
-    val listModifier = if (hazeState != null && style.isColorOsFluid) {
-        Modifier
-            .fillMaxSize()
-            .hazeSource(state = hazeState)
-    } else {
-        Modifier.fillMaxSize()
-    }
-
-    val extraTimerPadding = if (state.timerState.isActive) 136.dp else 0.dp
-
-    LazyColumn(
-        state = listState,
-        modifier = listModifier,
-        contentPadding = PaddingValues(
-            start = 16.dp,
-            end = 16.dp,
-            top = adaptiveTopContentPadding(),
-            bottom = adaptiveBottomContentPadding() + extraTimerPadding
-        ),
-        verticalArrangement = Arrangement.spacedBy(style.sectionSpacing)
-    ) {
-        // Single merged OPPO ColorOS large title (eliminates Today + Monday double header dead space)
-        if (style.isColorOsFluid) {
-            item(key = "coloros_day_summary") {
-                val totalDaySets = state.exercises.sumOf { it.effectiveSetCount }
-                val completedDaySets = state.exercises.sumOf { ex -> ex.sets.count { it.isCompleted } }
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .clickable(onClick = onOpenWeekPicker)
-                        .padding(top = 4.dp, bottom = 2.dp)
-                ) {
-                    Text(
-                        text = pageTitle,
-                        fontSize = 32.sp,
-                        lineHeight = 38.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = (-0.5).sp,
-                        color = if (isDark) Color(0xFFF5F5F7) else Color(0xFF191919),
-                        maxLines = 1
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = buildString {
-                            append("Week ${state.activeWeek} of 7 · ${waveSpec.rirTarget}")
-                            if (totalDaySets > 0) {
-                                append(" · $completedDaySets/$totalDaySets sets")
-                            }
-                            if (waveSpec.isDeload) {
-                                append(" · Deload")
-                            }
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color(0xFF8A8A8E)
-                    )
-                }
-            }
-        }
-
-        // Day-switcher chips (Mon–Sun)
-        item(key = "day_switcher") {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                DefaultProgramSeed.daySchedules.forEach { schedule ->
-                    val selected = schedule.dayOfWeek == state.selectedDayOfWeek
-                    if (style.isColorOsFluid) {
-                        Box(
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(
-                                    if (selected) Color(0xFF007AFF)
-                                    else MaterialTheme.colorScheme.surfaceContainer
-                                )
-                                .colorOsElasticPress(
-                                    glowColor = if (selected) Color.White else Color(0xFF007AFF),
-                                    onClick = { viewModel.selectDay(schedule.dayOfWeek) }
-                                )
-                                .padding(horizontal = 14.dp, vertical = 8.dp)
-                        ) {
-                            Text(
-                                text = "${schedule.shortLabel} · ${schedule.splitTitle}",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
-                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
-                            )
-                        }
-                    } else {
-                        FilterChip(
-                            selected = selected,
-                            onClick = { viewModel.selectDay(schedule.dayOfWeek) },
-                            label = {
-                                Text(
-                                    text = "${schedule.shortLabel} • ${schedule.splitTitle}",
-                                    style = MaterialTheme.typography.labelMedium
-                                )
-                            }
-                        )
+    AdaptiveTabScaffold(
+        title = pageTitle,
+        subtitle = pageSubtitle,
+        listState = listState
+    ) { scaffoldPadding, largeTitle ->
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = scaffoldPadding,
+            verticalArrangement = Arrangement.spacedBy(style.sectionSpacing)
+        ) {
+            if (largeTitle != null) {
+                item(key = "iris_large_title") {
+                    Box(modifier = Modifier.clickable(onClick = onOpenWeekPicker)) {
+                        largeTitle()
                     }
                 }
             }
-        }
+
+            // Day-switcher chips (Mon–Sun)
+            item(key = "day_switcher") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    DefaultProgramSeed.daySchedules.forEach { schedule ->
+                        val selected = schedule.dayOfWeek == state.selectedDayOfWeek
+                        if (style.isColorOsFluid) {
+                            IrisChip(
+                                text = "${schedule.shortLabel} · ${schedule.splitTitle}",
+                                selected = selected,
+                                onClick = { viewModel.selectDay(schedule.dayOfWeek) }
+                            )
+                        } else {
+                            FilterChip(
+                                selected = selected,
+                                onClick = { viewModel.selectDay(schedule.dayOfWeek) },
+                                label = {
+                                    Text(
+                                        text = "${schedule.shortLabel} • ${schedule.splitTitle}",
+                                        style = MaterialTheme.typography.labelMedium
+                                    )
+                                }
+                            )
+                        }
+                    }
+                }
+            }
 
         // Permanent inline WeekWaveBanner only for MATERIAL_YOU & STEALTH_GYM (ColorOS uses modal WeekPickerBottomSheet)
         if (!style.isColorOsFluid) {
@@ -367,13 +298,17 @@ fun TodayScreen(
             )
         }
     }
-
-    historySheetState?.let { sheetState ->
-        ExerciseHistoryBottomSheet(
-            state = sheetState,
-            onDismiss = viewModel::closeExerciseHistory
-        )
     }
+
+    var lastHistoryState by remember { mutableStateOf<ExerciseHistorySheetState?>(null) }
+    if (historySheetState != null) {
+        lastHistoryState = historySheetState
+    }
+    ExerciseHistoryBottomSheet(
+        visible = historySheetState != null,
+        state = historySheetState ?: lastHistoryState,
+        onDismiss = viewModel::closeExerciseHistory
+    )
 }
 
 @Composable
@@ -522,18 +457,14 @@ private fun TodayExerciseCard(
                         modifier = Modifier
                             .size(32.dp)
                             .clip(CircleShape)
-                            .background(if (isDark) Color(0xFF252830) else Color(0xFFF2F2F4))
-                            .colorOsElasticPress(onClick = { showCue = !showCue }),
+                            .background(IrisTheme.colors.surfaceVariant)
+                            .adaptivePress(shape = CircleShape, withGlow = true, onClick = { showCue = !showCue }),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Info,
                             contentDescription = "Setup Cue",
-                            tint = when {
-                                showCue -> Color(0xFF007AFF)
-                                isDark -> Color(0xFF9A9FA8)
-                                else -> Color(0xFF666666)
-                            },
+                            tint = if (showCue) IrisTheme.colors.accent else IrisTheme.colors.contentSecondary,
                             modifier = Modifier.size(17.dp)
                         )
                     }
@@ -644,10 +575,11 @@ private fun TodayExerciseCard(
                                 if (style.isColorOsFluid) {
                                     Row(
                                         modifier = Modifier
-                                            .clip(CircleShape)
-                                            .background(if (isDark) Color(0xFF191B1F) else Color.White)
-                                            .colorOsElasticPress(
-                                                glowColor = Color(0xFF007AFF),
+                                            .clip(IrisTheme.shapes.pill)
+                                            .background(IrisTheme.colors.surfaceElevated)
+                                            .adaptivePress(
+                                                shape = IrisTheme.shapes.pill,
+                                                withGlow = true,
                                                 onClick = {
                                                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                     onSwapExercise(alt)
@@ -660,13 +592,13 @@ private fun TodayExerciseCard(
                                         Icon(
                                             imageVector = Icons.Rounded.SwapHoriz,
                                             contentDescription = "Swap to $alt",
-                                            tint = Color(0xFF007AFF),
+                                            tint = IrisTheme.colors.accent,
                                             modifier = Modifier.size(14.dp)
                                         )
                                         Text(
                                             text = alt,
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = if (isDark) Color.White else Color(0xFF191919),
+                                            color = IrisTheme.colors.content,
                                             fontWeight = FontWeight.Medium
                                         )
                                     }
@@ -878,13 +810,13 @@ private fun SetInputRow(
         }
 
         if (style.isColorOsFluid) {
-            // Native ColorOS borderless soft-grey pill inputs + circular check button
+            // Compact borderless pill inputs + native Iris checkbox
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                ColorOsBorderlessNumberField(
+                CompactNumberPillField(
                     value = weightText,
                     onValueChange = { input ->
                         val clean = input.filter { it.isDigit() || it == '.' }
@@ -902,7 +834,7 @@ private fun SetInputRow(
                     onFocusChange = onFocusRow,
                     modifier = Modifier.weight(1.25f)
                 )
-                ColorOsBorderlessNumberField(
+                CompactNumberPillField(
                     value = repsText,
                     onValueChange = { input ->
                         val clean = input.filter { it.isDigit() }
@@ -920,7 +852,7 @@ private fun SetInputRow(
                     onFocusChange = onFocusRow,
                     modifier = Modifier.weight(1f)
                 )
-                ColorOsBorderlessNumberField(
+                CompactNumberPillField(
                     value = rirText,
                     onValueChange = { input ->
                         val clean = input.filter { it.isDigit() || it == '.' }
@@ -938,7 +870,7 @@ private fun SetInputRow(
                     onFocusChange = onFocusRow,
                     modifier = Modifier.weight(0.85f)
                 )
-                ColorOsAdaptiveSetCheck(
+                AdaptiveCheckbox(
                     checked = row.isCompleted,
                     onCheckedChange = { checked ->
                         haptics.performHapticFeedback(
@@ -1061,7 +993,7 @@ private fun SetInputRow(
                     textStyle = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.weight(0.85f)
                 )
-                ColorOsAdaptiveSetCheck(
+                AdaptiveCheckbox(
                     checked = row.isCompleted,
                     onCheckedChange = { checked ->
                         haptics.performHapticFeedback(
@@ -1115,11 +1047,12 @@ private fun SegmentedStepItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val shape = RoundedCornerShape(10.dp)
     Box(
         modifier = modifier
             .height(28.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .colorOsElasticPress(onClick = onClick),
+            .clip(shape)
+            .adaptivePress(shape = shape, withGlow = true, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         Text(
@@ -1138,21 +1071,14 @@ private fun QuickStepperPill(
     modifier: Modifier = Modifier
 ) {
     val style = LocalAppStyle.current
-    val isDark = LocalIsDarkTheme.current
     val shape = if (style.isColorOsFluid) CircleShape else RoundedCornerShape(style.chipCornerRadius)
     Box(
         modifier = modifier
             .height(if (style.isColorOsFluid) 34.dp else 30.dp)
             .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .then(
-                if (style.isColorOsFluid) {
-                    Modifier.border(0.9.dp, contourGlowBrush(isDark = isDark), shape)
-                } else {
-                    Modifier.border(0.75.dp, MaterialTheme.colorScheme.outlineVariant, shape)
-                }
-            )
-            .colorOsElasticPress(onClick = onClick),
+            .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+            .adaptivePress(shape = shape, withGlow = true, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         Text(
@@ -1196,10 +1122,11 @@ private fun PostLegFlushCard(
                 .clickable { onChange(!treadmillDone, couchStretchDone) },
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Checkbox(
+            AdaptiveCheckbox(
                 checked = treadmillDone,
                 onCheckedChange = { onChange(it, couchStretchDone) }
             )
+            Spacer(Modifier.width(8.dp))
             Text(
                 text = "3–5 min treadmill walk @ 0% incline, 2 km/h",
                 style = MaterialTheme.typography.bodyMedium
@@ -1211,10 +1138,11 @@ private fun PostLegFlushCard(
                 .clickable { onChange(treadmillDone, !couchStretchDone) },
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Checkbox(
+            AdaptiveCheckbox(
                 checked = couchStretchDone,
                 onCheckedChange = { onChange(treadmillDone, it) }
             )
+            Spacer(Modifier.width(8.dp))
             Text(
                 text = "45s/side Couch Stretch (hip flexors & quads)",
                 style = MaterialTheme.typography.bodyMedium
@@ -1291,7 +1219,7 @@ private fun TodayCardioPlyoSummaryCard(
                     )
                 }
             }
-            Checkbox(
+            AdaptiveCheckbox(
                 checked = entry.isCompleted,
                 onCheckedChange = { onUpdate(entry.copy(isCompleted = it)) }
             )
@@ -1438,7 +1366,7 @@ private fun TodayCardioPlyoSummaryCard(
                     text = "Strict Nasal Breathing (120–135 bpm)",
                     style = MaterialTheme.typography.bodySmall
                 )
-                ColorOsAdaptiveSwitch(
+                AdaptiveSwitch(
                     checked = entry.strictNasal,
                     onCheckedChange = { onUpdate(entry.copy(strictNasal = it)) }
                 )
@@ -1457,37 +1385,25 @@ private fun TodayCardioPlyoSummaryCard(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ExerciseHistoryBottomSheet(
-    state: ExerciseHistorySheetState,
+    visible: Boolean,
+    state: ExerciseHistorySheetState?,
     onDismiss: () -> Unit
 ) {
     val semantics = LocalSemanticColors.current
-    val style = LocalAppStyle.current
-    val isDark = LocalIsDarkTheme.current
-    val sheetShape = RoundedCornerShape(
-        topStart = if (style.isColorOsFluid) 28.dp else 20.dp,
-        topEnd = if (style.isColorOsFluid) 28.dp else 20.dp
-    )
-    ModalBottomSheet(
+    AdaptiveBottomSheet(
+        visible = visible && state != null,
         onDismissRequest = onDismiss,
-        shape = sheetShape,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        showHandle = true
     ) {
+        if (state == null) return@AdaptiveBottomSheet
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .then(
-                    if (style.isColorOsFluid) {
-                        Modifier.border(1.dp, contourGlowBrush(isDark = isDark), sheetShape)
-                    } else {
-                        Modifier
-                    }
-                )
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
-                .padding(bottom = 28.dp),
+                .padding(top = 8.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {

@@ -1,12 +1,11 @@
 package com.martin.fitness.ui.screens.cardio
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,16 +24,12 @@ import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.automirrored.rounded.DirectionsRun
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Warning
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,7 +43,6 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.martin.fitness.data.local.CardioPlyoLogEntity
@@ -58,20 +52,15 @@ import com.martin.fitness.domain.LandingSymmetry
 import com.martin.fitness.domain.PlyoContactStatus
 import com.martin.fitness.domain.TendonStatus
 import com.martin.fitness.domain.TrainingCalculators
-import com.martin.fitness.ui.LocalColorOsHeaderController
+import com.martin.fitness.ui.components.AdaptiveSegmentedTabs
+import com.martin.fitness.ui.components.AdaptiveSwitch
+import com.martin.fitness.ui.components.AdaptiveTabScaffold
 import com.martin.fitness.ui.components.MartinCard
 import com.martin.fitness.ui.components.SemanticBadge
 import com.martin.fitness.ui.components.WeekWaveBanner
-import com.martin.fitness.ui.components.adaptiveBottomContentPadding
-import com.martin.fitness.ui.components.adaptiveTopContentPadding
-import com.martin.fitness.ui.theme.ColorOsAdaptiveSetCheck
-import com.martin.fitness.ui.theme.ColorOsAdaptiveSwitch
 import com.martin.fitness.ui.theme.LocalAppStyle
-import com.martin.fitness.ui.theme.LocalHazeState
-import com.martin.fitness.ui.theme.LocalIsDarkTheme
 import com.martin.fitness.ui.theme.LocalSemanticColors
-import com.martin.fitness.ui.theme.colorOsElasticPress
-import dev.chrisbanes.haze.hazeSource
+import dev.irisui.navigation.IrisChip
 
 @Composable
 fun CardioPlyoScreen(
@@ -81,92 +70,52 @@ fun CardioPlyoScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val style = LocalAppStyle.current
-    val isDark = LocalIsDarkTheme.current
-    val hazeState = LocalHazeState.current
-    val headerController = LocalColorOsHeaderController.current
     val listState = rememberLazyListState()
     val waveSpec = TrainingCalculators.weekWaveSpec(state.activeWeek.takeIf { it > 0 } ?: activeWeekForHeader)
 
-    val scrolledPastTitle by remember {
-        derivedStateOf {
-            listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 70
-        }
-    }
-    LaunchedEffect(scrolledPastTitle, style.isColorOsFluid) {
-        if (style.isColorOsFluid) {
-            headerController?.update(scrolledPastTitle, "Cardio & Plyo")
-        }
-    }
-
-    val listModifier = if (hazeState != null && style.isColorOsFluid) {
-        Modifier
-            .fillMaxSize()
-            .hazeSource(state = hazeState)
-    } else {
-        Modifier.fillMaxSize()
-    }
-
-    LazyColumn(
-        state = listState,
-        modifier = listModifier,
-        contentPadding = PaddingValues(
-            start = 16.dp,
-            end = 16.dp,
-            top = adaptiveTopContentPadding(),
-            bottom = adaptiveBottomContentPadding()
-        ),
-        verticalArrangement = Arrangement.spacedBy(style.sectionSpacing)
-    ) {
-        if (style.isColorOsFluid) {
-            item(key = "coloros_cardio_header") {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .clickable(onClick = onOpenWeekPicker)
-                        .padding(top = 4.dp, bottom = 2.dp)
-                ) {
-                    Text(
-                        text = "Cardio & Plyo",
-                        fontSize = 32.sp,
-                        lineHeight = 38.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = (-0.5).sp,
-                        color = if (isDark) Color(0xFFF5F5F7) else Color(0xFF191919)
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = "Week ${waveSpec.weekNumber} of 7 · ${waveSpec.rirTarget} · ${waveSpec.phaseTitle}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color(0xFF8A8A8E)
+    AdaptiveTabScaffold(
+        title = "Cardio & Plyo",
+        subtitle = "Week ${waveSpec.weekNumber} of 7 · ${waveSpec.rirTarget} · ${waveSpec.phaseTitle}",
+        listState = listState
+    ) { scaffoldPadding, largeTitle ->
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = scaffoldPadding,
+            verticalArrangement = Arrangement.spacedBy(style.sectionSpacing)
+        ) {
+            if (largeTitle != null) {
+                item(key = "iris_cardio_header") {
+                    Box(modifier = Modifier.clickable(onClick = onOpenWeekPicker)) {
+                        largeTitle()
+                    }
+                }
+            } else {
+                item(key = "cardio_week_banner") {
+                    WeekWaveBanner(
+                        activeWeek = state.activeWeek,
+                        onSelectWeek = viewModel::selectWeek
                     )
                 }
             }
-        } else {
-            item(key = "cardio_week_banner") {
-                WeekWaveBanner(
-                    activeWeek = state.activeWeek,
-                    onSelectWeek = viewModel::selectWeek
-                )
-            }
-        }
 
-        items(state.entries, key = { it.id }) { entry ->
-            when (entry.sessionType) {
-                CardioSessionType.SPRINTS -> SprintsLogCard(
-                    entry = entry,
-                    activeWeek = state.activeWeek,
-                    onUpdate = viewModel::updateEntry
-                )
-                CardioSessionType.PLYO_PRIMER -> PlyoPrimerLogCard(
-                    entry = entry,
-                    activeWeek = state.activeWeek,
-                    onUpdate = viewModel::updateEntry
-                )
-                CardioSessionType.ZONE2 -> Zone2LogCard(
-                    entry = entry,
-                    onUpdate = viewModel::updateEntry
-                )
+            items(state.entries, key = { it.id }) { entry ->
+                when (entry.sessionType) {
+                    CardioSessionType.SPRINTS -> SprintsLogCard(
+                        entry = entry,
+                        activeWeek = state.activeWeek,
+                        onUpdate = viewModel::updateEntry
+                    )
+                    CardioSessionType.PLYO_PRIMER -> PlyoPrimerLogCard(
+                        entry = entry,
+                        activeWeek = state.activeWeek,
+                        onUpdate = viewModel::updateEntry
+                    )
+                    CardioSessionType.ZONE2 -> Zone2LogCard(
+                        entry = entry,
+                        onUpdate = viewModel::updateEntry
+                    )
+                }
             }
         }
     }
@@ -212,7 +161,7 @@ private fun SprintsLogCard(
                     )
                 }
             }
-            ColorOsAdaptiveSetCheck(
+            AdaptiveSwitch(
                 checked = entry.isCompleted,
                 onCheckedChange = { checked ->
                     haptics.performHapticFeedback(
@@ -233,15 +182,13 @@ private fun SprintsLogCard(
         }
 
         Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            modalities.forEach { mod ->
-                FilterChip(
-                    selected = entry.modality == mod,
-                    onClick = { onUpdate(entry.copy(modality = mod)) },
-                    label = { Text(mod) }
-                )
+        AdaptiveSegmentedTabs(
+            options = modalities,
+            selectedIndex = modalities.indexOf(entry.modality).coerceAtLeast(0),
+            onSelectedChange = { idx ->
+                modalities.getOrNull(idx)?.let { mod -> onUpdate(entry.copy(modality = mod)) }
             }
-        }
+        )
 
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -332,7 +279,7 @@ private fun PlyoPrimerLogCard(
                     )
                 }
             }
-            Checkbox(
+            AdaptiveSwitch(
                 checked = entry.isCompleted,
                 onCheckedChange = { onUpdate(entry.copy(isCompleted = it)) }
             )
@@ -475,65 +422,21 @@ private fun PlyoPrimerLogCard(
             style = MaterialTheme.typography.labelLarge
         )
         Spacer(Modifier.height(6.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            LandingSymmetry.entries.forEach { symmetry ->
-                val selected = entry.landingSymmetry == symmetry
-                val (bg, fg, border) = when {
-                    selected && symmetry == LandingSymmetry.TA_DAM_STOP -> Triple(
-                        semantics.sprintRose,
-                        Color.White,
-                        semantics.sprintRose
-                    )
-                    selected && symmetry == LandingSymmetry.SLIGHT_DRIFT -> Triple(
-                        semantics.topSetAmberContainer,
-                        semantics.topSetAmberOnContainer,
-                        semantics.topSetAmber
-                    )
-                    selected -> Triple(
-                        semantics.optimalGreenContainer,
-                        semantics.optimalGreenOnContainer,
-                        semantics.optimalGreen
-                    )
-                    else -> Triple(
-                        MaterialTheme.colorScheme.surfaceContainerHigh,
-                        MaterialTheme.colorScheme.onSurfaceVariant,
-                        MaterialTheme.colorScheme.outlineVariant
-                    )
-                }
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(bg)
-                        .border(if (selected) 1.5.dp else 1.dp, border, RoundedCornerShape(10.dp))
-                        .colorOsElasticPress(
-                            glowColor = if (symmetry == LandingSymmetry.TA_DAM_STOP) semantics.sprintRose else MaterialTheme.colorScheme.primary,
-                            onClick = {
-                                haptics.performHapticFeedback(
-                                    if (symmetry == LandingSymmetry.TA_DAM_STOP) {
-                                        HapticFeedbackType.LongPress
-                                    } else {
-                                        HapticFeedbackType.TextHandleMove
-                                    }
-                                )
-                                onUpdate(entry.copy(landingSymmetry = symmetry))
-                            }
-                        )
-                        .padding(horizontal = 8.dp, vertical = 10.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(
-                        text = symmetry.displayName,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = fg,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
+        AdaptiveSegmentedTabs(
+            options = LandingSymmetry.entries.map { it.displayName },
+            selectedIndex = LandingSymmetry.entries.indexOf(entry.landingSymmetry).coerceAtLeast(0),
+            onSelectedChange = { idx ->
+                val symmetry = LandingSymmetry.entries.getOrNull(idx) ?: return@AdaptiveSegmentedTabs
+                haptics.performHapticFeedback(
+                    if (symmetry == LandingSymmetry.TA_DAM_STOP) {
+                        HapticFeedbackType.LongPress
+                    } else {
+                        HapticFeedbackType.TextHandleMove
+                    }
+                )
+                onUpdate(entry.copy(landingSymmetry = symmetry))
             }
-        }
+        )
 
         // Tendon status selector
         Spacer(Modifier.height(12.dp))
@@ -599,7 +502,7 @@ private fun Zone2LogCard(
                     )
                 }
             }
-            Checkbox(
+            AdaptiveSwitch(
                 checked = entry.isCompleted,
                 onCheckedChange = { onUpdate(entry.copy(isCompleted = it)) }
             )
@@ -657,7 +560,7 @@ private fun Zone2LogCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            ColorOsAdaptiveSwitch(
+            AdaptiveSwitch(
                 checked = entry.strictNasal,
                 onCheckedChange = { onUpdate(entry.copy(strictNasal = it)) }
             )

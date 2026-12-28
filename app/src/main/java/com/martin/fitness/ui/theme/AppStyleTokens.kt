@@ -5,7 +5,6 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import dev.chrisbanes.haze.HazeState
 
 enum class NavBarStyle {
     FLOATING_PILL,
@@ -131,5 +130,3 @@ val LocalSemanticColors = staticCompositionLocalOf {
 }
 
 val LocalIsDarkTheme = staticCompositionLocalOf { true }
-
-val LocalHazeState = staticCompositionLocalOf<HazeState?> { null }

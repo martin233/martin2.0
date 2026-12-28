@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -21,13 +20,10 @@ import androidx.compose.material.icons.rounded.InstallMobile
 import androidx.compose.material.icons.rounded.NewReleases
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -44,30 +40,34 @@ import com.martin.fitness.data.update.ApkInstaller
 import com.martin.fitness.data.update.AppUpdateRelease
 import com.martin.fitness.data.update.DownloadState
 import com.martin.fitness.data.update.InstallLaunchResult
-import com.martin.fitness.ui.theme.ColorOsAdaptiveProgressBar
 import com.martin.fitness.ui.theme.LocalAppStyle
-import com.martin.fitness.ui.theme.LocalIsDarkTheme
 import com.martin.fitness.ui.theme.LocalSemanticColors
-import com.martin.fitness.ui.theme.colorOsElasticPress
+import dev.irisui.buttons.IrisPrimaryButton
+import dev.irisui.buttons.IrisSecondaryButton
+import dev.irisui.core.IrisTheme
 import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun UpdateAvailableSheet(
+    visible: Boolean,
     state: DownloadState,
     onStartDownload: (AppUpdateRelease) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val release = when (state) {
+    val currentRelease = when (state) {
         is DownloadState.Available -> state.release
         is DownloadState.Downloading -> state.release
         is DownloadState.ReadyToInstall -> state.release
-        else -> return
+        else -> null
     }
+    var lastRelease by remember { mutableStateOf<AppUpdateRelease?>(null) }
+    if (currentRelease != null) {
+        lastRelease = currentRelease
+    }
+    val release = currentRelease ?: lastRelease
 
     val context = LocalContext.current
     val style = LocalAppStyle.current
-    val isDark = LocalIsDarkTheme.current
     val semantics = LocalSemanticColors.current
 
     var needsUnknownSourcesPermission by remember { mutableStateOf(false) }
@@ -98,30 +98,23 @@ fun UpdateAvailableSheet(
         }
     }
 
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val sheetShape = RoundedCornerShape(
-        topStart = if (style.isColorOsFluid) 28.dp else 20.dp,
-        topEnd = if (style.isColorOsFluid) 28.dp else 20.dp
-    )
-
-    ModalBottomSheet(
+    AdaptiveBottomSheet(
+        visible = visible && release != null,
         onDismissRequest = {
             if (state !is DownloadState.Downloading) onDismiss()
         },
-        sheetState = sheetState,
-        shape = sheetShape,
-        containerColor = if (style.isColorOsFluid) {
-            MaterialTheme.colorScheme.surfaceContainer
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerLow
-        }
+        showHandle = true
     ) {
+        if (release == null) return@AdaptiveBottomSheet
+        val primaryText = if (style.isColorOsFluid) IrisTheme.colors.content else MaterialTheme.colorScheme.onSurface
+        val secondaryText = if (style.isColorOsFluid) IrisTheme.colors.contentSecondary else MaterialTheme.colorScheme.onSurfaceVariant
+        val accent = if (style.isColorOsFluid) IrisTheme.colors.accent else MaterialTheme.colorScheme.primary
+
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .navigationBarsPadding()
                 .padding(horizontal = 20.dp)
-                .padding(bottom = 20.dp),
+                .padding(top = 8.dp, bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Row(
@@ -137,19 +130,20 @@ fun UpdateAvailableSheet(
                     Icon(
                         imageVector = Icons.Rounded.NewReleases,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = accent,
                         modifier = Modifier.size(26.dp)
                     )
                     Column {
                         Text(
                             text = "Update Available",
                             style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            color = primaryText
                         )
                         Text(
                             text = release.title,
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = secondaryText
                         )
                     }
                 }
@@ -163,14 +157,14 @@ fun UpdateAvailableSheet(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SemanticBadge(
                     text = release.assetName,
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                    containerColor = if (style.isColorOsFluid) IrisTheme.colors.surfaceElevated else MaterialTheme.colorScheme.surfaceContainerHigh,
+                    contentColor = secondaryText
                 )
                 if (release.assetSizeBytes > 0L) {
                     SemanticBadge(
                         text = formatFileSize(release.assetSizeBytes),
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                        containerColor = accent.copy(alpha = 0.14f),
+                        contentColor = accent
                     )
                 }
             }
@@ -179,34 +173,26 @@ fun UpdateAvailableSheet(
             val rawNotes = release.changelog.ifBlank {
                 "Bug fixes, refinements, and performance improvements."
             }
-            val headingColor = MaterialTheme.colorScheme.onSurface
-            val codeColor = MaterialTheme.colorScheme.primary
-            val formattedNotes = remember(rawNotes, headingColor, codeColor) {
+            val formattedNotes = remember(rawNotes, primaryText, accent) {
                 formatReleaseNotesMarkdown(
                     markdown = rawNotes,
-                    headingColor = headingColor,
-                    codeColor = codeColor
+                    headingColor = primaryText,
+                    codeColor = accent
                 )
             }
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(max = 260.dp)
-                    .clip(RoundedCornerShape(if (style.isColorOsFluid) 20.dp else 14.dp))
-                    .background(
-                        if (style.isColorOsFluid) {
-                            MaterialTheme.colorScheme.surfaceContainerHigh
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainer
-                        }
-                    )
+                    .clip(if (style.isColorOsFluid) IrisTheme.shapes.card else RoundedCornerShape(14.dp))
+                    .background(if (style.isColorOsFluid) IrisTheme.colors.surfaceElevated else MaterialTheme.colorScheme.surfaceContainer)
                     .padding(14.dp)
                     .verticalScroll(rememberScrollState())
             ) {
                 Text(
                     text = formattedNotes,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = primaryText
                 )
             }
 
@@ -220,7 +206,8 @@ fun UpdateAvailableSheet(
                     ) {
                         Text(
                             text = "Downloading APK...",
-                            style = MaterialTheme.typography.labelLarge
+                            style = MaterialTheme.typography.labelLarge,
+                            color = primaryText
                         )
                         Text(
                             text = if (state.totalBytes > 0L) {
@@ -229,12 +216,12 @@ fun UpdateAvailableSheet(
                                 formatFileSize(state.bytesDownloaded)
                             },
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = secondaryText
                         )
                     }
-                    ColorOsAdaptiveProgressBar(
+                    AdaptiveProgressBar(
                         progress = state.progress,
-                        color = MaterialTheme.colorScheme.primary
+                        color = accent
                     )
                 }
             }
@@ -291,51 +278,82 @@ fun UpdateAvailableSheet(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                if (state !is DownloadState.Downloading) {
-                    OutlinedButton(
-                        onClick = onDismiss,
-                        modifier = Modifier
-                            .weight(0.85f)
-                            .colorOsElasticPress()
-                    ) {
-                        Text("Later")
+                if (style.isColorOsFluid) {
+                    if (state !is DownloadState.Downloading) {
+                        IrisSecondaryButton(
+                            text = "Later",
+                            onClick = onDismiss,
+                            modifier = Modifier.weight(0.85f)
+                        )
                     }
-                }
-                when (state) {
-                    is DownloadState.Available -> {
-                        Button(
-                            onClick = { onStartDownload(release) },
-                            modifier = Modifier
-                                .weight(1.4f)
-                                .colorOsElasticPress()
+                    when (state) {
+                        is DownloadState.Available -> {
+                            IrisPrimaryButton(
+                                text = "Download & Install",
+                                onClick = { onStartDownload(release) },
+                                leadingIcon = Icons.Rounded.Download,
+                                modifier = Modifier.weight(1.4f)
+                            )
+                        }
+                        is DownloadState.Downloading -> {
+                            IrisPrimaryButton(
+                                text = "Downloading...",
+                                onClick = {},
+                                enabled = false,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                        is DownloadState.ReadyToInstall -> {
+                            IrisPrimaryButton(
+                                text = "Install Now",
+                                onClick = { tryInstall(state.apkFile) },
+                                leadingIcon = Icons.Rounded.InstallMobile,
+                                modifier = Modifier.weight(1.4f)
+                            )
+                        }
+                        else -> Unit
+                    }
+                } else {
+                    if (state !is DownloadState.Downloading) {
+                        OutlinedButton(
+                            onClick = onDismiss,
+                            modifier = Modifier.weight(0.85f)
                         ) {
-                            Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Download & Install")
+                            Text("Later")
                         }
                     }
-                    is DownloadState.Downloading -> {
-                        Button(
-                            onClick = {},
-                            enabled = false,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("Downloading...")
+                    when (state) {
+                        is DownloadState.Available -> {
+                            Button(
+                                onClick = { onStartDownload(release) },
+                                modifier = Modifier.weight(1.4f)
+                            ) {
+                                Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Download & Install")
+                            }
                         }
-                    }
-                    is DownloadState.ReadyToInstall -> {
-                        Button(
-                            onClick = { tryInstall(state.apkFile) },
-                            modifier = Modifier
-                                .weight(1.4f)
-                                .colorOsElasticPress()
-                        ) {
-                            Icon(Icons.Rounded.InstallMobile, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Install Now")
+                        is DownloadState.Downloading -> {
+                            Button(
+                                onClick = {},
+                                enabled = false,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Downloading...")
+                            }
                         }
+                        is DownloadState.ReadyToInstall -> {
+                            Button(
+                                onClick = { tryInstall(state.apkFile) },
+                                modifier = Modifier.weight(1.4f)
+                            ) {
+                                Icon(Icons.Rounded.InstallMobile, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Install Now")
+                            }
+                        }
+                        else -> Unit
                     }
-                    else -> Unit
                 }
             }
         }

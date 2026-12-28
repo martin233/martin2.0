@@ -16,6 +16,27 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
+import dev.irisui.core.IrisColors
+import dev.irisui.core.irisDarkColors
+import dev.irisui.core.irisLightColors
+import dev.irisui.ui.IrisApp
+
+private fun irisColorsFor(isDark: Boolean, amoledBlack: Boolean): IrisColors {
+    val base = if (isDark) irisDarkColors() else irisLightColors()
+    return if (isDark && amoledBlack) {
+        base.copy(
+            background = Color(0xFF000000),
+            surface = Color(0xFF121214)
+        )
+    } else if (isDark) {
+        base.copy(
+            background = Color(0xFF0A0B0E),
+            surface = Color(0xFF191B1F)
+        )
+    } else {
+        base
+    }
+}
 
 private val ColorOsDarkScheme = darkColorScheme(
     primary = Color(0xFF007AFF),
@@ -246,10 +267,24 @@ fun MartinTheme(
         LocalSemanticColors provides semanticColors,
         LocalIsDarkTheme provides isDark
     ) {
-        MaterialTheme(
-            colorScheme = colorScheme,
-            typography = MartinTypography,
-            content = content
-        )
+        if (settings.uiStyle == UiStyle.COLOR_OS_FLUID) {
+            val irisColors = irisColorsFor(isDark = isDark, amoledBlack = settings.amoledBlack)
+            IrisApp(
+                darkTheme = isDark,
+                colors = irisColors
+            ) {
+                MaterialTheme(
+                    colorScheme = colorScheme,
+                    typography = MartinTypography,
+                    content = content
+                )
+            }
+        } else {
+            MaterialTheme(
+                colorScheme = colorScheme,
+                typography = MartinTypography,
+                content = content
+            )
+        }
     }
 }
