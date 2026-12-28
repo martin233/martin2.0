@@ -5,6 +5,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.chrisbanes.haze.HazeState
 
 enum class NavBarStyle {
     FLOATING_PILL,
@@ -24,7 +25,9 @@ data class AppStyleTokens(
     val cardPadding: Dp,
     val sectionSpacing: Dp,
     val bottomContentPadding: Dp
-)
+) {
+    val isColorOsFluid: Boolean get() = uiStyle == UiStyle.COLOR_OS_FLUID
+}
 
 @Immutable
 data class SemanticColors(
@@ -51,15 +54,15 @@ data class SemanticColors(
 fun appStyleTokensFor(uiStyle: UiStyle): AppStyleTokens = when (uiStyle) {
     UiStyle.COLOR_OS_FLUID -> AppStyleTokens(
         uiStyle = UiStyle.COLOR_OS_FLUID,
-        cardCornerRadius = 22.dp,
-        chipCornerRadius = 14.dp,
-        inputCornerRadius = 14.dp,
+        cardCornerRadius = 26.dp,
+        chipCornerRadius = 18.dp,
+        inputCornerRadius = 16.dp,
         cardBorderWidth = 1.dp,
         cardTonalElevation = 0.dp,
         navBarStyle = NavBarStyle.FLOATING_PILL,
-        cardPadding = 16.dp,
+        cardPadding = 18.dp,
         sectionSpacing = 14.dp,
-        bottomContentPadding = 104.dp
+        bottomContentPadding = 114.dp
     )
     UiStyle.MATERIAL_YOU -> AppStyleTokens(
         uiStyle = UiStyle.MATERIAL_YOU,
@@ -126,3 +129,7 @@ val LocalAppStyle = staticCompositionLocalOf {
 val LocalSemanticColors = staticCompositionLocalOf {
     semanticColorsFor(isDark = true)
 }
+
+val LocalIsDarkTheme = staticCompositionLocalOf { true }
+
+val LocalHazeState = staticCompositionLocalOf<HazeState?> { null }

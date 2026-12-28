@@ -1,0 +1,35 @@
+# Changelog
+
+All notable changes to **Martin 2.0** (`com.martin.fitness`) are documented in this file.
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [1.1.0] - 2026-12-28
+
+### Added
+- **OPPO ColorOS 17 "Living Flow" / Liquid Acrylic UI Overhaul (`COLOR_OS_FLUID` preset):**
+  - Integrated `dev.chrisbanes.haze:haze:1.5.1` and `haze-materials:1.5.1` with `Modifier.hazeSource` across all 4 tabs and `HazeProgressive.verticalGradient` progressive blur on the top header and bottom scrim.
+  - Rebuilt the floating bottom bar into a **ColorOS 17 Global Floating Island** with frosted glass blur (`28.dp`), 1.dp **Contour Glow** gradient rim, spring-animated sliding inner glass capsule (`dampingRatio = 0.72f`, `stiffness = 380f`), and horizontal swipe gesture to switch tabs.
+  - Added `Modifier.colorOsElasticPress()` (`0.965f` press compression with `Spring.DampingRatioMediumBouncy` rebound and touch-centered **Luminous Touch** radial glow burst) and Contour Glow top-rim highlights across cards, active timer, and bottom sheets.
+  - Replaced the fixed top bar in `COLOR_OS_FLUID` with a **Collapsing Large-Title Header** (`30.sp` bold shrinking smoothly into a frosted top bar with glass pill Week and Theme actions).
+  - Upgraded the active Rest Timer in `COLOR_OS_FLUID` into a **ColorOS Live Alert-style dark glossy capsule** with a luminous progress glow bar.
+  - Refined Liquid Acrylic surfaces (`#FFFFFF` on `#F2F4F7` light; `#1A1C20` on `#0A0B0E` dark; `#121214` on `#000000` in AMOLED Pure Black), `26.dp` card corners, `18.dp` inner padding, `14.dp` spacing, oversized ColorOS pill switches, luminous rounded set check-offs, capsule steppers, and rounded progress bars (leaving `MATERIAL_YOU` and `STEALTH_GYM` untouched).
+- **In-App GitHub Releases Auto-Updater:**
+  - Added `AppUpdater`, `VersionComparator` (SemVer parser/comparator), `GitHubReleaseParser`, `UpdatePreferences`, and `ApkInstaller` with `FileProvider` (`res/xml/file_paths.xml`) and `INTERNET` / `REQUEST_INSTALL_PACKAGES` permissions.
+  - Supports both public and private GitHub repositories via an optional masked **GitHub Read-Only Token** stored in DataStore, explicitly stripping `Authorization` headers across cross-host S3 redirects.
+  - Added `UpdateAvailableSheet` modal with release notes, APK size, live download progress bar, and Android 15 `ACTION_MANAGE_UNKNOWN_APP_SOURCES` permission handoff, plus an **App Updates** card in `Plan & Cues` and a 12-hour-throttled silent launch check.
+- **Expanded Unit Tests & R8 Rules:**
+  - Added `VersionComparatorTest` (SemVer edge cases + GitHub Release JSON parsing) and `appStyleTokens_applyColorOs17LivingFlowWithoutTouchingOtherPresets` in `TrainingCalculatorsTest` (`13 / 13` passing JUnit tests).
+  - Added R8 keep rules for `com.martin.fitness.data.update.**` `@Serializable` DTOs.
+
+### Changed
+- Bumped Android version metadata to `versionCode = 2` and `versionName = "1.1.0"`, with `GITHUB_REPO_OWNER` and `GITHUB_REPO_NAME` injected into `BuildConfig`.
+- Added comprehensive project documentation in `README.md` and release history in `CHANGELOG.md`.
+
+## [1.0.0] - 2026-12-28
+
+### Added
+- Initial native offline-first **Martin 2.0** Android app (`com.martin.fitness`) with Kotlin, Jetpack Compose (Material 3), Room Database, Hilt (KSP), Jetpack DataStore, and MVVM + StateFlow.
+- Live-switchable 3-preset theme engine (`ColorOS Fluid`, `Material You`, `Stealth Gym`) with `System / Dark / Light` mode, `AMOLED Pure Black` override, and locked contrast-safe semantic colors.
+- Pre-seeded 7-day / 7-week hypertrophy & conditioning mesocycle (**99 weekly lifting sets**, 15 muscle groups all within optimal Min/Max bounds, 5 ★ Top-Set anchors with `-15%` nearest-`2.5 kg` back-off auto-calculator, 8 `[Partials W5–6]` isolations, and W7 deload scaling).
+- 4-tab gym UX (`Today`, `Cardio & Plyo`, `PRs & Volume`, `Plan & Cues`) featuring one-handed `-2.5/+2.5 kg` and `-1/+1 rep` quick-steppers, 1-tap **Fill Last Week**, Exercise History bottom sheet with 1RM trend sparkline, automatic Epley 1RM `PR` badges, Wed Plyo `ta-dam STOP` red alert gate, drift-free foreground chronometer `RestTimerService`, 5-Anchor Compose `Canvas` chart, 15-Muscle audit, 12-week skip-proof body log, `Keep Screen Awake` toggle, and SAF JSON Backup Export/Import.
+- Athletic obsidian/emerald Adaptive Icon (with monochrome themed layer), Android 12+ `core-splashscreen`, and R8-minified release packaging.

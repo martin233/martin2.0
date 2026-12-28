@@ -33,7 +33,10 @@ import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Upload
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -52,6 +55,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -62,20 +66,29 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.martin.fitness.BuildConfig
 import com.martin.fitness.data.local.ExercisePlanEntity
+import com.martin.fitness.data.update.DownloadState
 import com.martin.fitness.domain.DefaultProgramSeed
 import com.martin.fitness.domain.MuscleGroup
 import com.martin.fitness.ui.components.MartinCard
 import com.martin.fitness.ui.components.SemanticBadge
 import com.martin.fitness.ui.components.adaptiveBottomContentPadding
+import com.martin.fitness.ui.components.adaptiveTopContentPadding
+import com.martin.fitness.ui.theme.ColorOsAdaptiveSwitch
 import com.martin.fitness.ui.theme.DarkMode
 import com.martin.fitness.ui.theme.LocalAppStyle
+import com.martin.fitness.ui.theme.LocalHazeState
 import com.martin.fitness.ui.theme.LocalSemanticColors
 import com.martin.fitness.ui.theme.ThemeSettings
 import com.martin.fitness.ui.theme.UiStyle
+import com.martin.fitness.ui.theme.colorOsElasticPress
+import dev.chrisbanes.haze.hazeSource
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -84,6 +97,7 @@ fun PlanCuesScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val style = LocalAppStyle.current
+    val hazeState = LocalHazeState.current
     val semantics = LocalSemanticColors.current
 
     var selectedDayFilter by remember { mutableStateOf(0) } // 0 = All
@@ -107,12 +121,20 @@ fun PlanCuesScreen(
         else state.exercises.filter { it.dayOfWeek == selectedDayFilter }
     }
 
+    val listModifier = if (hazeState != null && style.isColorOsFluid) {
+        Modifier
+            .fillMaxSize()
+            .hazeSource(state = hazeState)
+    } else {
+        Modifier.fillMaxSize()
+    }
+
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = listModifier,
         contentPadding = PaddingValues(
             start = 16.dp,
             end = 16.dp,
-            top = 8.dp,
+            top = adaptiveTopContentPadding(),
             bottom = adaptiveBottomContentPadding()
         ),
         verticalArrangement = Arrangement.spacedBy(style.sectionSpacing)
@@ -222,6 +244,16 @@ fun PlanCuesScreen(
                     Text("Restore Default 99-Set Split")
                 }
             }
+        }
+
+        // Section 2.5: App Updates (GitHub Releases Auto-Updater)
+        item(key = "app_updates") {
+            AppUpdatesCard(
+                savedToken = state.githubToken,
+                downloadState = state.downloadState,
+                onSaveToken = viewModel::saveGithubToken,
+                onCheckForUpdates = viewModel::checkForUpdates
+            )
         }
 
         // Section 3: Program & Biomechanical Setup Cues Header + Day Filter
@@ -390,7 +422,7 @@ private fun AppearanceSectionCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            Switch(
+            ColorOsAdaptiveSwitch(
                 checked = settings.amoledBlack,
                 onCheckedChange = onToggleAmoled
             )
@@ -416,7 +448,7 @@ private fun AppearanceSectionCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            Switch(
+            ColorOsAdaptiveSwitch(
                 checked = settings.keepScreenAwake,
                 onCheckedChange = onToggleKeepScreenAwake
             )
@@ -431,7 +463,7 @@ private fun VisualThemePresetCard(
     onClick: () -> Unit
 ) {
     val (bg, card, accent, radius) = when (preset) {
-        UiStyle.COLOR_OS_FLUID -> PresetVisual(Color(0xFF0B0D10), Color(0xFF16181D), Color(0xFF0A84FF), 22.dp)
+        UiStyle.COLOR_OS_FLUID -> PresetVisual(Color(0xFF0A0B0E), Color(0xFF1A1C20), Color(0xFF0A84FF), 26.dp)
         UiStyle.MATERIAL_YOU -> PresetVisual(Color(0xFF111318), Color(0xFF1E2128), Color(0xFFA8C7FA), 16.dp)
         UiStyle.STEALTH_GYM -> PresetVisual(Color(0xFF0F172A), Color(0xFF1E293B), Color(0xFF145346), 12.dp)
     }
@@ -440,13 +472,13 @@ private fun VisualThemePresetCard(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .border(if (selected) 2.dp else 1.dp, borderColor, RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(18.dp))
+            .border(if (selected) 2.dp else 1.dp, borderColor, RoundedCornerShape(18.dp))
             .background(
                 if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.28f)
                 else MaterialTheme.colorScheme.surfaceContainerLow
             )
-            .clickable(onClick = onClick)
+            .colorOsElasticPress(onClick = onClick)
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -517,6 +549,146 @@ private data class PresetVisual(
     val accent: Color,
     val radius: androidx.compose.ui.unit.Dp
 )
+
+@Composable
+private fun AppUpdatesCard(
+    savedToken: String,
+    downloadState: DownloadState,
+    onSaveToken: (String) -> Unit,
+    onCheckForUpdates: () -> Unit
+) {
+    val semantics = LocalSemanticColors.current
+    val style = LocalAppStyle.current
+    var tokenInput by remember { mutableStateOf(savedToken) }
+    var showToken by remember { mutableStateOf(false) }
+
+    LaunchedEffect(savedToken) {
+        if (tokenInput != savedToken) {
+            tokenInput = savedToken
+        }
+    }
+
+    MartinCard {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "App Updates",
+                    style = MaterialTheme.typography.titleLarge
+                )
+                Text(
+                    text = "Current: v${BuildConfig.VERSION_NAME} • ${BuildConfig.GITHUB_REPO_OWNER}/${BuildConfig.GITHUB_REPO_NAME}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            when (downloadState) {
+                DownloadState.Checking -> SemanticBadge(
+                    text = "Checking...",
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+                DownloadState.UpToDate -> SemanticBadge(
+                    text = "Up to date",
+                    containerColor = semantics.optimalGreenContainer,
+                    contentColor = semantics.optimalGreenOnContainer
+                )
+                is DownloadState.Available -> SemanticBadge(
+                    text = "${downloadState.release.tagName} Ready",
+                    containerColor = semantics.topSetAmberContainer,
+                    contentColor = semantics.topSetAmberOnContainer
+                )
+                is DownloadState.Downloading -> SemanticBadge(
+                    text = "${(downloadState.progress * 100).toInt()}%",
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+                is DownloadState.ReadyToInstall -> SemanticBadge(
+                    text = "Ready to Install",
+                    containerColor = semantics.optimalGreenContainer,
+                    contentColor = semantics.optimalGreenOnContainer
+                )
+                else -> SemanticBadge(
+                    text = "v${BuildConfig.VERSION_NAME}",
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        if (downloadState is DownloadState.Error) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = downloadState.message,
+                style = MaterialTheme.typography.bodySmall,
+                color = semantics.sprintRose
+            )
+        }
+
+        Spacer(Modifier.height(12.dp))
+        Button(
+            onClick = onCheckForUpdates,
+            enabled = downloadState !is DownloadState.Checking && downloadState !is DownloadState.Downloading,
+            modifier = Modifier
+                .fillMaxWidth()
+                .colorOsElasticPress()
+        ) {
+            Icon(Icons.Rounded.SystemUpdate, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(if (downloadState is DownloadState.Checking) "Checking GitHub Releases..." else "Check for Updates")
+        }
+
+        Spacer(Modifier.height(12.dp))
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+        Spacer(Modifier.height(10.dp))
+
+        OutlinedTextField(
+            value = tokenInput,
+            onValueChange = { tokenInput = it },
+            label = { Text("GitHub Read-Only Token (Optional)") },
+            placeholder = { Text("github_pat_...") },
+            singleLine = true,
+            shape = RoundedCornerShape(style.inputCornerRadius),
+            visualTransformation = if (showToken) VisualTransformation.None else PasswordVisualTransformation(),
+            trailingIcon = {
+                IconButton(onClick = { showToken = !showToken }) {
+                    Icon(
+                        imageVector = if (showToken) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                        contentDescription = if (showToken) "Hide token" else "Show token"
+                    )
+                }
+            },
+            supportingText = {
+                Text("Required only for private repo — Fine-Grained PAT with Contents: Read-only")
+            },
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        Spacer(Modifier.height(6.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End
+        ) {
+            if (savedToken.isNotBlank()) {
+                TextButton(onClick = {
+                    tokenInput = ""
+                    onSaveToken("")
+                }) {
+                    Text("Clear")
+                }
+            }
+            FilledTonalButton(
+                onClick = { onSaveToken(tokenInput) },
+                enabled = tokenInput.trim() != savedToken
+            ) {
+                Text("Save Token")
+            }
+        }
+    }
+}
 
 @Composable
 private fun ExerciseCueCard(

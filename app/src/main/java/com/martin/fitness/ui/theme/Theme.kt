@@ -20,7 +20,7 @@ import androidx.core.view.WindowCompat
 private val ColorOsDarkScheme = darkColorScheme(
     primary = Color(0xFF0A84FF),
     onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFF082E58),
+    primaryContainer = Color(0xFF0A2E57),
     onPrimaryContainer = Color(0xFFD6EAFF),
     secondary = Color(0xFF10B981),
     onSecondary = Color(0xFF032117),
@@ -28,19 +28,19 @@ private val ColorOsDarkScheme = darkColorScheme(
     onSecondaryContainer = Color(0xFFA7F3D0),
     tertiary = Color(0xFF7C3AED),
     onTertiary = Color(0xFFFFFFFF),
-    background = Color(0xFF0B0D10),
+    background = Color(0xFF0A0B0E),
     onBackground = Color(0xFFF5F7FA),
-    surface = Color(0xFF0B0D10),
+    surface = Color(0xFF0A0B0E),
     onSurface = Color(0xFFF5F7FA),
-    surfaceVariant = Color(0xFF16181D),
-    onSurfaceVariant = Color(0xFFA1A7B3),
-    surfaceContainerLowest = Color(0xFF07090C),
-    surfaceContainerLow = Color(0xFF111318),
-    surfaceContainer = Color(0xFF16181D),
-    surfaceContainerHigh = Color(0xFF1E2128),
-    surfaceContainerHighest = Color(0xFF272B34),
-    outline = Color(0xFF2E333D),
-    outlineVariant = Color(0xFF232730),
+    surfaceVariant = Color(0xFF1A1C20),
+    onSurfaceVariant = Color(0xFFA3AAB7),
+    surfaceContainerLowest = Color(0xFF07080A),
+    surfaceContainerLow = Color(0xFF131519),
+    surfaceContainer = Color(0xFF1A1C20),
+    surfaceContainerHigh = Color(0xFF23262C),
+    surfaceContainerHighest = Color(0xFF2D3139),
+    outline = Color(0xFF343944),
+    outlineVariant = Color(0xFF262A33),
     error = Color(0xFFDC2626),
     onError = Color(0xFFFFFFFF)
 )
@@ -56,19 +56,19 @@ private val ColorOsLightScheme = lightColorScheme(
     onSecondaryContainer = Color(0xFF064E3B),
     tertiary = Color(0xFF7C3AED),
     onTertiary = Color(0xFFFFFFFF),
-    background = Color(0xFFF6F7F9),
+    background = Color(0xFFF2F4F7),
     onBackground = Color(0xFF101319),
-    surface = Color(0xFFF6F7F9),
+    surface = Color(0xFFF2F4F7),
     onSurface = Color(0xFF101319),
     surfaceVariant = Color(0xFFFFFFFF),
     onSurfaceVariant = Color(0xFF5A6372),
     surfaceContainerLowest = Color(0xFFFFFFFF),
-    surfaceContainerLow = Color(0xFFFAFBFC),
+    surfaceContainerLow = Color(0xFFF7F9FB),
     surfaceContainer = Color(0xFFFFFFFF),
-    surfaceContainerHigh = Color(0xFFEEF1F6),
-    surfaceContainerHighest = Color(0xFFE3E8F0),
-    outline = Color(0xFFD0D6E0),
-    outlineVariant = Color(0xFFE2E6EE),
+    surfaceContainerHigh = Color(0xFFE9EDF3),
+    surfaceContainerHighest = Color(0xFFDEE4EC),
+    outline = Color(0xFFCBD2DD),
+    outlineVariant = Color(0xFFE1E6EE),
     error = Color(0xFFDC2626),
     onError = Color(0xFFFFFFFF)
 )
@@ -243,7 +243,8 @@ fun MartinTheme(
 
     CompositionLocalProvider(
         LocalAppStyle provides styleTokens,
-        LocalSemanticColors provides semanticColors
+        LocalSemanticColors provides semanticColors,
+        LocalIsDarkTheme provides isDark
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

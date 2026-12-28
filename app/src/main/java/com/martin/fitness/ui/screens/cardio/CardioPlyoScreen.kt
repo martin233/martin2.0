@@ -58,8 +58,14 @@ import com.martin.fitness.ui.components.MartinCard
 import com.martin.fitness.ui.components.SemanticBadge
 import com.martin.fitness.ui.components.WeekWaveBanner
 import com.martin.fitness.ui.components.adaptiveBottomContentPadding
+import com.martin.fitness.ui.components.adaptiveTopContentPadding
+import com.martin.fitness.ui.theme.ColorOsAdaptiveSetCheck
+import com.martin.fitness.ui.theme.ColorOsAdaptiveSwitch
 import com.martin.fitness.ui.theme.LocalAppStyle
+import com.martin.fitness.ui.theme.LocalHazeState
 import com.martin.fitness.ui.theme.LocalSemanticColors
+import com.martin.fitness.ui.theme.colorOsElasticPress
+import dev.chrisbanes.haze.hazeSource
 
 @Composable
 fun CardioPlyoScreen(
@@ -67,13 +73,22 @@ fun CardioPlyoScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val style = LocalAppStyle.current
+    val hazeState = LocalHazeState.current
+
+    val listModifier = if (hazeState != null && style.isColorOsFluid) {
+        Modifier
+            .fillMaxSize()
+            .hazeSource(state = hazeState)
+    } else {
+        Modifier.fillMaxSize()
+    }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = listModifier,
         contentPadding = PaddingValues(
             start = 16.dp,
             end = 16.dp,
-            top = 8.dp,
+            top = adaptiveTopContentPadding(),
             bottom = adaptiveBottomContentPadding()
         ),
         verticalArrangement = Arrangement.spacedBy(style.sectionSpacing)
@@ -146,7 +161,7 @@ private fun SprintsLogCard(
                     )
                 }
             }
-            Checkbox(
+            ColorOsAdaptiveSetCheck(
                 checked = entry.isCompleted,
                 onCheckedChange = { checked ->
                     haptics.performHapticFeedback(
@@ -443,16 +458,19 @@ private fun PlyoPrimerLogCard(
                         .clip(RoundedCornerShape(10.dp))
                         .background(bg)
                         .border(if (selected) 1.5.dp else 1.dp, border, RoundedCornerShape(10.dp))
-                        .clickable {
-                            haptics.performHapticFeedback(
-                                if (symmetry == LandingSymmetry.TA_DAM_STOP) {
-                                    HapticFeedbackType.LongPress
-                                } else {
-                                    HapticFeedbackType.TextHandleMove
-                                }
-                            )
-                            onUpdate(entry.copy(landingSymmetry = symmetry))
-                        }
+                        .colorOsElasticPress(
+                            glowColor = if (symmetry == LandingSymmetry.TA_DAM_STOP) semantics.sprintRose else MaterialTheme.colorScheme.primary,
+                            onClick = {
+                                haptics.performHapticFeedback(
+                                    if (symmetry == LandingSymmetry.TA_DAM_STOP) {
+                                        HapticFeedbackType.LongPress
+                                    } else {
+                                        HapticFeedbackType.TextHandleMove
+                                    }
+                                )
+                                onUpdate(entry.copy(landingSymmetry = symmetry))
+                            }
+                        )
                         .padding(horizontal = 8.dp, vertical = 10.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
@@ -588,7 +606,7 @@ private fun Zone2LogCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            Switch(
+            ColorOsAdaptiveSwitch(
                 checked = entry.strictNasal,
                 onCheckedChange = { onUpdate(entry.copy(strictNasal = it)) }
             )

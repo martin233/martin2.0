@@ -45,14 +45,18 @@ class MainActivity : ComponentActivity() {
         setContent {
             val themeSettings by mainViewModel.themeSettings.collectAsStateWithLifecycle()
             val activeWeek by mainViewModel.activeWeek.collectAsStateWithLifecycle()
+            val updateDownloadState by mainViewModel.downloadState.collectAsStateWithLifecycle()
 
             MartinTheme(settings = themeSettings) {
                 MartinApp(
                     themeSettings = themeSettings,
                     activeWeek = activeWeek,
+                    updateDownloadState = updateDownloadState,
                     onSelectUiStyle = mainViewModel::setUiStyle,
                     onSelectDarkMode = mainViewModel::setDarkMode,
-                    onToggleAmoled = mainViewModel::setAmoledBlack
+                    onToggleAmoled = mainViewModel::setAmoledBlack,
+                    onStartUpdateDownload = mainViewModel::startUpdateDownload,
+                    onDismissUpdatePrompt = mainViewModel::dismissUpdatePrompt
                 )
             }
         }

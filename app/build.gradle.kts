@@ -1,3 +1,5 @@
+import java.io.File
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -7,6 +9,25 @@ plugins {
     id("com.google.dagger.hilt.android")
 }
 
+fun resolveGitHubRepoCoordinates(projectRoot: File): Pair<String, String> {
+    val defaultOwner = "martin233"
+    val defaultRepo = "martin2.0"
+    val remoteUrl = runCatching {
+        val proc = ProcessBuilder("git", "remote", "get-url", "origin")
+            .directory(projectRoot)
+            .redirectErrorStream(true)
+            .start()
+        val output = proc.inputStream.bufferedReader().readText().trim()
+        if (proc.waitFor() == 0 && output.isNotBlank()) output else null
+    }.getOrNull() ?: return defaultOwner to defaultRepo
+
+    val regex = Regex("""github\.com[:/]([^/]+)/([^/]+?)(?:\.git)?$""")
+    val match = regex.find(remoteUrl) ?: return defaultOwner to defaultRepo
+    return match.groupValues[1] to match.groupValues[2]
+}
+
+val (githubRepoOwner, githubRepoName) = resolveGitHubRepoCoordinates(rootDir)
+
 android {
     namespace = "com.martin.fitness"
     compileSdk = 35
@@ -15,8 +36,11 @@ android {
         applicationId = "com.martin.fitness"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "2.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
+
+        buildConfigField("String", "GITHUB_REPO_OWNER", "\"$githubRepoOwner\"")
+        buildConfigField("String", "GITHUB_REPO_NAME", "\"$githubRepoName\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -47,6 +71,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     packaging {
@@ -74,6 +99,8 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
+    implementation("dev.chrisbanes.haze:haze:1.5.1")
+    implementation("dev.chrisbanes.haze:haze-materials:1.5.1")
     debugImplementation("androidx.compose.ui:ui-tooling")
 
     implementation("androidx.room:room-runtime:2.6.1")

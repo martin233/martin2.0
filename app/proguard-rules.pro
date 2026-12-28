@@ -18,6 +18,7 @@
 
 # Keep all @Serializable classes, generated $$serializer classes, and Companion objects
 -keep,includedescriptorclasses class com.martin.fitness.data.backup.** { *; }
+-keep,includedescriptorclasses class com.martin.fitness.data.update.** { *; }
 -keep,includedescriptorclasses class com.martin.fitness.data.local.** { *; }
 -keep,includedescriptorclasses class com.martin.fitness.domain.** { *; }
 -keep,includedescriptorclasses class com.martin.fitness.ui.theme.ThemeSettings { *; }

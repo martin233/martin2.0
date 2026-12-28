@@ -3,6 +3,9 @@ package com.martin.fitness.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.martin.fitness.data.repository.FitnessRepository
+import com.martin.fitness.data.update.AppUpdateRelease
+import com.martin.fitness.data.update.AppUpdater
+import com.martin.fitness.data.update.DownloadState
 import com.martin.fitness.ui.theme.DarkMode
 import com.martin.fitness.ui.theme.ThemePreferences
 import com.martin.fitness.ui.theme.ThemeSettings
@@ -18,13 +21,30 @@ import javax.inject.Inject
 @HiltViewModel
 class MainViewModel @Inject constructor(
     private val repository: FitnessRepository,
-    private val themePreferences: ThemePreferences
+    private val themePreferences: ThemePreferences,
+    private val appUpdater: AppUpdater
 ) : ViewModel() {
 
     init {
         viewModelScope.launch {
             repository.ensureSeeded()
         }
+        // Silent, 12-hour-throttled update check on launch (never blocks offline gym use)
+        viewModelScope.launch {
+            appUpdater.checkForUpdates(silent = true)
+        }
+    }
+
+    val downloadState: StateFlow<DownloadState> = appUpdater.downloadState
+
+    fun startUpdateDownload(release: AppUpdateRelease) {
+        viewModelScope.launch {
+            appUpdater.downloadUpdate(release)
+        }
+    }
+
+    fun dismissUpdatePrompt() {
+        appUpdater.dismissUpdatePrompt()
     }
 
     val themeSettings: StateFlow<ThemeSettings> = themePreferences.themeSettingsFlow

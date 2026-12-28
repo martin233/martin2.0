@@ -1,9 +1,13 @@
 package com.martin.fitness
 
+import androidx.compose.ui.unit.dp
 import com.martin.fitness.domain.HistoricalSetPoint
 import com.martin.fitness.domain.PlyoContactStatus
 import com.martin.fitness.domain.TrainingCalculators
 import com.martin.fitness.domain.WeeklyWeightPoint
+import com.martin.fitness.ui.theme.NavBarStyle
+import com.martin.fitness.ui.theme.UiStyle
+import com.martin.fitness.ui.theme.appStyleTokensFor
 import com.martin.fitness.ui.timer.RestTimerClockMath
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -180,5 +184,27 @@ class TrainingCalculatorsTest {
         // 7. Invalid current inputs -> false
         assertFalse(TrainingCalculators.isNewPr(0.0, 8, history))
         assertFalse(TrainingCalculators.isNewPr(105.0, 0, history))
+    }
+
+    @Test
+    fun appStyleTokens_applyColorOs17LivingFlowWithoutTouchingOtherPresets() {
+        val colorOs = appStyleTokensFor(UiStyle.COLOR_OS_FLUID)
+        assertTrue(colorOs.isColorOsFluid)
+        assertEquals(26.dp, colorOs.cardCornerRadius)
+        assertEquals(18.dp, colorOs.cardPadding)
+        assertEquals(14.dp, colorOs.sectionSpacing)
+        assertEquals(NavBarStyle.FLOATING_PILL, colorOs.navBarStyle)
+
+        val materialYou = appStyleTokensFor(UiStyle.MATERIAL_YOU)
+        assertFalse(materialYou.isColorOsFluid)
+        assertEquals(16.dp, materialYou.cardCornerRadius)
+        assertEquals(0.dp, materialYou.cardBorderWidth)
+        assertEquals(NavBarStyle.MATERIAL_STANDARD, materialYou.navBarStyle)
+
+        val stealthGym = appStyleTokensFor(UiStyle.STEALTH_GYM)
+        assertFalse(stealthGym.isColorOsFluid)
+        assertEquals(12.dp, stealthGym.cardCornerRadius)
+        assertEquals(1.dp, stealthGym.cardBorderWidth)
+        assertEquals(NavBarStyle.STEALTH_COMPACT, stealthGym.navBarStyle)
     }
 }

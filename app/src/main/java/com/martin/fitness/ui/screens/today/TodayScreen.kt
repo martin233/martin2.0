@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -65,8 +66,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -88,9 +91,17 @@ import com.martin.fitness.ui.components.MartinCard
 import com.martin.fitness.ui.components.SemanticBadge
 import com.martin.fitness.ui.components.WeekWaveBanner
 import com.martin.fitness.ui.components.adaptiveBottomContentPadding
+import com.martin.fitness.ui.components.adaptiveTopContentPadding
+import com.martin.fitness.ui.theme.ColorOsAdaptiveSetCheck
+import com.martin.fitness.ui.theme.ColorOsAdaptiveSwitch
 import com.martin.fitness.ui.theme.LocalAppStyle
+import com.martin.fitness.ui.theme.LocalHazeState
+import com.martin.fitness.ui.theme.LocalIsDarkTheme
 import com.martin.fitness.ui.theme.LocalSemanticColors
+import com.martin.fitness.ui.theme.colorOsElasticPress
+import com.martin.fitness.ui.theme.contourGlowBrush
 import com.martin.fitness.ui.timer.RestTimerState
+import dev.chrisbanes.haze.hazeSource
 
 @Composable
 fun TodayScreen(
@@ -101,6 +112,8 @@ fun TodayScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val historySheetState by viewModel.historySheetState.collectAsStateWithLifecycle()
     val style = LocalAppStyle.current
+    val isDark = LocalIsDarkTheme.current
+    val hazeState = LocalHazeState.current
     val dayMeta = DefaultProgramSeed.dayMeta(state.selectedDayOfWeek)
     val waveSpec = TrainingCalculators.weekWaveSpec(state.activeWeek)
     val view = LocalView.current
@@ -120,12 +133,20 @@ fun TodayScreen(
     val plyoCards = state.cardioEntries.filter { it.sessionType == CardioSessionType.PLYO_PRIMER }
     val nonPlyoCardio = state.cardioEntries.filter { it.sessionType != CardioSessionType.PLYO_PRIMER }
 
+    val listModifier = if (hazeState != null && style.isColorOsFluid) {
+        Modifier
+            .fillMaxSize()
+            .hazeSource(state = hazeState)
+    } else {
+        Modifier.fillMaxSize()
+    }
+
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = listModifier,
         contentPadding = PaddingValues(
             start = 16.dp,
             end = 16.dp,
-            top = 8.dp,
+            top = adaptiveTopContentPadding(),
             bottom = adaptiveBottomContentPadding()
         ),
         verticalArrangement = Arrangement.spacedBy(style.sectionSpacing)
@@ -140,16 +161,47 @@ fun TodayScreen(
             ) {
                 DefaultProgramSeed.daySchedules.forEach { schedule ->
                     val selected = schedule.dayOfWeek == state.selectedDayOfWeek
-                    FilterChip(
-                        selected = selected,
-                        onClick = { viewModel.selectDay(schedule.dayOfWeek) },
-                        label = {
+                    if (style.isColorOsFluid) {
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(
+                                    if (selected) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.surfaceContainer
+                                )
+                                .border(
+                                    width = 1.dp,
+                                    brush = contourGlowBrush(
+                                        isDark = isDark,
+                                        accentColor = if (selected) MaterialTheme.colorScheme.primary else Color.Unspecified
+                                    ),
+                                    shape = CircleShape
+                                )
+                                .colorOsElasticPress(
+                                    glowColor = if (selected) Color.White else MaterialTheme.colorScheme.primary,
+                                    onClick = { viewModel.selectDay(schedule.dayOfWeek) }
+                                )
+                                .padding(horizontal = 14.dp, vertical = 9.dp)
+                        ) {
                             Text(
                                 text = "${schedule.shortLabel} • ${schedule.splitTitle}",
-                                style = MaterialTheme.typography.labelMedium
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
                             )
                         }
-                    )
+                    } else {
+                        FilterChip(
+                            selected = selected,
+                            onClick = { viewModel.selectDay(schedule.dayOfWeek) },
+                            label = {
+                                Text(
+                                    text = "${schedule.shortLabel} • ${schedule.splitTitle}",
+                                    style = MaterialTheme.typography.labelMedium
+                                )
+                            }
+                        )
+                    }
                 }
             }
         }
@@ -282,9 +334,147 @@ private fun InlineRestTimerCard(
     onDismiss: () -> Unit
 ) {
     val semantics = LocalSemanticColors.current
+    val style = LocalAppStyle.current
     val mins = timer.remainingSeconds / 60
     val secs = timer.remainingSeconds % 60
     val formatted = String.format(java.util.Locale.US, "%d:%02d", mins, secs)
+
+    if (style.isColorOsFluid) {
+        // ColorOS 17 Live Alert-style dark glossy capsule with luminous progress glow
+        val capsuleShape = RoundedCornerShape(30.dp)
+        val glowAccent = if (timer.finishedAlert) semantics.optimalGreen else MaterialTheme.colorScheme.primary
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .shadow(
+                    elevation = 16.dp,
+                    shape = capsuleShape,
+                    ambientColor = glowAccent.copy(alpha = 0.25f),
+                    spotColor = glowAccent.copy(alpha = 0.35f)
+                )
+                .clip(capsuleShape)
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(Color(0xFF171A21), Color(0xFF0C0E12))
+                    )
+                )
+                .border(
+                    width = 1.dp,
+                    brush = contourGlowBrush(isDark = true, accentColor = glowAccent, intensity = 1.25f),
+                    shape = capsuleShape
+                )
+                .padding(horizontal = 18.dp, vertical = 14.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(glowAccent.copy(alpha = 0.22f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = if (timer.finishedAlert) Icons.Rounded.CheckCircle else Icons.Rounded.Timer,
+                                contentDescription = "Rest timer",
+                                tint = glowAccent,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = if (timer.finishedAlert) "Rest Complete" else formatted,
+                                style = MaterialTheme.typography.titleLarge,
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = timer.exerciseName.ifBlank { "Live Rest Alert" },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color(0xFFA6B0C0),
+                                maxLines = 1
+                            )
+                        }
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.10f))
+                            .colorOsElasticPress(glowColor = Color.White, onClick = onDismiss),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            Icons.Rounded.Close,
+                            contentDescription = "Dismiss timer",
+                            tint = Color.White,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+
+                // Luminous progress glow bar
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(6.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.12f))
+                ) {
+                    val fraction = if (timer.finishedAlert) 1f else timer.progress
+                    if (fraction > 0.01f) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(fraction)
+                                .height(6.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    Brush.horizontalGradient(
+                                        colors = listOf(glowAccent.copy(alpha = 0.7f), glowAccent, Color.White.copy(alpha = 0.9f))
+                                    )
+                                )
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    LiveAlertActionPill(
+                        label = "-15s",
+                        accent = glowAccent,
+                        onClick = { onAdjust(-15) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    LiveAlertActionPill(
+                        label = if (timer.isPaused) "Resume" else "Pause",
+                        accent = glowAccent,
+                        filled = true,
+                        onClick = onTogglePause,
+                        modifier = Modifier.weight(1.2f)
+                    )
+                    LiveAlertActionPill(
+                        label = "+15s",
+                        accent = glowAccent,
+                        onClick = { onAdjust(15) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+        return
+    }
 
     MartinCard(
         containerColor = if (timer.finishedAlert) {
@@ -371,6 +561,36 @@ private fun InlineRestTimerCard(
                 Text("+15s")
             }
         }
+    }
+}
+
+@Composable
+private fun LiveAlertActionPill(
+    label: String,
+    accent: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    filled: Boolean = false
+) {
+    Box(
+        modifier = modifier
+            .height(34.dp)
+            .clip(CircleShape)
+            .background(if (filled) accent.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.09f))
+            .border(
+                width = 0.8.dp,
+                brush = contourGlowBrush(isDark = true, accentColor = if (filled) accent else Color.Unspecified),
+                shape = CircleShape
+            )
+            .colorOsElasticPress(glowColor = accent, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = Color.White,
+            fontWeight = FontWeight.SemiBold
+        )
     }
 }
 
@@ -599,7 +819,9 @@ private fun SetInputRow(
     onUpdate: (Double?, Int?, Double?, Boolean, Boolean) -> Unit
 ) {
     val semantics = LocalSemanticColors.current
+    val style = LocalAppStyle.current
     val haptics = LocalHapticFeedback.current
+    val inputShape = RoundedCornerShape(style.inputCornerRadius)
     var weightText by remember(row.setNumber) {
         mutableStateOf(row.weightKg?.let { TrainingCalculators.formatWeight(it) } ?: "")
     }
@@ -719,6 +941,7 @@ private fun SetInputRow(
                 },
                 placeholder = { Text(weightPlaceholder, style = MaterialTheme.typography.bodySmall) },
                 singleLine = true,
+                shape = inputShape,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 textStyle = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.weight(1.3f)
@@ -738,6 +961,7 @@ private fun SetInputRow(
                 },
                 placeholder = { Text("Reps", style = MaterialTheme.typography.bodySmall) },
                 singleLine = true,
+                shape = inputShape,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 textStyle = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.weight(1f)
@@ -757,11 +981,12 @@ private fun SetInputRow(
                 },
                 placeholder = { Text("RIR", style = MaterialTheme.typography.bodySmall) },
                 singleLine = true,
+                shape = inputShape,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 textStyle = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.weight(0.85f)
             )
-            Checkbox(
+            ColorOsAdaptiveSetCheck(
                 checked = row.isCompleted,
                 onCheckedChange = { checked ->
                     haptics.performHapticFeedback(
@@ -816,14 +1041,21 @@ private fun QuickStepperPill(
     modifier: Modifier = Modifier
 ) {
     val style = LocalAppStyle.current
-    val shape = RoundedCornerShape(style.chipCornerRadius)
+    val isDark = LocalIsDarkTheme.current
+    val shape = if (style.isColorOsFluid) CircleShape else RoundedCornerShape(style.chipCornerRadius)
     Box(
         modifier = modifier
-            .height(30.dp)
+            .height(if (style.isColorOsFluid) 34.dp else 30.dp)
             .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant, shape)
-            .clickable(onClick = onClick),
+            .then(
+                if (style.isColorOsFluid) {
+                    Modifier.border(0.9.dp, contourGlowBrush(isDark = isDark), shape)
+                } else {
+                    Modifier.border(0.75.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+                }
+            )
+            .colorOsElasticPress(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         Text(
@@ -1109,7 +1341,7 @@ private fun TodayCardioPlyoSummaryCard(
                     text = "Strict Nasal Breathing (120–135 bpm)",
                     style = MaterialTheme.typography.bodySmall
                 )
-                Switch(
+                ColorOsAdaptiveSwitch(
                     checked = entry.strictNasal,
                     onCheckedChange = { onUpdate(entry.copy(strictNasal = it)) }
                 )
@@ -1135,10 +1367,27 @@ private fun ExerciseHistoryBottomSheet(
     onDismiss: () -> Unit
 ) {
     val semantics = LocalSemanticColors.current
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    val style = LocalAppStyle.current
+    val isDark = LocalIsDarkTheme.current
+    val sheetShape = RoundedCornerShape(
+        topStart = if (style.isColorOsFluid) 28.dp else 20.dp,
+        topEnd = if (style.isColorOsFluid) 28.dp else 20.dp
+    )
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        shape = sheetShape,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .then(
+                    if (style.isColorOsFluid) {
+                        Modifier.border(1.dp, contourGlowBrush(isDark = isDark), sheetShape)
+                    } else {
+                        Modifier
+                    }
+                )
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 28.dp),

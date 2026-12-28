@@ -5,6 +5,8 @@ import androidx.room.Room
 import com.martin.fitness.data.backup.BackupManager
 import com.martin.fitness.data.local.MartinDatabase
 import com.martin.fitness.data.repository.FitnessRepository
+import com.martin.fitness.data.update.AppUpdater
+import com.martin.fitness.data.update.UpdatePreferences
 import com.martin.fitness.ui.theme.ThemePreferences
 import com.martin.fitness.ui.timer.RestTimerController
 import dagger.Module
@@ -49,4 +51,16 @@ object AppModule {
     @Singleton
     fun provideRestTimerController(@ApplicationContext context: Context): RestTimerController =
         RestTimerController(context)
+
+    @Provides
+    @Singleton
+    fun provideUpdatePreferences(@ApplicationContext context: Context): UpdatePreferences =
+        UpdatePreferences(context)
+
+    @Provides
+    @Singleton
+    fun provideAppUpdater(
+        @ApplicationContext context: Context,
+        updatePreferences: UpdatePreferences
+    ): AppUpdater = AppUpdater(context, updatePreferences)
 }

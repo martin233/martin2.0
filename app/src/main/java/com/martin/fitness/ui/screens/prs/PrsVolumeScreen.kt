@@ -51,8 +51,12 @@ import com.martin.fitness.domain.VolumeStatus
 import com.martin.fitness.ui.components.MartinCard
 import com.martin.fitness.ui.components.SemanticBadge
 import com.martin.fitness.ui.components.adaptiveBottomContentPadding
+import com.martin.fitness.ui.components.adaptiveTopContentPadding
+import com.martin.fitness.ui.theme.ColorOsAdaptiveProgressBar
 import com.martin.fitness.ui.theme.LocalAppStyle
+import com.martin.fitness.ui.theme.LocalHazeState
 import com.martin.fitness.ui.theme.LocalSemanticColors
+import dev.chrisbanes.haze.hazeSource
 import java.util.Locale
 
 private val AnchorLinePalette = listOf(
@@ -70,14 +74,23 @@ fun PrsVolumeScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val style = LocalAppStyle.current
+    val hazeState = LocalHazeState.current
     val semantics = LocalSemanticColors.current
 
+    val listModifier = if (hazeState != null && style.isColorOsFluid) {
+        Modifier
+            .fillMaxSize()
+            .hazeSource(state = hazeState)
+    } else {
+        Modifier.fillMaxSize()
+    }
+
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = listModifier,
         contentPadding = PaddingValues(
             start = 16.dp,
             end = 16.dp,
-            top = 8.dp,
+            top = adaptiveTopContentPadding(),
             bottom = adaptiveBottomContentPadding()
         ),
         verticalArrangement = Arrangement.spacedBy(style.sectionSpacing)
@@ -453,14 +466,10 @@ private fun MuscleVolumeRow(item: MuscleVolumeAuditItem) {
                 )
             }
         }
-        LinearProgressIndicator(
-            progress = { fillRatio },
+        ColorOsAdaptiveProgressBar(
+            progress = fillRatio,
             color = barColor,
-            trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(6.dp)
-                .clip(RoundedCornerShape(4.dp))
+            trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
         )
     }
 }
