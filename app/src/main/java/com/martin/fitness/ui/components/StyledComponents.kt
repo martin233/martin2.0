@@ -139,6 +139,7 @@ fun AdaptiveTabScaffold(
     title: String,
     subtitle: String?,
     listState: LazyListState,
+    edgeToEdgeHorizontal: Boolean = false,
     content: @Composable (PaddingValues, (@Composable () -> Unit)?) -> Unit
 ) {
     val style = LocalAppStyle.current
@@ -192,24 +193,24 @@ fun AdaptiveTabScaffold(
                 }
             }
         ) { scaffoldPadding ->
+            val horizontalPad = if (edgeToEdgeHorizontal) 0.dp else 16.dp
             val mergedPadding = PaddingValues(
-                start = 16.dp,
-                end = 16.dp,
+                start = horizontalPad,
+                end = horizontalPad,
                 top = scaffoldPadding.calculateTopPadding(),
                 bottom = scaffoldPadding.calculateBottomPadding() + extraTimerBottom
             )
             val largeTitleSlot: @Composable () -> Unit = {
-                // LargeTitle already includes 16.dp horizontal padding; pull flush with screen edge
-                // when rendered inside a 16.dp-padded LazyColumn, or let screens place it cleanly.
-                LargeTitle()
+                LargeTitle(horizontalPadding = if (edgeToEdgeHorizontal) 16.dp else 0.dp)
             }
             content(mergedPadding, largeTitleSlot)
         }
     } else {
         val extraTimerBottom = if (chrome?.timerState?.isActive == true) 136.dp else 0.dp
+        val horizontalPad = if (edgeToEdgeHorizontal) 0.dp else 16.dp
         val m3Padding = PaddingValues(
-            start = 16.dp,
-            end = 16.dp,
+            start = horizontalPad,
+            end = horizontalPad,
             top = 8.dp,
             bottom = adaptiveBottomContentPadding() + extraTimerBottom
         )

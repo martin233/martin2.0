@@ -3,6 +3,14 @@
 All notable changes to **Martin 2.0** (`com.martin.fitness`) are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.4] - 2026-12-28
+
+### Polished
+- **Pixel-Aligned `Today` Page & `16.dp` Iris Grid Across All 4 Tabs:** Fixed the double `16.dp` left indent on `LargeTitle()` so the collapsing header, subtitle, first day chip, and every card edge lock onto the exact same `16.dp` vertical axis.
+- **Native `IrisChipRow` Day Switcher:** Switched `Today`'s Mon–Sun day switcher to `IrisChipRow` (`16.dp` start/end padding) for smooth edge-to-edge scrolling with Iris's built-in right-edge fade.
+- **Exercise Card Header & Set-Grid Rhythm (`Today`):** Gave exercise titles full width beside `(i)` with `★ TOP` tucked cleanly onto the subtitle row, added `IrisDivider` separation before set rows, showed target rep ranges on regular set labels (`Set 1 · 8–10`), balanced `kg / Reps / RIR` pill proportions, and aligned the `32.dp` `IrisCheckbox` column flush with the `(i)` button above it.
+- Bumped version metadata to `versionCode = 9` and `versionName = "1.2.4"`.
+
 ## [1.2.3] - 2026-12-28
 
 ### Changed
@@ -97,6 +105,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - 4-tab gym UX (`Today`, `Cardio & Plyo`, `PRs & Volume`, `Plan & Cues`) featuring one-handed `-2.5/+2.5 kg` and `-1/+1 rep` quick-steppers, 1-tap **Fill Last Week**, Exercise History bottom sheet with 1RM trend sparkline, automatic Epley 1RM `PR` badges, Wed Plyo `ta-dam STOP` red alert gate, drift-free foreground chronometer `RestTimerService`, 5-Anchor Compose `Canvas` chart, 15-Muscle audit, 12-week skip-proof body log, `Keep Screen Awake` toggle, and SAF JSON Backup Export/Import.
 - Athletic obsidian/emerald Adaptive Icon (with monochrome themed layer), Android 12+ `core-splashscreen`, and R8-minified release packaging.
 
+[1.2.4]: https://github.com/martin233/martin2.0/compare/v1.2.3...v1.2.4
 [1.2.3]: https://github.com/martin233/martin2.0/compare/v1.2.1...v1.2.3
 [1.2.1]: https://github.com/martin233/martin2.0/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/martin233/martin2.0/compare/v1.1.3...v1.2.0

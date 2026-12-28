@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.irisui.core.IrisText
 import dev.irisui.core.IrisTheme
@@ -169,7 +170,10 @@ class LargeTitleScope internal constructor(
      * under the title at 480 dpi).
      */
     @Composable
-    fun LargeTitle(modifier: Modifier = Modifier) {
+    fun LargeTitle(
+        modifier: Modifier = Modifier,
+        horizontalPadding: Dp = 16.dp,
+    ) {
         val unit = with(LocalDensity.current) { 38.dp.toPx() }
         Column(
             modifier
@@ -189,10 +193,10 @@ class LargeTitleScope internal constructor(
                 }
                 .fillMaxWidth()
                 .padding(
-                    start = 16.dp,
-                    end = 16.dp,
+                    start = horizontalPadding,
+                    end = horizontalPadding,
                     top = 1.33.dp,
-                    bottom = if (subtitle != null) 20.67.dp else 26.67.dp,
+                    bottom = if (subtitle != null) 14.dp else 20.dp,
                 ),
         ) {
             // The title and its subtitle follow a finger that drags them sideways; up and down drags still scroll the page.

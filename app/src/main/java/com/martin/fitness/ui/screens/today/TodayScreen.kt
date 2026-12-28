@@ -96,8 +96,10 @@ import com.martin.fitness.ui.components.adaptivePress
 import com.martin.fitness.ui.theme.LocalAppStyle
 import com.martin.fitness.ui.theme.LocalIsDarkTheme
 import com.martin.fitness.ui.theme.LocalSemanticColors
+import dev.irisui.content.IrisDivider
 import dev.irisui.core.IrisTheme
 import dev.irisui.navigation.IrisChip
+import dev.irisui.navigation.IrisChipRow
 
 @Composable
 fun TodayScreen(
@@ -145,7 +147,8 @@ fun TodayScreen(
     AdaptiveTabScaffold(
         title = pageTitle,
         subtitle = pageSubtitle,
-        listState = listState
+        listState = listState,
+        edgeToEdgeHorizontal = true
     ) { scaffoldPadding, largeTitle ->
         LazyColumn(
             state = listState,
@@ -161,23 +164,31 @@ fun TodayScreen(
                 }
             }
 
-            // Day-switcher chips (Mon–Sun)
+            // Day-switcher chips (Mon–Sun) — flush 16.dp start with Iris edge fade-out
             item(key = "day_switcher") {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    DefaultProgramSeed.daySchedules.forEach { schedule ->
-                        val selected = schedule.dayOfWeek == state.selectedDayOfWeek
-                        if (style.isColorOsFluid) {
+                if (style.isColorOsFluid) {
+                    IrisChipRow(
+                        contentPadding = PaddingValues(horizontal = 16.dp)
+                    ) {
+                        items(DefaultProgramSeed.daySchedules, key = { it.dayOfWeek }) { schedule ->
+                            val selected = schedule.dayOfWeek == state.selectedDayOfWeek
                             IrisChip(
                                 text = "${schedule.shortLabel} · ${schedule.splitTitle}",
                                 selected = selected,
                                 onClick = { viewModel.selectDay(schedule.dayOfWeek) }
                             )
-                        } else {
+                        }
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .padding(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        DefaultProgramSeed.daySchedules.forEach { schedule ->
+                            val selected = schedule.dayOfWeek == state.selectedDayOfWeek
                             FilterChip(
                                 selected = selected,
                                 onClick = { viewModel.selectDay(schedule.dayOfWeek) },
@@ -193,111 +204,121 @@ fun TodayScreen(
                 }
             }
 
-        // Permanent inline WeekWaveBanner only for MATERIAL_YOU & STEALTH_GYM (ColorOS uses modal WeekPickerBottomSheet)
-        if (!style.isColorOsFluid) {
-            item(key = "week_banner") {
-                WeekWaveBanner(
-                    activeWeek = state.activeWeek,
-                    onSelectWeek = viewModel::selectWeek
-                )
-            }
-        }
-
-        // Day Header Summary for MATERIAL_YOU & STEALTH_GYM
-        if (!style.isColorOsFluid) {
-            item(key = "day_header") {
-                val totalDaySets = state.exercises.sumOf { it.effectiveSetCount }
-                val completedDaySets = state.exercises.sumOf { ex -> ex.sets.count { it.isCompleted } }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "${dayMeta.fullDayName} — ${dayMeta.splitTitle}",
-                            style = MaterialTheme.typography.headlineSmall
-                        )
-                        Text(
-                            text = dayMeta.subtitle,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    if (totalDaySets > 0) {
-                        SemanticBadge(
-                            text = "$completedDaySets / $totalDaySets sets",
-                            containerColor = if (completedDaySets == totalDaySets) {
-                                LocalSemanticColors.current.optimalGreenContainer
-                            } else {
-                                MaterialTheme.colorScheme.primaryContainer
-                            },
-                            contentColor = if (completedDaySets == totalDaySets) {
-                                LocalSemanticColors.current.optimalGreenOnContainer
-                            } else {
-                                MaterialTheme.colorScheme.onPrimaryContainer
-                            }
+            // Permanent inline WeekWaveBanner only for MATERIAL_YOU & STEALTH_GYM (ColorOS uses modal WeekPickerBottomSheet)
+            if (!style.isColorOsFluid) {
+                item(key = "week_banner") {
+                    Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                        WeekWaveBanner(
+                            activeWeek = state.activeWeek,
+                            onSelectWeek = viewModel::selectWeek
                         )
                     }
                 }
             }
-        }
 
-        // Wednesday Block A Plyo Primer FIRST while fresh
-        items(plyoCards, key = { "plyo_${it.id}" }) { plyo ->
-            TodayCardioPlyoSummaryCard(
-                entry = plyo,
-                activeWeek = state.activeWeek,
-                onUpdate = viewModel::updateCardioLog,
-                onOpenCardioTab = onOpenCardioTab
-            )
-        }
+            // Day Header Summary for MATERIAL_YOU & STEALTH_GYM
+            if (!style.isColorOsFluid) {
+                item(key = "day_header") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "${dayMeta.fullDayName} — ${dayMeta.splitTitle}",
+                                style = MaterialTheme.typography.headlineSmall
+                            )
+                            Text(
+                                text = dayMeta.subtitle,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        if (totalDaySets > 0) {
+                            SemanticBadge(
+                                text = "$completedDaySets / $totalDaySets sets",
+                                containerColor = if (completedDaySets == totalDaySets) {
+                                    LocalSemanticColors.current.optimalGreenContainer
+                                } else {
+                                    MaterialTheme.colorScheme.primaryContainer
+                                },
+                                contentColor = if (completedDaySets == totalDaySets) {
+                                    LocalSemanticColors.current.optimalGreenOnContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                }
+                            )
+                        }
+                    }
+                }
+            }
 
-        // Lifting Exercises
-        items(state.exercises, key = { "ex_${it.exercise.id}_${state.activeWeek}" }) { item ->
-            TodayExerciseCard(
-                item = item,
-                isDeloadWeek = waveSpec.isDeload,
-                onUpdateSet = { setNumber, weight, reps, rir, completed, triggerTimer ->
-                    viewModel.updateSet(
-                        exercise = item.exercise,
-                        setNumber = setNumber,
-                        weightKg = weight,
-                        reps = reps,
-                        rir = rir,
-                        isCompleted = completed,
-                        startRestTimer = triggerTimer
+            // Wednesday Block A Plyo Primer FIRST while fresh
+            items(plyoCards, key = { "plyo_${it.id}" }) { plyo ->
+                Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                    TodayCardioPlyoSummaryCard(
+                        entry = plyo,
+                        activeWeek = state.activeWeek,
+                        onUpdate = viewModel::updateCardioLog,
+                        onOpenCardioTab = onOpenCardioTab
                     )
-                },
-                onApplyBackOff = { viewModel.applyBackOffToRemainingSets(item) },
-                onFillLastWeek = { viewModel.fillExerciseFromLastWeek(item) },
-                onFillDeload = { viewModel.fillExerciseForDeload(item) },
-                onSwapExercise = { alt -> viewModel.swapExercise(item.exercise, alt) },
-                onOpenHistory = { viewModel.openExerciseHistory(item.exercise) }
-            )
-        }
+                }
+            }
 
-        // Post-Leg Flush on Wed & Sat
-        if (dayMeta.hasPostLegFlush) {
-            item(key = "post_leg_flush_${state.selectedDayOfWeek}_${state.activeWeek}") {
-                PostLegFlushCard(
-                    treadmillDone = state.postLegFlush?.treadmillDone ?: false,
-                    couchStretchDone = state.postLegFlush?.couchStretchDone ?: false,
-                    onChange = viewModel::updatePostLegFlush
-                )
+            // Lifting Exercises
+            items(state.exercises, key = { "ex_${it.exercise.id}_${state.activeWeek}" }) { item ->
+                Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                    TodayExerciseCard(
+                        item = item,
+                        isDeloadWeek = waveSpec.isDeload,
+                        onUpdateSet = { setNumber, weight, reps, rir, completed, triggerTimer ->
+                            viewModel.updateSet(
+                                exercise = item.exercise,
+                                setNumber = setNumber,
+                                weightKg = weight,
+                                reps = reps,
+                                rir = rir,
+                                isCompleted = completed,
+                                startRestTimer = triggerTimer
+                            )
+                        },
+                        onApplyBackOff = { viewModel.applyBackOffToRemainingSets(item) },
+                        onFillLastWeek = { viewModel.fillExerciseFromLastWeek(item) },
+                        onFillDeload = { viewModel.fillExerciseForDeload(item) },
+                        onSwapExercise = { alt -> viewModel.swapExercise(item.exercise, alt) },
+                        onOpenHistory = { viewModel.openExerciseHistory(item.exercise) }
+                    )
+                }
+            }
+
+            // Post-Leg Flush on Wed & Sat
+            if (dayMeta.hasPostLegFlush) {
+                item(key = "post_leg_flush_${state.selectedDayOfWeek}_${state.activeWeek}") {
+                    Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                        PostLegFlushCard(
+                            treadmillDone = state.postLegFlush?.treadmillDone ?: false,
+                            couchStretchDone = state.postLegFlush?.couchStretchDone ?: false,
+                            onChange = viewModel::updatePostLegFlush
+                        )
+                    }
+                }
+            }
+
+            // Single-Source Cardio Cards (Mon Sprints, Thu/Sun Zone 2)
+            items(nonPlyoCardio, key = { "cardio_${it.id}" }) { entry ->
+                Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                    TodayCardioPlyoSummaryCard(
+                        entry = entry,
+                        activeWeek = state.activeWeek,
+                        onUpdate = viewModel::updateCardioLog,
+                        onOpenCardioTab = onOpenCardioTab
+                    )
+                }
             }
         }
-
-        // Single-Source Cardio Cards (Mon Sprints, Thu/Sun Zone 2)
-        items(nonPlyoCardio, key = { "cardio_${it.id}" }) { entry ->
-            TodayCardioPlyoSummaryCard(
-                entry = entry,
-                activeWeek = state.activeWeek,
-                onUpdate = viewModel::updateCardioLog,
-                onOpenCardioTab = onOpenCardioTab
-            )
-        }
-    }
     }
 
     var lastHistoryState by remember { mutableStateOf<ExerciseHistorySheetState?>(null) }
@@ -354,7 +375,7 @@ private fun TodayExerciseCard(
                     .weight(1f)
                     .clip(RoundedCornerShape(10.dp))
                     .clickable(onClick = onOpenHistory)
-                    .padding(end = 6.dp, top = 2.dp, bottom = 2.dp)
+                    .padding(end = 10.dp, top = 1.dp, bottom = 2.dp)
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -372,13 +393,14 @@ private fun TodayExerciseCard(
                         text = exercise.name,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
-                        color = if (style.isColorOsFluid) {
-                            if (isDark) Color.White else Color(0xFF191919)
-                        } else {
-                            MaterialTheme.colorScheme.onSurface
-                        },
-                        modifier = Modifier.weight(1f, fill = false)
+                        color = if (style.isColorOsFluid) IrisTheme.colors.content else MaterialTheme.colorScheme.onSurface
                     )
+                }
+                Spacer(Modifier.height(4.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     if (style.isColorOsFluid && exercise.isTopSetAnchor) {
                         SemanticBadge(
                             text = "★ TOP",
@@ -386,26 +408,25 @@ private fun TodayExerciseCard(
                             contentColor = semantics.topSetAmberOnContainer
                         )
                     }
-                }
-                Spacer(Modifier.height(3.dp))
-                Text(
-                    text = if (style.isColorOsFluid) {
-                        buildString {
-                            append("${exercise.muscleGroup.displayName} · $restLabel")
-                            if (exercise.tempoOrNote?.contains("pause", ignoreCase = true) == true) {
-                                append(" · 2s pause")
+                    Text(
+                        text = if (style.isColorOsFluid) {
+                            buildString {
+                                append("${exercise.muscleGroup.displayName} · $restLabel")
+                                if (exercise.tempoOrNote?.contains("pause", ignoreCase = true) == true) {
+                                    append(" · 2s pause")
+                                }
                             }
-                        }
-                    } else {
-                        "${exercise.muscleGroup.displayName} • ${exercise.repRangeLabel} • Rest ${
-                            if (exercise.topSetRestSeconds != null) "${exercise.restSeconds}–${exercise.topSetRestSeconds}s"
-                            else "${exercise.restSeconds}s"
-                        } • Tap for history"
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (style.isColorOsFluid) Color(0xFF8A8A8E) else MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1
-                )
+                        } else {
+                            "${exercise.muscleGroup.displayName} • ${exercise.repRangeLabel} • Rest ${
+                                if (exercise.topSetRestSeconds != null) "${exercise.restSeconds}–${exercise.topSetRestSeconds}s"
+                                else "${exercise.restSeconds}s"
+                            } • Tap for history"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (style.isColorOsFluid) IrisTheme.colors.contentSecondary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
+                    )
+                }
             }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -668,11 +689,15 @@ private fun TodayExerciseCard(
         }
 
         Spacer(Modifier.height(10.dp))
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
-        Spacer(Modifier.height(8.dp))
+        if (style.isColorOsFluid) {
+            IrisDivider()
+        } else {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+        }
+        Spacer(Modifier.height(10.dp))
 
         // Set Rows
-        Column(verticalArrangement = Arrangement.spacedBy(if (style.isColorOsFluid) 10.dp else 8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(if (style.isColorOsFluid) 12.dp else 8.dp)) {
             item.sets.forEach { setRow ->
                 SetInputRow(
                     row = setRow,
@@ -785,10 +810,17 @@ private fun SetInputRow(
                     text = when {
                         row.isTopSet -> "Set ${row.setNumber} · ★ TOP (${row.targetRepRange})"
                         row.isBackOffSet -> "Set ${row.setNumber} · Back-Off (${row.targetRepRange})"
+                        row.targetRepRange.isNotBlank() -> "Set ${row.setNumber} · ${row.targetRepRange}"
                         else -> "Set ${row.setNumber}"
                     },
                     style = MaterialTheme.typography.labelMedium,
-                    color = if (row.isTopSet) semantics.topSetAmber else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (row.isTopSet) {
+                        semantics.topSetAmber
+                    } else if (style.isColorOsFluid) {
+                        IrisTheme.colors.contentSecondary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
                     fontWeight = FontWeight.SemiBold
                 )
                 if (row.isPr) {
@@ -832,7 +864,7 @@ private fun SetInputRow(
                     placeholder = weightPlaceholder,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     onFocusChange = onFocusRow,
-                    modifier = Modifier.weight(1.25f)
+                    modifier = Modifier.weight(1.15f)
                 )
                 CompactNumberPillField(
                     value = repsText,
@@ -870,21 +902,26 @@ private fun SetInputRow(
                     onFocusChange = onFocusRow,
                     modifier = Modifier.weight(0.85f)
                 )
-                AdaptiveCheckbox(
-                    checked = row.isCompleted,
-                    onCheckedChange = { checked ->
-                        haptics.performHapticFeedback(
-                            if (checked) HapticFeedbackType.LongPress else HapticFeedbackType.TextHandleMove
-                        )
-                        onUpdate(
-                            weightText.toDoubleOrNull(),
-                            repsText.toIntOrNull(),
-                            rirText.toDoubleOrNull(),
-                            checked,
-                            checked
-                        )
-                    }
-                )
+                Box(
+                    modifier = Modifier.size(32.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    AdaptiveCheckbox(
+                        checked = row.isCompleted,
+                        onCheckedChange = { checked ->
+                            haptics.performHapticFeedback(
+                                if (checked) HapticFeedbackType.LongPress else HapticFeedbackType.TextHandleMove
+                            )
+                            onUpdate(
+                                weightText.toDoubleOrNull(),
+                                repsText.toIntOrNull(),
+                                rirText.toDoubleOrNull(),
+                                checked,
+                                checked
+                            )
+                        }
+                    )
+                }
             }
 
             // Calm, scannable card: compact segmented quick-stepper bar appears cleanly for the focused set row
