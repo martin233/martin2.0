@@ -24,10 +24,8 @@ import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.automirrored.rounded.DirectionsRun
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Warning
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -42,6 +40,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -55,11 +54,14 @@ import com.martin.fitness.domain.TrainingCalculators
 import com.martin.fitness.ui.components.AdaptiveSegmentedTabs
 import com.martin.fitness.ui.components.AdaptiveSwitch
 import com.martin.fitness.ui.components.AdaptiveTabScaffold
+import com.martin.fitness.ui.components.LabeledPillField
 import com.martin.fitness.ui.components.MartinCard
 import com.martin.fitness.ui.components.SemanticBadge
 import com.martin.fitness.ui.components.WeekWaveBanner
+import com.martin.fitness.ui.components.adaptivePress
 import com.martin.fitness.ui.theme.LocalAppStyle
 import com.martin.fitness.ui.theme.LocalSemanticColors
+import dev.irisui.core.IrisTheme
 import dev.irisui.navigation.IrisChip
 
 @Composable
@@ -117,6 +119,10 @@ fun CardioPlyoScreen(
                     )
                 }
             }
+
+            item(key = "cardio_bottom_clearance") {
+                Spacer(Modifier.height(16.dp))
+            }
         }
     }
 }
@@ -153,7 +159,11 @@ private fun SprintsLogCard(
             ) {
                 Icon(Icons.AutoMirrored.Rounded.DirectionsRun, contentDescription = null, tint = semantics.sprintRose)
                 Column {
-                    Text("Monday — Optional Sprints", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        text = "Monday — Optional Sprints",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
                     Text(
                         text = template?.protocol.orEmpty(),
                         style = MaterialTheme.typography.bodySmall,
@@ -190,28 +200,28 @@ private fun SprintsLogCard(
             }
         )
 
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(
+            LabeledPillField(
+                label = "Intervals",
                 value = intervalsText,
                 onValueChange = {
                     intervalsText = it
                     onUpdate(entry.copy(sprintIntervals = it))
                 },
-                label = { Text("Intervals") },
-                placeholder = { Text("6–8×10–15s") },
-                singleLine = true,
+                placeholder = "6–8×10–15s",
+                textAlign = TextAlign.Start,
                 modifier = Modifier.weight(1.4f)
             )
-            OutlinedTextField(
+            LabeledPillField(
+                label = "Total Min",
                 value = durationText,
                 onValueChange = { raw ->
                     val clean = raw.filter { it.isDigit() }
                     durationText = clean
                     onUpdate(entry.copy(durationMinutes = clean.toIntOrNull()))
                 },
-                label = { Text("Total Min") },
-                singleLine = true,
+                placeholder = "min",
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.weight(1f)
             )
@@ -271,7 +281,11 @@ private fun PlyoPrimerLogCard(
             ) {
                 Icon(Icons.Rounded.Bolt, contentDescription = null, tint = semantics.plyoViolet)
                 Column {
-                    Text("Wednesday — Block A Plyo Primer", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        text = "Wednesday — Block A Plyo Primer",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
                     Text(
                         text = template?.protocol.orEmpty(),
                         style = MaterialTheme.typography.bodySmall,
@@ -337,51 +351,51 @@ private fun PlyoPrimerLogCard(
 
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(
+            LabeledPillField(
+                label = "Drop cm",
                 value = dropText,
                 onValueChange = { raw ->
                     val clean = raw.filter { it.isDigit() }
                     dropText = clean
                     onUpdate(entry.copy(dropHeightCm = clean.toIntOrNull()))
                 },
-                label = { Text("Drop cm") },
-                singleLine = true,
+                placeholder = "cm",
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.weight(1f)
             )
-            OutlinedTextField(
+            LabeledPillField(
+                label = "Box cm",
                 value = boxText,
                 onValueChange = { raw ->
                     val clean = raw.filter { it.isDigit() }
                     boxText = clean
                     onUpdate(entry.copy(targetBoxCm = clean.toIntOrNull()))
                 },
-                label = { Text("Box cm") },
-                singleLine = true,
+                placeholder = "cm",
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.weight(1f)
             )
-            OutlinedTextField(
+            LabeledPillField(
+                label = "Sets",
                 value = setsText,
                 onValueChange = { raw ->
                     val clean = raw.filter { it.isDigit() }
                     setsText = clean
                     onUpdate(entry.copy(plyoSets = clean.toIntOrNull()))
                 },
-                label = { Text("Sets") },
-                singleLine = true,
+                placeholder = "0",
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.weight(0.8f)
             )
-            OutlinedTextField(
+            LabeledPillField(
+                label = "Reps",
                 value = repsText,
                 onValueChange = { raw ->
                     val clean = raw.filter { it.isDigit() }
                     repsText = clean
                     onUpdate(entry.copy(plyoReps = clean.toIntOrNull()))
                 },
-                label = { Text("Reps") },
-                singleLine = true,
+                placeholder = "0",
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.weight(0.8f)
             )
@@ -419,7 +433,8 @@ private fun PlyoPrimerLogCard(
         Spacer(Modifier.height(12.dp))
         Text(
             text = "Landing Symmetry Audit",
-            style = MaterialTheme.typography.labelLarge
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurface
         )
         Spacer(Modifier.height(6.dp))
         AdaptiveSegmentedTabs(
@@ -442,21 +457,32 @@ private fun PlyoPrimerLogCard(
         Spacer(Modifier.height(12.dp))
         Text(
             text = "Achilles & Patellar Tendon Status",
-            style = MaterialTheme.typography.labelLarge
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurface
         )
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(6.dp))
+        val isIris = LocalAppStyle.current.isColorOsFluid
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             TendonStatus.entries.forEach { tendon ->
-                FilterChip(
-                    selected = entry.tendonStatus == tendon,
-                    onClick = { onUpdate(entry.copy(tendonStatus = tendon)) },
-                    label = { Text(tendon.displayName) }
-                )
+                val isSelected = entry.tendonStatus == tendon
+                if (isIris) {
+                    IrisChip(
+                        text = tendon.displayName,
+                        selected = isSelected,
+                        onClick = { onUpdate(entry.copy(tendonStatus = tendon)) }
+                    )
+                } else {
+                    SoftPillChoice(
+                        label = tendon.displayName,
+                        selected = isSelected,
+                        onClick = { onUpdate(entry.copy(tendonStatus = tendon)) }
+                    )
+                }
             }
         }
     }
@@ -494,7 +520,11 @@ private fun Zone2LogCard(
             ) {
                 Icon(Icons.Rounded.Favorite, contentDescription = null, tint = semantics.zone2Cyan)
                 Column {
-                    Text("$dayName — $sessionLabel", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        text = "$dayName — $sessionLabel",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
                     Text(
                         text = "Target: 25–30 min @ 120–135 bpm, strict nasal breathing",
                         style = MaterialTheme.typography.bodySmall,
@@ -510,50 +540,54 @@ private fun Zone2LogCard(
 
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(
+            LabeledPillField(
+                label = "Duration (min)",
                 value = durationText,
                 onValueChange = { raw ->
                     val clean = raw.filter { it.isDigit() }
                     durationText = clean
                     onUpdate(entry.copy(durationMinutes = clean.toIntOrNull()))
                 },
-                label = { Text("Duration (min)") },
-                singleLine = true,
+                placeholder = "min",
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.weight(1f)
             )
-            OutlinedTextField(
+            LabeledPillField(
+                label = "Avg HR (bpm)",
                 value = hrText,
                 onValueChange = { raw ->
                     val clean = raw.filter { it.isDigit() }
                     hrText = clean
                     onUpdate(entry.copy(avgHrBpm = clean.toIntOrNull()))
                 },
-                label = { Text("Avg HR (bpm)") },
-                singleLine = true,
+                placeholder = "bpm",
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.weight(1f)
             )
-            OutlinedTextField(
+            LabeledPillField(
+                label = "Watts / Res",
                 value = wattsText,
                 onValueChange = { raw ->
                     wattsText = raw
                     onUpdate(entry.copy(wattsOrResistance = raw))
                 },
-                label = { Text("Watts / Res") },
-                singleLine = true,
+                placeholder = "W / Lv",
                 modifier = Modifier.weight(1f)
             )
         }
 
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(10.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text("Strict Nasal Breathing", style = MaterialTheme.typography.titleSmall)
+                Text(
+                    text = "Strict Nasal Breathing",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
                 Text(
                     text = "Keeps intensity true aerobic Zone 2 without cortisol creep",
                     style = MaterialTheme.typography.bodySmall,
@@ -566,7 +600,7 @@ private fun Zone2LogCard(
             )
         }
 
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(10.dp))
         LegFatigueSelector(
             selected = entry.legFatigue,
             onSelect = { onUpdate(entry.copy(legFatigue = it)) }
@@ -579,19 +613,63 @@ private fun LegFatigueSelector(
     selected: Int?,
     onSelect: (Int) -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
             text = "Leg Fatigue (1 = Fresh, 5 = Heavy)",
-            style = MaterialTheme.typography.labelLarge
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurface
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
             for (level in 1..5) {
-                FilterChip(
+                SoftPillChoice(
+                    label = "$level",
                     selected = selected == level,
                     onClick = { onSelect(level) },
-                    label = { Text("$level") }
+                    modifier = Modifier.weight(1f)
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun SoftPillChoice(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val isIris = LocalAppStyle.current.isColorOsFluid
+    val shape = if (isIris) IrisTheme.shapes.pill else RoundedCornerShape(14.dp)
+    val bg = when {
+        selected && isIris -> IrisTheme.colors.accent
+        selected -> MaterialTheme.colorScheme.primary
+        isIris -> IrisTheme.colors.field
+        else -> MaterialTheme.colorScheme.surfaceContainerHigh
+    }
+    val fg = when {
+        selected && isIris -> IrisTheme.colors.onAccent
+        selected -> MaterialTheme.colorScheme.onPrimary
+        else -> MaterialTheme.colorScheme.onSurface
+    }
+    Box(
+        modifier = modifier
+            .height(36.dp)
+            .clip(shape)
+            .background(bg)
+            .adaptivePress(shape = shape, withGlow = true, onClick = onClick)
+            .padding(horizontal = 14.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = fg,
+            maxLines = 1
+        )
     }
 }

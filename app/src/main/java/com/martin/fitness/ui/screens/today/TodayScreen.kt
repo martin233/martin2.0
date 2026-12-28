@@ -266,6 +266,38 @@ fun TodayScreen(
                 }
             }
 
+            // Workout Complete Banner when all lifting sets for the day are finished
+            val isWorkoutComplete = totalDaySets > 0 && completedDaySets >= totalDaySets
+            if (isWorkoutComplete) {
+                item(key = "workout_complete_${state.selectedDayOfWeek}_${state.activeWeek}") {
+                    val totalVolumeKg = state.exercises.sumOf { ex ->
+                        ex.sets
+                            .filter { it.isCompleted }
+                            .sumOf { row -> (row.weightKg ?: 0.0) * (row.reps ?: 0) }
+                    }
+                    val prCountToday = state.exercises.sumOf { ex -> ex.sets.count { it.isPr } }
+                    val nextDay = if (state.selectedDayOfWeek < 7) state.selectedDayOfWeek + 1 else 1
+                    val nextDayMeta = DefaultProgramSeed.dayMeta(nextDay)
+                    Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                        WorkoutCompleteBannerCard(
+                            dayTitle = pageTitle,
+                            completedSets = completedDaySets,
+                            totalSets = totalDaySets,
+                            totalVolumeKg = totalVolumeKg,
+                            prCount = prCountToday,
+                            activeWeek = state.activeWeek,
+                            nextDayLabel = "${nextDayMeta.shortLabel} · ${nextDayMeta.splitTitle}",
+                            showAdvanceWeek = state.selectedDayOfWeek >= 6 && state.activeWeek < 7,
+                            onNextDay = { viewModel.selectDay(nextDay) },
+                            onAdvanceWeek = {
+                                viewModel.selectWeek(state.activeWeek + 1)
+                                viewModel.selectDay(1)
+                            }
+                        )
+                    }
+                }
+            }
+
             // Wednesday Block A Plyo Primer FIRST while fresh
             items(plyoCards, key = { "plyo_${it.id}" }) { plyo ->
                 Box(modifier = Modifier.padding(horizontal = 16.dp)) {
@@ -349,6 +381,125 @@ private enum class SetInputField { WEIGHT, REPS, RIR }
 private val WEIGHT_STEP_OPTIONS = listOf(1.25, 2.5, 5.0)
 
 @Composable
+private fun WorkoutCompleteBannerCard(
+    dayTitle: String,
+    completedSets: Int,
+    totalSets: Int,
+    totalVolumeKg: Double,
+    prCount: Int,
+    activeWeek: Int,
+    nextDayLabel: String,
+    showAdvanceWeek: Boolean,
+    onNextDay: () -> Unit,
+    onAdvanceWeek: () -> Unit
+) {
+    val style = LocalAppStyle.current
+    val isDark = LocalIsDarkTheme.current
+    val emerald = Color(0xFF22C55E)
+    val volumeFormatted = if (totalVolumeKg >= 1000.0) {
+        String.format(java.util.Locale.US, "%,.0f kg", totalVolumeKg)
+    } else {
+        "${TrainingCalculators.formatWeight(totalVolumeKg)} kg"
+    }
+
+    MartinCard(
+        containerColor = emerald.copy(alpha = if (isDark) 0.24f else 0.14f),
+        irisAccentBorderColor = emerald.copy(alpha = if (isDark) 0.55f else 0.38f),
+        borderColor = emerald
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(emerald.copy(alpha = 0.24f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.EmojiEvents,
+                        contentDescription = "Workout complete",
+                        tint = emerald,
+                        modifier = Modifier.size(21.dp)
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Workout Complete",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = if (style.isColorOsFluid) IrisTheme.colors.content else MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = buildString {
+                            append("$dayTitle · $completedSets/$totalSets sets")
+                            if (totalVolumeKg > 0.0) append(" · $volumeFormatted")
+                            if (prCount > 0) append(" · $prCount PR${if (prCount == 1) "" else "s"}")
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (style.isColorOsFluid) IrisTheme.colors.contentSecondary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2
+                    )
+                }
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            val pillShape = if (style.isColorOsFluid) IrisTheme.shapes.pill else RoundedCornerShape(12.dp)
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(36.dp)
+                    .clip(pillShape)
+                    .background(emerald.copy(alpha = if (isDark) 0.28f else 0.22f))
+                    .adaptivePress(shape = pillShape, withGlow = true, onClick = onNextDay),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "Next: $nextDayLabel →",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (style.isColorOsFluid) IrisTheme.colors.content else MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1
+                )
+            }
+            if (showAdvanceWeek) {
+                val accent = if (style.isColorOsFluid) IrisTheme.colors.accent else MaterialTheme.colorScheme.primary
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(36.dp)
+                        .clip(pillShape)
+                        .background(accent.copy(alpha = 0.24f))
+                        .adaptivePress(shape = pillShape, withGlow = true, onClick = onAdvanceWeek),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Start Week ${activeWeek + 1}",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = accent,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun TodayExerciseCard(
     item: TodayExerciseUiItem,
     isDeloadWeek: Boolean,
@@ -393,8 +544,14 @@ private fun TodayExerciseCard(
         "${exercise.restSeconds}s rest"
     }
 
+    val emeraldHighlight = Color(0xFF22C55E)
     val completedCardTint = if (item.isAllCompleted) {
-        semantics.optimalGreen.copy(alpha = if (isDark) 0.18f else 0.13f)
+        emeraldHighlight.copy(alpha = if (isDark) 0.24f else 0.15f)
+    } else {
+        Color.Unspecified
+    }
+    val completedIrisBorder = if (item.isAllCompleted) {
+        emeraldHighlight.copy(alpha = if (isDark) 0.45f else 0.32f)
     } else {
         Color.Unspecified
     }
@@ -402,8 +559,9 @@ private fun TodayExerciseCard(
     MartinCard(
         modifier = Modifier.animateContentSize(),
         containerColor = completedCardTint,
+        irisAccentBorderColor = completedIrisBorder,
         borderColor = when {
-            item.isAllCompleted -> semantics.optimalGreen.copy(alpha = 0.55f)
+            item.isAllCompleted -> emeraldHighlight.copy(alpha = 0.65f)
             exercise.isTopSetAnchor -> semantics.topSetAmber.copy(alpha = 0.65f)
             exercise.supersetGroup != null -> semantics.supersetIndigo.copy(alpha = 0.6f)
             else -> MaterialTheme.colorScheme.outlineVariant
@@ -484,6 +642,14 @@ private fun TodayExerciseCard(
                     )
                 }
                 Spacer(Modifier.height(4.dp))
+                val repSchemeText = if (
+                    exercise.repRangeLabel.contains('×') ||
+                    exercise.repRangeLabel.contains('x', ignoreCase = true)
+                ) {
+                    exercise.repRangeLabel
+                } else {
+                    "${item.effectiveSetCount}×${exercise.repRangeLabel}"
+                }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -498,20 +664,20 @@ private fun TodayExerciseCard(
                     Text(
                         text = if (style.isColorOsFluid) {
                             buildString {
-                                append("${exercise.muscleGroup.displayName} · ${item.effectiveSetCount}×${exercise.repRangeLabel} · $restLabel")
+                                append("${exercise.muscleGroup.displayName} · $repSchemeText · $restLabel")
                                 if (exercise.tempoOrNote?.contains("pause", ignoreCase = true) == true) {
                                     append(" · 2s pause")
                                 }
                             }
                         } else {
-                            "${exercise.muscleGroup.displayName} • ${item.effectiveSetCount}×${exercise.repRangeLabel} • Rest ${
+                            "${exercise.muscleGroup.displayName} • $repSchemeText • Rest ${
                                 if (exercise.topSetRestSeconds != null) "${exercise.restSeconds}–${exercise.topSetRestSeconds}s"
                                 else "${exercise.restSeconds}s"
                             }"
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = if (style.isColorOsFluid) IrisTheme.colors.contentSecondary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                 }

@@ -156,7 +156,7 @@ fun AdaptiveTabScaffold(
             }
         }
         val selectedIndex = MainTab.entries.indexOf(chrome.currentTab).coerceAtLeast(0)
-        val extraTimerBottom = if (chrome.timerState.isActive) 68.dp else 0.dp
+        val extraTimerBottom = if (chrome.timerState.isActive) 84.dp else 12.dp
 
         IrisLargeTitleScaffold(
             title = title,
@@ -206,7 +206,7 @@ fun AdaptiveTabScaffold(
             content(mergedPadding, largeTitleSlot)
         }
     } else {
-        val extraTimerBottom = if (chrome?.timerState?.isActive == true) 68.dp else 0.dp
+        val extraTimerBottom = if (chrome?.timerState?.isActive == true) 84.dp else 12.dp
         val horizontalPad = if (edgeToEdgeHorizontal) 0.dp else 16.dp
         val m3Padding = PaddingValues(
             start = horizontalPad,
@@ -225,6 +225,7 @@ fun MartinCard(
     modifier: Modifier = Modifier,
     containerColor: Color = Color.Unspecified,
     borderColor: Color = MaterialTheme.colorScheme.outlineVariant,
+    irisAccentBorderColor: Color = Color.Unspecified,
     contentPadding: PaddingValues? = null,
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
@@ -236,8 +237,17 @@ fun MartinCard(
         } else {
             containerColor
         }
+        val cardModifier = modifier
+            .fillMaxWidth()
+            .then(
+                if (irisAccentBorderColor != Color.Unspecified) {
+                    Modifier.border(1.dp, irisAccentBorderColor, IrisTheme.shapes.card)
+                } else {
+                    Modifier
+                }
+            )
         IrisCard(
-            modifier = modifier.fillMaxWidth(),
+            modifier = cardModifier,
             onClick = onClick,
             color = resolvedBg,
             shape = IrisTheme.shapes.card,

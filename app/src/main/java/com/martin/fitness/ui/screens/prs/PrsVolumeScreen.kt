@@ -104,7 +104,8 @@ fun PrsVolumeScreen(
             MartinCard {
                 Text(
                     text = "5-Anchor Epley 1RM Dashboard",
-                    style = MaterialTheme.typography.titleLarge
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
                     text = "Auto-computed from Set 1 of all 5 ★ anchors across W1–W7 (Weight × (1 + Reps/30)).",
@@ -173,7 +174,8 @@ fun PrsVolumeScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "15-Muscle Weekly Set Audit",
-                            style = MaterialTheme.typography.titleLarge
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
                             text = if (showCompletedVolume) {
@@ -213,7 +215,8 @@ fun PrsVolumeScreen(
             Column {
                 Text(
                     text = "12-Week Body & Recovery Log",
-                    style = MaterialTheme.typography.titleLarge
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
                     text = "Skip-proof weekly & total Δ weight (blank weeks are skipped cleanly) + auto-summed weekly Zone 2 minutes.",
@@ -376,11 +379,13 @@ private fun AnchorSummaryRow(
     lineColor: Color
 ) {
     val semantics = LocalSemanticColors.current
+    val isIris = LocalAppStyle.current.isColorOsFluid
+    val rowBg = if (isIris) IrisTheme.colors.field else MaterialTheme.colorScheme.surfaceContainerHigh
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .clip(if (isIris) IrisTheme.shapes.small else RoundedCornerShape(10.dp))
+            .background(rowBg)
             .padding(horizontal = 10.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
@@ -399,7 +404,8 @@ private fun AnchorSummaryRow(
             Column {
                 Text(
                     text = anchor.shortName,
-                    style = MaterialTheme.typography.labelLarge
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
                     text = if (anchor.baseline1Rm != null && anchor.peak1Rm != null) {
@@ -467,7 +473,8 @@ private fun MuscleVolumeRow(item: MuscleVolumeAuditItem) {
         ) {
             Text(
                 text = item.muscleGroup.displayName,
-                style = MaterialTheme.typography.labelLarge
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurface
             )
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -525,7 +532,8 @@ private fun BodyRecoveryWeekCard(
             Text(
                 text = "Week ${entity.weekNumber}",
                 style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
             )
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (row.weeklyDeltaKg != null) {

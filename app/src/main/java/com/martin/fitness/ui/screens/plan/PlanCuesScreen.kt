@@ -403,7 +403,7 @@ private fun AppearanceSectionCard(
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
@@ -429,7 +429,7 @@ private fun AppearanceSectionCard(
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
@@ -887,19 +887,27 @@ private fun EditSwapExerciseDialog(
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("★ Top-Set Anchor (-15% Back-Off)", style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        text = "★ Top-Set Anchor (-15% Back-Off)",
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.weight(1f)
+                    )
                     AdaptiveSwitch(checked = isAnchor, onCheckedChange = { isAnchor = it })
                 }
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Lengthened Partials (W5–6)", style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        text = "Lengthened Partials (W5–6)",
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.weight(1f)
+                    )
                     AdaptiveSwitch(checked = isPartials, onCheckedChange = { isPartials = it })
                 }
 

@@ -470,6 +470,94 @@ fun CompactNumberPillField(
 }
 
 /**
+ * Borderless soft-filled rounded pill input with a compact label above it,
+ * matching `CompactNumberPillField` on `TodayScreen` for cohesive Iris / dark-mode styling.
+ */
+@Composable
+fun LabeledPillField(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    placeholder: String = "",
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    textAlign: TextAlign = TextAlign.Center
+) {
+    val isIris = LocalAppStyle.current.isColorOsFluid
+    val isDark = LocalIsDarkTheme.current
+    var isFocused by remember { mutableStateOf(false) }
+    val shape = if (isIris) IrisTheme.shapes.small else RoundedCornerShape(14.dp)
+    val fill = if (isIris) IrisTheme.colors.field else if (isDark) Color(0xFF252830) else Color(0xFFF2F2F4)
+    val focusRing = if (isIris) IrisTheme.colors.accent else MaterialTheme.colorScheme.primary
+    val textColor = MaterialTheme.colorScheme.onSurface
+    val labelColor = if (isIris) IrisTheme.colors.contentSecondary else MaterialTheme.colorScheme.onSurfaceVariant
+    val hintColor = if (isIris) IrisTheme.colors.contentTertiary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
+
+    Column(
+        modifier = modifier,
+        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = labelColor,
+            maxLines = 1,
+            modifier = Modifier.padding(start = 2.dp)
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(40.dp)
+                .clip(shape)
+                .background(fill)
+                .then(
+                    if (isFocused) Modifier.border(
+                        width = 1.5.dp,
+                        color = focusRing.copy(alpha = 0.85f),
+                        shape = shape
+                    )
+                    else Modifier
+                )
+                .padding(horizontal = 10.dp),
+            contentAlignment = if (textAlign == TextAlign.Center) Alignment.Center else Alignment.CenterStart
+        ) {
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                singleLine = true,
+                keyboardOptions = keyboardOptions,
+                cursorBrush = SolidColor(focusRing),
+                textStyle = MaterialTheme.typography.bodyMedium.copy(
+                    color = textColor,
+                    fontWeight = FontWeight.SemiBold,
+                    textAlign = textAlign
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onFocusChanged { state -> isFocused = state.isFocused },
+                decorationBox = { innerTextField ->
+                    Box(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = if (textAlign == TextAlign.Center) Alignment.Center else Alignment.CenterStart
+                    ) {
+                        if (value.isEmpty() && placeholder.isNotEmpty()) {
+                            Text(
+                                text = placeholder,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = hintColor,
+                                textAlign = textAlign,
+                                maxLines = 1
+                            )
+                        }
+                        innerTextField()
+                    }
+                }
+            )
+        }
+    }
+}
+
+/**
  * Unified ColorOS 17 circular glass week-picker button for all 4 tabs' top bar.
  */
 @Composable

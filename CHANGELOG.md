@@ -3,6 +3,15 @@
 All notable changes to **Martin 2.0** (`com.martin.fitness`) are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.7] - 2026-12-28
+
+### Fixed & Polished
+- **Workout Complete Banner & Auto-Dismiss Rest Timer (`Today`):** Added a celebratory Iris **Workout Complete** summary banner when all sets for the day are checked off (volume lifted, sets, PRs, 1-tap Next Day / Start Week X+1), auto-dismissed the rest timer on completing the final set, hid `-15s` / `Pause` in the `✓ Rest Done` capsule with a 6-second auto-dismiss, and added `84.dp` extra bottom clearance across all 4 tabs while the timer is visible.
+- **No Duplicate Set Counts or Truncated Rest Time (`Today`):** Stopped prepending `${sets}×` when the rep-scheme string already includes `×` (e.g., `1×5–7 Top + 2×8–10 Back-Off`) and allowed up to 2 subtitle lines so rest durations never clip on anchor or straight-set cards.
+- **Dark/AMOLED Contrast & Borderless Pill Inputs (`Cardio & Plyo`, `PRs & Volume`, `Today`):** Provided `LocalContentColor` (`#F5F5F7`) in `MartinTheme` and explicit `onSurface` ink across `Cardio & Plyo` and `PRs & Volume`, brightened translucent emerald completed cards (`#22C55E` + `1.dp` emerald border) on AMOLED black, and replaced boxy `OutlinedTextField` / `FilterChip` controls on `Cardio & Plyo` with borderless rounded pill inputs and chips.
+- **Clean `IrisSegmentedTabs` Alignment & Switch Spacing (`Cardio & Plyo`, `Plan & Cues`):** Increased `IrisSegmentedTabs` height to `44.dp` with centered, ellipsized 3-option labels and safe thumb bounds so `Crisp BUM` / `Slight Drift` / `ta-dam STOP` never clip or overlap, added extra bottom clearance on `Cardio & Plyo`, and added `14.dp` spacing between switch descriptions and tracks on `Plan & Cues`.
+- Bumped version metadata to `versionCode = 12` and `versionName = "1.2.7"`.
+
 ## [1.2.6] - 2026-12-28
 
 ### Changed & Polished

@@ -469,13 +469,23 @@ class TodayViewModel @Inject constructor(
             )
         }
         if (startRestTimer && isCompleted) {
-            val restDuration = if (setNumber == 1 && exercise.topSetRestSeconds != null) {
-                exercise.topSetRestSeconds
-            } else {
-                exercise.restSeconds
+            val allOtherSetsCompleted = state.exercises.all { exItem ->
+                exItem.sets.all { row ->
+                    (exItem.exercise.id == exercise.id && row.setNumber == setNumber) || row.isCompleted
+                }
             }
-            if (restDuration > 0) {
-                restTimerController.start(restDuration, exercise.name)
+            if (allOtherSetsCompleted && state.exercises.isNotEmpty()) {
+                // Entire workout is complete — dismiss any running rest timer instead of starting a new one
+                restTimerController.dismiss()
+            } else {
+                val restDuration = if (setNumber == 1 && exercise.topSetRestSeconds != null) {
+                    exercise.topSetRestSeconds
+                } else {
+                    exercise.restSeconds
+                }
+                if (restDuration > 0) {
+                    restTimerController.start(restDuration, exercise.name)
+                }
             }
         }
     }

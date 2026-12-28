@@ -94,12 +94,13 @@ private fun FloatingRestTimerCapsule(
     val mins = timer.remainingSeconds / 60
     val secs = timer.remainingSeconds % 60
     val formatted = String.format(Locale.US, "%d:%02d", mins, secs)
-    val progressFraction = if (timer.finishedAlert) 1f else timer.progress
+    val isDone = timer.finishedAlert || timer.remainingSeconds == 0
+    val progressFraction = if (isDone) 1f else timer.progress
 
     if (style.isColorOsFluid) {
         // Sleek single-row frosted Iris capsule with slim progress bar along its bottom edge
         val colors = IrisTheme.colors
-        val accent = if (timer.finishedAlert) semantics.optimalGreen else colors.accent
+        val accent = if (isDone) semantics.optimalGreen else colors.accent
         val capsuleShape = IrisTheme.shapes.pill
 
         Box(
@@ -116,41 +117,43 @@ private fun FloatingRestTimerCapsule(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                // Left: Icon + Countdown
+                // Left: Icon + Countdown / Done
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
                     IrisIcon(
-                        imageVector = if (timer.finishedAlert) Icons.Rounded.CheckCircle else Icons.Rounded.Timer,
+                        imageVector = if (isDone) Icons.Rounded.CheckCircle else Icons.Rounded.Timer,
                         contentDescription = "Rest timer",
                         tint = accent,
                         size = 18.dp
                     )
                     IrisText(
-                        text = if (timer.finishedAlert) "Done" else formatted,
+                        text = if (isDone) "Rest Done" else formatted,
                         style = IrisTheme.typography.title.copy(fontWeight = FontWeight.Bold),
-                        color = if (timer.finishedAlert) accent else colors.content,
+                        color = if (isDone) accent else colors.content,
                         maxLines = 1
                     )
                 }
 
-                // Right: Compact single-row controls (-15s, Pause/Play, +15s, ×)
+                // Right: Compact single-row controls (hide -15s & Pause/Play when Done)
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    CapsuleTextAction(
-                        label = "-15s",
-                        onClick = { onAdjust(-15) }
-                    )
-                    CapsuleIconAction(
-                        icon = if (timer.isPaused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
-                        contentDescription = if (timer.isPaused) "Resume timer" else "Pause timer",
-                        accent = accent,
-                        filled = true,
-                        onClick = onTogglePause
-                    )
+                    if (!isDone) {
+                        CapsuleTextAction(
+                            label = "-15s",
+                            onClick = { onAdjust(-15) }
+                        )
+                        CapsuleIconAction(
+                            icon = if (timer.isPaused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
+                            contentDescription = if (timer.isPaused) "Resume timer" else "Pause timer",
+                            accent = accent,
+                            filled = true,
+                            onClick = onTogglePause
+                        )
+                    }
                     CapsuleTextAction(
                         label = "+15s",
                         onClick = { onAdjust(15) }
@@ -182,12 +185,12 @@ private fun FloatingRestTimerCapsule(
 
     // Compact single-row Material You / Stealth Gym capsule
     MartinCard(
-        containerColor = if (timer.finishedAlert) {
+        containerColor = if (isDone) {
             semantics.optimalGreenContainer
         } else {
             MaterialTheme.colorScheme.surfaceContainerHigh
         },
-        borderColor = if (timer.finishedAlert) semantics.optimalGreen else MaterialTheme.colorScheme.primary,
+        borderColor = if (isDone) semantics.optimalGreen else MaterialTheme.colorScheme.primary,
         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 6.dp)
     ) {
         Column {
@@ -201,26 +204,29 @@ private fun FloatingRestTimerCapsule(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Icon(
-                        imageVector = if (timer.finishedAlert) Icons.Rounded.CheckCircle else Icons.Rounded.Timer,
+                        imageVector = if (isDone) Icons.Rounded.CheckCircle else Icons.Rounded.Timer,
                         contentDescription = "Rest timer",
-                        tint = if (timer.finishedAlert) semantics.optimalGreen else MaterialTheme.colorScheme.primary,
+                        tint = if (isDone) semantics.optimalGreen else MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
-                        text = if (timer.finishedAlert) "Done" else formatted,
+                        text = if (isDone) "Rest Done" else formatted,
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        color = if (isDone) semantics.optimalGreenOnContainer else MaterialTheme.colorScheme.onSurface
                     )
                 }
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = { onAdjust(-15) }) { Text("-15s") }
-                    IconButton(onClick = onTogglePause, modifier = Modifier.size(34.dp)) {
-                        Icon(
-                            imageVector = if (timer.isPaused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
-                            contentDescription = if (timer.isPaused) "Resume" else "Pause",
-                            modifier = Modifier.size(18.dp)
-                        )
+                    if (!isDone) {
+                        TextButton(onClick = { onAdjust(-15) }) { Text("-15s") }
+                        IconButton(onClick = onTogglePause, modifier = Modifier.size(34.dp)) {
+                            Icon(
+                                imageVector = if (timer.isPaused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
+                                contentDescription = if (timer.isPaused) "Resume" else "Pause",
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
                     }
                     TextButton(onClick = { onAdjust(15) }) { Text("+15s") }
                     IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {

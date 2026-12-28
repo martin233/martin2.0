@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -24,7 +25,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.irisui.core.IrisText
 import dev.irisui.core.IrisTheme
 import dev.irisui.effects.touchMotion
@@ -59,38 +63,41 @@ fun IrisSegmentedTabs(
     val shape = IrisTheme.shapes.pill
     val currentSelected by rememberUpdatedState(selectedIndex)
     val currentOnChange by rememberUpdatedState(onSelectedChange)
-    val left = remember { Animatable(selectedIndex.toFloat()) }
-    val right = remember { Animatable(selectedIndex + 1f) }
-    LaunchedEffect(selectedIndex) {
-        val towardsEnd = selectedIndex + 1f > right.targetValue
-        launch { left.animateTo(selectedIndex.toFloat(), if (towardsEnd) TrailingEdge else LeadingEdge) }
-        launch { right.animateTo(selectedIndex + 1f, if (towardsEnd) LeadingEdge else TrailingEdge) }
+    val safeCount = options.size.coerceAtLeast(1)
+    val clampedIndex = selectedIndex.coerceIn(0, safeCount - 1)
+    val left = remember { Animatable(clampedIndex.toFloat()) }
+    val right = remember { Animatable(clampedIndex + 1f) }
+    LaunchedEffect(clampedIndex, safeCount) {
+        val towardsEnd = clampedIndex + 1f > right.targetValue
+        launch { left.animateTo(clampedIndex.toFloat(), if (towardsEnd) TrailingEdge else LeadingEdge) }
+        launch { right.animateTo(clampedIndex + 1f, if (towardsEnd) LeadingEdge else TrailingEdge) }
     }
 
     Box(
         modifier
             .fillMaxWidth()
-            .height(40.dp)
+            .height(44.dp)
             // The whole control shrinks while held; the thumb itself still follows the finger across the segments.
             .touchMotion(shape = shape, yieldToConsumers = false)
             .clip(shape)
             .drawBehind {
                 drawRoundRect(trackColor, cornerRadius = CornerRadius(size.height / 2f))
                 val inset = 4.dp.toPx()
-                val segment = (size.width - 2f * inset) / options.size
+                val segment = (size.width - 2f * inset) / safeCount
                 val x0 = inset + left.value * segment
-                val x1 = inset + right.value * segment
+                val x1 = (inset + right.value * segment).coerceAtLeast(x0 + 1f)
+                val thumbHeight = (size.height - 2f * inset).coerceAtLeast(1f)
                 drawRoundRect(
                     thumbColor,
                     topLeft = Offset(x0, inset),
-                    size = Size(x1 - x0, size.height - 2f * inset),
-                    cornerRadius = CornerRadius((size.height - 2f * inset) / 2f),
+                    size = Size(x1 - x0, thumbHeight),
+                    cornerRadius = CornerRadius(thumbHeight / 2f),
                 )
             }
-            .pointerInput(options.size) {
+            .pointerInput(safeCount) {
                 awaitEachGesture {
                     fun indexAt(x: Float) =
-                        (x / (size.width.toFloat() / options.size)).toInt().coerceIn(0, options.lastIndex)
+                        (x / (size.width.toFloat() / safeCount)).toInt().coerceIn(0, safeCount - 1)
 
                     fun commit(index: Int) {
                         if (index != currentSelected) {
@@ -107,14 +114,32 @@ fun IrisSegmentedTabs(
                 }
             },
     ) {
-        Row(Modifier.fillMaxWidth().fillMaxHeight()) {
+        val labelStyle = IrisTheme.typography.label.copy(
+            fontSize = if (options.size >= 3) 13.sp else 14.sp,
+            lineHeight = 16.sp,
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .fillMaxHeight()
+                .padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             options.forEachIndexed { index, label ->
-                Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .padding(horizontal = 4.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
                     IrisText(
                         label,
-                        style = IrisTheme.typography.label,
-                        color = if (index == selectedIndex) selectedContentColor else unselectedContentColor,
+                        style = labelStyle,
+                        color = if (index == clampedIndex) selectedContentColor else unselectedContentColor,
+                        textAlign = TextAlign.Center,
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }

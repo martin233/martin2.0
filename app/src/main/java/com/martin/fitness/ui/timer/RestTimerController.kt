@@ -77,6 +77,7 @@ class RestTimerController(
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var timerJob: Job? = null
+    private var autoDismissJob: Job? = null
 
     private var endElapsedRealtimeMs: Long = 0L
     private var pausedRemainingMs: Long = 0L
@@ -87,6 +88,7 @@ class RestTimerController(
     fun start(seconds: Int, exerciseName: String) {
         if (seconds <= 0) return
         timerJob?.cancel()
+        autoDismissJob?.cancel()
         val now = elapsedRealtimeProvider()
         endElapsedRealtimeMs = now + seconds * 1_000L
         pausedRemainingMs = 0L
@@ -107,6 +109,7 @@ class RestTimerController(
     fun adjust(deltaSeconds: Int) {
         val current = _state.value
         if (!current.isActive) return
+        autoDismissJob?.cancel()
 
         val now = elapsedRealtimeProvider()
         val deltaMs = deltaSeconds * 1_000L
@@ -146,6 +149,7 @@ class RestTimerController(
                 if (timerJob?.isActive != true) {
                     launchTicker()
                 }
+                RestTimerService.clearCompletionAlert(context)
                 syncForegroundService()
             }
         }
@@ -154,6 +158,7 @@ class RestTimerController(
     fun togglePause() {
         val current = _state.value
         if (!current.isActive) return
+        autoDismissJob?.cancel()
         val now = elapsedRealtimeProvider()
 
         if (!current.isPaused) {
@@ -211,6 +216,7 @@ class RestTimerController(
 
     fun dismiss() {
         timerJob?.cancel()
+        autoDismissJob?.cancel()
         endElapsedRealtimeMs = 0L
         pausedRemainingMs = 0L
         _state.value = RestTimerState()
@@ -279,6 +285,14 @@ class RestTimerController(
             RestTimerService.postCompletionAlert(context, exerciseName)
         }
         triggerVibration()
+        autoDismissJob?.cancel()
+        autoDismissJob = scope.launch {
+            delay(6_000L)
+            val current = _state.value
+            if (current.isActive && (current.finishedAlert || current.remainingSeconds == 0)) {
+                dismiss()
+            }
+        }
     }
 
     @Suppress("DEPRECATION")

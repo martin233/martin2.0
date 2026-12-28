@@ -4,6 +4,7 @@ import android.app.Activity
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
@@ -52,7 +53,7 @@ private val ColorOsDarkScheme = darkColorScheme(
     background = Color(0xFF0A0B0E),
     onBackground = Color(0xFFF5F5F7),
     surface = Color(0xFF0A0B0E),
-    onSurface = Color(0xFFFFFFFF),
+    onSurface = Color(0xFFF5F5F7),
     surfaceVariant = Color(0xFF191B1F),
     onSurfaceVariant = Color(0xFF8A8A8E),
     surfaceContainerLowest = Color(0xFF07080A),
@@ -275,16 +276,22 @@ fun MartinTheme(
             ) {
                 MaterialTheme(
                     colorScheme = colorScheme,
-                    typography = MartinTypography,
-                    content = content
-                )
+                    typography = MartinTypography
+                ) {
+                    CompositionLocalProvider(LocalContentColor provides colorScheme.onSurface) {
+                        content()
+                    }
+                }
             }
         } else {
             MaterialTheme(
                 colorScheme = colorScheme,
-                typography = MartinTypography,
-                content = content
-            )
+                typography = MartinTypography
+            ) {
+                CompositionLocalProvider(LocalContentColor provides colorScheme.onSurface) {
+                    content()
+                }
+            }
         }
     }
 }
