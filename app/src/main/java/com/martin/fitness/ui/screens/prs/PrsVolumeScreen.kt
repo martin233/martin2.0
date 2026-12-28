@@ -2,6 +2,7 @@ package com.martin.fitness.ui.screens.prs
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -27,6 +29,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,12 +46,14 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.martin.fitness.data.local.BodyRecoveryLogEntity
 import com.martin.fitness.domain.MuscleVolumeAuditItem
 import com.martin.fitness.domain.TrainingCalculators
 import com.martin.fitness.domain.VolumeStatus
+import com.martin.fitness.ui.LocalColorOsHeaderController
 import com.martin.fitness.ui.components.MartinCard
 import com.martin.fitness.ui.components.SemanticBadge
 import com.martin.fitness.ui.components.adaptiveBottomContentPadding
@@ -55,6 +61,7 @@ import com.martin.fitness.ui.components.adaptiveTopContentPadding
 import com.martin.fitness.ui.theme.ColorOsAdaptiveProgressBar
 import com.martin.fitness.ui.theme.LocalAppStyle
 import com.martin.fitness.ui.theme.LocalHazeState
+import com.martin.fitness.ui.theme.LocalIsDarkTheme
 import com.martin.fitness.ui.theme.LocalSemanticColors
 import dev.chrisbanes.haze.hazeSource
 import java.util.Locale
@@ -70,12 +77,29 @@ private val AnchorLinePalette = listOf(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PrsVolumeScreen(
+    activeWeekForHeader: Int = 1,
+    onOpenWeekPicker: () -> Unit = {},
     viewModel: PrsVolumeViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val style = LocalAppStyle.current
+    val isDark = LocalIsDarkTheme.current
     val hazeState = LocalHazeState.current
+    val headerController = LocalColorOsHeaderController.current
+    val listState = rememberLazyListState()
     val semantics = LocalSemanticColors.current
+    val waveSpec = TrainingCalculators.weekWaveSpec(state.mesocycle?.activeWeek ?: activeWeekForHeader)
+
+    val scrolledPastTitle by remember {
+        derivedStateOf {
+            listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 70
+        }
+    }
+    LaunchedEffect(scrolledPastTitle, style.isColorOsFluid) {
+        if (style.isColorOsFluid) {
+            headerController?.update(scrolledPastTitle, "PRs & Volume")
+        }
+    }
 
     val listModifier = if (hazeState != null && style.isColorOsFluid) {
         Modifier
@@ -86,6 +110,7 @@ fun PrsVolumeScreen(
     }
 
     LazyColumn(
+        state = listState,
         modifier = listModifier,
         contentPadding = PaddingValues(
             start = 16.dp,
@@ -95,6 +120,32 @@ fun PrsVolumeScreen(
         ),
         verticalArrangement = Arrangement.spacedBy(style.sectionSpacing)
     ) {
+        if (style.isColorOsFluid) {
+            item(key = "coloros_prs_header") {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable(onClick = onOpenWeekPicker)
+                        .padding(top = 4.dp, bottom = 2.dp)
+                ) {
+                    Text(
+                        text = "PRs & Volume",
+                        fontSize = 32.sp,
+                        lineHeight = 38.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = (-0.5).sp,
+                        color = if (isDark) Color(0xFFF5F5F7) else Color(0xFF191919)
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "Week ${waveSpec.weekNumber} of 7 · ${state.volumeAudit.totalWeeklySets} weekly sets · 5 ★ anchors",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color(0xFF8A8A8E)
+                    )
+                }
+            }
+        }
         // Section 1: 5-Anchor Epley 1RM Dashboard
         item(key = "epley_dashboard") {
             MartinCard {

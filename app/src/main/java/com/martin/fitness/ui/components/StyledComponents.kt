@@ -27,13 +27,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bolt
-import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.automirrored.filled.FactCheck
+import androidx.compose.material.icons.automirrored.outlined.FactCheck
 import androidx.compose.material.icons.filled.Leaderboard
+import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.outlined.Bolt
-import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.Leaderboard
+import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Card
@@ -100,15 +100,15 @@ enum class MainTab(
         route = "today",
         label = "Today",
         shortLabel = "Today",
-        selectedIcon = Icons.Filled.FitnessCenter,
-        unselectedIcon = Icons.Outlined.FitnessCenter
+        selectedIcon = Icons.AutoMirrored.Filled.FactCheck,
+        unselectedIcon = Icons.AutoMirrored.Outlined.FactCheck
     ),
     CARDIO_PLYO(
         route = "cardio_plyo",
         label = "Cardio & Plyo",
         shortLabel = "Cardio",
-        selectedIcon = Icons.Filled.Bolt,
-        unselectedIcon = Icons.Outlined.Bolt
+        selectedIcon = Icons.Filled.LocalFireDepartment,
+        unselectedIcon = Icons.Outlined.LocalFireDepartment
     ),
     PRS_VOLUME(
         route = "prs_volume",
@@ -565,13 +565,13 @@ private fun ColorOsFloatingIslandBottomBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(horizontal = 24.dp, vertical = 10.dp)
+                .padding(horizontal = 16.dp, vertical = 10.dp)
                 .height(62.dp)
                 .shadow(
-                    elevation = 10.dp,
+                    elevation = 12.dp,
                     shape = dockShape,
-                    ambientColor = Color.Black.copy(alpha = if (isDark) 0.36f else 0.07f),
-                    spotColor = Color.Black.copy(alpha = if (isDark) 0.44f else 0.10f)
+                    ambientColor = Color.Black.copy(alpha = if (isDark) 0.36f else 0.08f),
+                    spotColor = Color.Black.copy(alpha = if (isDark) 0.44f else 0.11f)
                 )
                 .clip(dockShape)
                 .then(dockSurfaceModifier)
@@ -606,7 +606,7 @@ private fun ColorOsFloatingIslandBottomBar(
             verticalAlignment = Alignment.CenterVertically
         ) {
             val activeTint = if (isDark) Color.White else Color(0xFF111111)
-            val inactiveTint = if (isDark) Color(0xFF8A909B) else Color(0xFF6E737D)
+            val inactiveTint = if (isDark) Color(0xFF8A8A8E) else Color(0xFF6E6E73)
 
             tabs.forEach { tab ->
                 val selected = tab == currentTab

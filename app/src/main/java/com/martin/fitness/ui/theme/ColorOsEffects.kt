@@ -341,7 +341,7 @@ fun ColorOsBorderlessNumberField(
     val isDark = LocalIsDarkTheme.current
     var isFocused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(14.dp)
-    val fill = if (isDark) Color(0xFF252830) else Color(0xFFF2F4F7)
+    val fill = if (isDark) Color(0xFF252830) else Color(0xFFF2F2F4)
     val focusRing = Color(0xFF007AFF)
 
     Box(
@@ -404,7 +404,7 @@ fun ColorOsBorderlessNumberField(
 fun ColorOsCircularIconButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    size: Dp = 40.dp,
+    size: Dp = 42.dp,
     content: @Composable () -> Unit
 ) {
     val isDark = LocalIsDarkTheme.current

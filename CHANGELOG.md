@@ -3,6 +3,16 @@
 All notable changes to **Martin 2.0** (`com.martin.fitness`) are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.3] - 2026-12-28
+
+### Polished
+- **Merged Single-Title ColorOS Header (`COLOR_OS_FLUID`):** Eliminated the double `Today` + `Monday — Push` header dead space by rendering the active day name (e.g., `Monday — Push`, `32.sp` SemiBold `#191919`/`#F5F5F7`) directly beneath compact `42.dp` circular top-right buttons (`8.dp` below status bar), with `Week X of 7 · RIR · sets` tucked `4.dp` underneath in `#8A8A8E` and smooth compact-title crossfade on scroll across all 4 tabs.
+- **Exercise Card Ink & Subtle Info Icon:** Set exercise titles to crisp primary ink (`#191919` light / `#FFFFFF` dark, `SemiBold`) with muted `#8A8A8E` subtitles, and replaced the solid `(i)` circle with a subtle `#F2F2F4` circular `Icons.Outlined.Info` button (`#666666`).
+- **Neutral OPPO Light Canvas:** Shifted `COLOR_OS_FLUID` light canvas to neutral `#F6F6F6` with borderless `#FFFFFF` `22.dp` cards and `#F2F2F4` pill inputs.
+- **Floating Bottom Dock Proportions & Strict Outlined Inactive Icons:** Widened `FLOATING_PILL` (`16.dp` horizontal margin, `62.dp` height, `12.dp` ambient shadow) and enforced strict filled active (`#111111`/`#FFFFFF`) vs hollow outlined inactive (`#6E6E73`) icons across all 4 tabs (`FactCheck`, `LocalFireDepartment`, `Leaderboard`, `Settings`).
+- **Second-PC Developer Documentation:** Added `docs/DEVELOPMENT.md` (architecture map, second-PC setup for Linux/macOS/Windows, test suite, and release workflow) and updated `README.md`.
+- Bumped version metadata to `versionCode = 5` and `versionName = "1.1.3"`.
+
 ## [1.1.2] - 2026-12-28
 
 ### Fixed & Polished

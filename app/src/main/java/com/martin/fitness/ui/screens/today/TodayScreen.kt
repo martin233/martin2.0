@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -34,6 +35,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.automirrored.rounded.DirectionsRun
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Pause
@@ -59,6 +61,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -79,6 +82,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.martin.fitness.data.local.CardioPlyoLogEntity
@@ -87,6 +91,7 @@ import com.martin.fitness.domain.DefaultProgramSeed
 import com.martin.fitness.domain.LandingSymmetry
 import com.martin.fitness.domain.PlyoContactStatus
 import com.martin.fitness.domain.TrainingCalculators
+import com.martin.fitness.ui.LocalColorOsHeaderController
 import com.martin.fitness.ui.components.MartinCard
 import com.martin.fitness.ui.components.SemanticBadge
 import com.martin.fitness.ui.components.WeekWaveBanner
@@ -118,7 +123,21 @@ fun TodayScreen(
     val hazeState = LocalHazeState.current
     val dayMeta = DefaultProgramSeed.dayMeta(state.selectedDayOfWeek)
     val waveSpec = TrainingCalculators.weekWaveSpec(state.activeWeek)
+    val headerController = LocalColorOsHeaderController.current
+    val listState = rememberLazyListState()
     val view = LocalView.current
+
+    val pageTitle = "${dayMeta.fullDayName} — ${dayMeta.splitTitle}"
+    val scrolledPastTitle by remember {
+        derivedStateOf {
+            listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 70
+        }
+    }
+    LaunchedEffect(scrolledPastTitle, pageTitle, style.isColorOsFluid) {
+        if (style.isColorOsFluid) {
+            headerController?.update(scrolledPastTitle, pageTitle)
+        }
+    }
 
     DisposableEffect(keepScreenAwake, view) {
         val window = (view.context as? Activity)?.window
@@ -144,6 +163,7 @@ fun TodayScreen(
     }
 
     LazyColumn(
+        state = listState,
         modifier = listModifier,
         contentPadding = PaddingValues(
             start = 16.dp,
@@ -153,7 +173,7 @@ fun TodayScreen(
         ),
         verticalArrangement = Arrangement.spacedBy(style.sectionSpacing)
     ) {
-        // Minimal ColorOS Split + Tappable Week Subtitle right at the top (so exercises start high on screen)
+        // Single merged OPPO ColorOS large title (eliminates Today + Monday double header dead space)
         if (style.isColorOsFluid) {
             item(key = "coloros_day_summary") {
                 val totalDaySets = state.exercises.sumOf { it.effectiveSetCount }
@@ -163,15 +183,18 @@ fun TodayScreen(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(14.dp))
                         .clickable(onClick = onOpenWeekPicker)
-                        .padding(horizontal = 4.dp, vertical = 2.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                        .padding(top = 4.dp, bottom = 2.dp)
                 ) {
                     Text(
-                        text = "${dayMeta.fullDayName} — ${dayMeta.splitTitle}",
-                        style = MaterialTheme.typography.titleLarge,
+                        text = pageTitle,
+                        fontSize = 32.sp,
+                        lineHeight = 38.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onBackground
+                        letterSpacing = (-0.5).sp,
+                        color = if (isDark) Color(0xFFF5F5F7) else Color(0xFF191919),
+                        maxLines = 1
                     )
+                    Spacer(Modifier.height(4.dp))
                     Text(
                         text = buildString {
                             append("Week ${state.activeWeek} of 7 · ${waveSpec.rirTarget}")
@@ -183,7 +206,7 @@ fun TodayScreen(
                             }
                         },
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = Color(0xFF8A8A8E)
                     )
                 }
             }
@@ -640,6 +663,7 @@ private fun TodayExerciseCard(
     val exercise = item.exercise
     val semantics = LocalSemanticColors.current
     val style = LocalAppStyle.current
+    val isDark = LocalIsDarkTheme.current
     val haptics = LocalHapticFeedback.current
     var showCue by remember(exercise.id) { mutableStateOf(false) }
     var focusedSetNumber by remember(exercise.id) { mutableStateOf<Int?>(null) }
@@ -685,6 +709,12 @@ private fun TodayExerciseCard(
                     Text(
                         text = exercise.name,
                         style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (style.isColorOsFluid) {
+                            if (isDark) Color.White else Color(0xFF191919)
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        },
                         modifier = Modifier.weight(1f, fill = false)
                     )
                     if (style.isColorOsFluid && exercise.isTopSetAnchor) {
@@ -711,13 +741,13 @@ private fun TodayExerciseCard(
                         } • Tap for history"
                     },
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (style.isColorOsFluid) Color(0xFF8A8A8E) else MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1
                 )
             }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp)
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 if (item.hasFillableLastWeekSets) {
                     TextButton(
@@ -740,15 +770,37 @@ private fun TodayExerciseCard(
                         )
                     }
                 }
-                IconButton(
-                    onClick = { showCue = !showCue },
-                    modifier = Modifier.size(34.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Info,
-                        contentDescription = "Setup Cue",
-                        tint = if (showCue) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                if (style.isColorOsFluid) {
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .background(if (isDark) Color(0xFF252830) else Color(0xFFF2F2F4))
+                            .colorOsElasticPress(onClick = { showCue = !showCue }),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Info,
+                            contentDescription = "Setup Cue",
+                            tint = when {
+                                showCue -> Color(0xFF007AFF)
+                                isDark -> Color(0xFF9A9FA8)
+                                else -> Color(0xFF666666)
+                            },
+                            modifier = Modifier.size(17.dp)
+                        )
+                    }
+                } else {
+                    IconButton(
+                        onClick = { showCue = !showCue },
+                        modifier = Modifier.size(34.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Info,
+                            contentDescription = "Setup Cue",
+                            tint = if (showCue) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
         }

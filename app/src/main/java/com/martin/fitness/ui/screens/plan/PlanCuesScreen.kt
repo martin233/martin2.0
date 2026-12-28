@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -56,6 +57,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -69,6 +71,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.martin.fitness.BuildConfig
@@ -76,6 +79,8 @@ import com.martin.fitness.data.local.ExercisePlanEntity
 import com.martin.fitness.data.update.DownloadState
 import com.martin.fitness.domain.DefaultProgramSeed
 import com.martin.fitness.domain.MuscleGroup
+import com.martin.fitness.domain.TrainingCalculators
+import com.martin.fitness.ui.LocalColorOsHeaderController
 import com.martin.fitness.ui.components.MartinCard
 import com.martin.fitness.ui.components.SemanticBadge
 import com.martin.fitness.ui.components.adaptiveBottomContentPadding
@@ -84,6 +89,7 @@ import com.martin.fitness.ui.theme.ColorOsAdaptiveSwitch
 import com.martin.fitness.ui.theme.DarkMode
 import com.martin.fitness.ui.theme.LocalAppStyle
 import com.martin.fitness.ui.theme.LocalHazeState
+import com.martin.fitness.ui.theme.LocalIsDarkTheme
 import com.martin.fitness.ui.theme.LocalSemanticColors
 import com.martin.fitness.ui.theme.ThemeSettings
 import com.martin.fitness.ui.theme.UiStyle
@@ -93,12 +99,29 @@ import dev.chrisbanes.haze.hazeSource
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlanCuesScreen(
+    activeWeekForHeader: Int = 1,
+    onOpenWeekPicker: () -> Unit = {},
     viewModel: PlanCuesViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val style = LocalAppStyle.current
+    val isDark = LocalIsDarkTheme.current
     val hazeState = LocalHazeState.current
+    val headerController = LocalColorOsHeaderController.current
+    val listState = rememberLazyListState()
     val semantics = LocalSemanticColors.current
+    val waveSpec = TrainingCalculators.weekWaveSpec(state.mesocycle?.activeWeek ?: activeWeekForHeader)
+
+    val scrolledPastTitle by remember {
+        derivedStateOf {
+            listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 70
+        }
+    }
+    LaunchedEffect(scrolledPastTitle, style.isColorOsFluid) {
+        if (style.isColorOsFluid) {
+            headerController?.update(scrolledPastTitle, "Plan & Cues")
+        }
+    }
 
     var selectedDayFilter by remember { mutableStateOf(0) } // 0 = All
     var editingExercise by remember { mutableStateOf<ExercisePlanEntity?>(null) }
@@ -130,6 +153,7 @@ fun PlanCuesScreen(
     }
 
     LazyColumn(
+        state = listState,
         modifier = listModifier,
         contentPadding = PaddingValues(
             start = 16.dp,
@@ -139,6 +163,32 @@ fun PlanCuesScreen(
         ),
         verticalArrangement = Arrangement.spacedBy(style.sectionSpacing)
     ) {
+        if (style.isColorOsFluid) {
+            item(key = "coloros_plan_header") {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable(onClick = onOpenWeekPicker)
+                        .padding(top = 4.dp, bottom = 2.dp)
+                ) {
+                    Text(
+                        text = "Plan & Cues",
+                        fontSize = 32.sp,
+                        lineHeight = 38.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = (-0.5).sp,
+                        color = if (isDark) Color(0xFFF5F5F7) else Color(0xFF191919)
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "Week ${waveSpec.weekNumber} of 7 · ${waveSpec.rirTarget} · Appearance, Cues & Backup",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color(0xFF8A8A8E)
+                    )
+                }
+            }
+        }
         // Status Feedback Banner
         if (state.statusMessage != null) {
             item(key = "status_banner") {

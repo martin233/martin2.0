@@ -190,7 +190,7 @@ class TrainingCalculatorsTest {
     fun appStyleTokens_applyColorOs17LivingFlowWithoutTouchingOtherPresets() {
         val colorOs = appStyleTokensFor(UiStyle.COLOR_OS_FLUID)
         assertTrue(colorOs.isColorOsFluid)
-        assertEquals(24.dp, colorOs.cardCornerRadius)
+        assertEquals(22.dp, colorOs.cardCornerRadius)
         assertEquals(0.dp, colorOs.cardBorderWidth)
         assertEquals(14.dp, colorOs.inputCornerRadius)
         assertEquals(18.dp, colorOs.cardPadding)

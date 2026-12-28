@@ -54,7 +54,7 @@ data class SemanticColors(
 fun appStyleTokensFor(uiStyle: UiStyle): AppStyleTokens = when (uiStyle) {
     UiStyle.COLOR_OS_FLUID -> AppStyleTokens(
         uiStyle = UiStyle.COLOR_OS_FLUID,
-        cardCornerRadius = 24.dp,
+        cardCornerRadius = 22.dp,
         chipCornerRadius = 16.dp,
         inputCornerRadius = 14.dp,
         cardBorderWidth = 0.dp,

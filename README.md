@@ -33,11 +33,27 @@ Switch live from the top bar palette button or **Plan & Cues → Appearance** (p
 
 | Preset | Aesthetic & Geometry |
 | --- | --- |
-| **ColorOS Fluid** *(default)* | **OPPO ColorOS 17 "Living Flow" / Liquid Acrylic** — Haze `1.5.1` real-time & progressive vertical blur, Global Floating Island nav bar with sliding spring glass capsule (`dampingRatio = 0.72f`, `stiffness = 380f`) + horizontal swipe, Contour Glow 1dp gradient rims, Luminous Touch radial burst & elastic press (`0.965f` spring rebound), Collapsing Large-Title Header, Live Alert dark glossy rest timer capsule, `26.dp` cards (`#FFFFFF` / `#F2F4F7` light, `#1A1C20` / `#0A0B0E` dark). |
+| **ColorOS Fluid** *(default)* | **Native OPPO ColorOS System-App Aesthetic** — Neutral `#F6F6F6` light canvas with pure borderless `#FFFFFF` `22.dp` cards & `#F2F2F4` pill inputs (`#0A0B0E` / `#191B1F` dark, `#000000` / `#121214` AMOLED), Haze `1.5.1` progressive blur, wide `16.dp`-margin floating dock (`62.dp` height, filled active vs hollow outlined inactive icons, zero blue selection bubble), single merged `32.sp` header with compact `42.dp` circular top-right buttons & modal Week Picker, elastic luminous press physics, and Live Alert dark glossy rest timer capsule. |
 | **Material You** | Android 12+ (`API 31+`) dynamic wallpaper color scheme with M3 fallback, `16.dp` tonal cards (`0.dp` border), standard M3 `NavigationBar`. |
 | **Stealth Gym** | Deep obsidian `#0F172A` canvas, `#1E293B` cards, `12.dp` corners, `1.dp` borders, emerald `#145346` accent, compact bottom bar. |
 
 All presets support **System / Dark / Light** brightness mode and an **AMOLED Pure Black** override (`#000000` background / `#121214` cards in Dark Mode), while preserving locked contrast-safe semantic colors (`topSetAmber`, `plyoViolet`, `zone2Cyan`, `sprintRose`, `supersetIndigo`, `optimalGreen`).
+
+---
+
+## Working on a Second PC (Quick Start)
+
+See **[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)** for the full architecture map, pinned dependency versions, and release publishing checklist.
+
+```bash
+git clone https://github.com/martin233/martin2.0.git
+cd martin2.0
+```
+
+Create `local.properties` at the repo root pointing to your Android SDK (`platforms;android-35`, `build-tools;35.0.0`, `platform-tools`):
+- **Linux:** `sdk.dir=/home/<user>/Android/Sdk`
+- **macOS:** `sdk.dir=/Users/<user>/Library/Android/sdk`
+- **Windows:** `sdk.dir=C\:\\Users\\<user>\\AppData\\Local\\Android\\Sdk`
 
 ---
 
