@@ -3,6 +3,7 @@ package com.martin.fitness.ui.screens.today
 import android.app.Activity
 import android.view.WindowManager
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -26,6 +27,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -34,6 +36,7 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.automirrored.rounded.DirectionsRun
 import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.rounded.History
@@ -43,6 +46,7 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -67,13 +71,18 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -289,6 +298,8 @@ fun TodayScreen(
                         onFillLastWeek = { viewModel.fillExerciseFromLastWeek(item) },
                         onFillDeload = { viewModel.fillExerciseForDeload(item) },
                         onSwapExercise = { alt -> viewModel.swapExercise(item.exercise, alt) },
+                        onUpdateWeightStep = { step -> viewModel.updateWeightStep(item.exercise, step) },
+                        onUpdateMachineNote = { note -> viewModel.updateMachineNote(item.exercise, note) },
                         onOpenHistory = { viewModel.openExerciseHistory(item.exercise) }
                     )
                 }
@@ -332,6 +343,10 @@ fun TodayScreen(
     )
 }
 
+private enum class SetInputField { WEIGHT, REPS, RIR }
+
+private val WEIGHT_STEP_OPTIONS = listOf(1.25, 2.5, 5.0)
+
 @Composable
 private fun TodayExerciseCard(
     item: TodayExerciseUiItem,
@@ -341,15 +356,34 @@ private fun TodayExerciseCard(
     onFillLastWeek: () -> Unit,
     onFillDeload: () -> Unit,
     onSwapExercise: (String) -> Unit,
+    onUpdateWeightStep: (Double) -> Unit,
+    onUpdateMachineNote: (String) -> Unit,
     onOpenHistory: () -> Unit
 ) {
     val exercise = item.exercise
     val semantics = LocalSemanticColors.current
     val style = LocalAppStyle.current
-    val isDark = LocalIsDarkTheme.current
     val haptics = LocalHapticFeedback.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+
     var showCue by remember(exercise.id) { mutableStateOf(false) }
     var focusedSetNumber by remember(exercise.id) { mutableStateOf<Int?>(null) }
+    var focusedField by remember(exercise.id) { mutableStateOf(SetInputField.WEIGHT) }
+    var manuallyExpanded by remember(exercise.id) { mutableStateOf(false) }
+    var prevAllCompleted by remember(exercise.id) { mutableStateOf(item.isAllCompleted) }
+
+    // Auto-collapse when transitioning from incomplete -> all sets complete
+    LaunchedEffect(item.isAllCompleted) {
+        if (item.isAllCompleted && !prevAllCompleted) {
+            manuallyExpanded = false
+            focusedSetNumber = null
+        }
+        prevAllCompleted = item.isAllCompleted
+    }
+
+    val isCollapsed = item.isAllCompleted && !manuallyExpanded
+    val weightStepKg = exercise.weightStepKg.takeIf { it > 0.0 } ?: 2.5
 
     val restLabel = if (exercise.topSetRestSeconds != null) {
         "${exercise.restSeconds}–${exercise.topSetRestSeconds}s rest"
@@ -358,12 +392,68 @@ private fun TodayExerciseCard(
     }
 
     MartinCard(
+        modifier = Modifier.animateContentSize(),
         borderColor = when {
+            isCollapsed -> semantics.optimalGreen.copy(alpha = 0.55f)
             exercise.isTopSetAnchor -> semantics.topSetAmber.copy(alpha = 0.65f)
             exercise.supersetGroup != null -> semantics.supersetIndigo.copy(alpha = 0.6f)
             else -> MaterialTheme.colorScheme.outlineVariant
+        },
+        onClick = if (isCollapsed) {
+            { manuallyExpanded = true }
+        } else {
+            null
         }
     ) {
+        if (isCollapsed) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.CheckCircle,
+                        contentDescription = "Exercise completed",
+                        tint = semantics.optimalGreen,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = exercise.name,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (style.isColorOsFluid) IrisTheme.colors.content else MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = buildString {
+                                append("${item.completedSetCount}/${item.effectiveSetCount}")
+                                if (item.bestTodaySummary != null) {
+                                    append(" · Best: ${item.bestTodaySummary}")
+                                }
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (style.isColorOsFluid) IrisTheme.colors.contentSecondary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1
+                        )
+                    }
+                }
+                Icon(
+                    imageVector = Icons.Rounded.ExpandMore,
+                    contentDescription = "Expand exercise",
+                    tint = if (style.isColorOsFluid) IrisTheme.colors.contentSecondary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            return@MartinCard
+        }
+
         // Header row
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -411,21 +501,44 @@ private fun TodayExerciseCard(
                     Text(
                         text = if (style.isColorOsFluid) {
                             buildString {
-                                append("${exercise.muscleGroup.displayName} · $restLabel")
+                                append("${exercise.muscleGroup.displayName} · ${item.effectiveSetCount}×${exercise.repRangeLabel} · $restLabel")
                                 if (exercise.tempoOrNote?.contains("pause", ignoreCase = true) == true) {
                                     append(" · 2s pause")
                                 }
                             }
                         } else {
-                            "${exercise.muscleGroup.displayName} • ${exercise.repRangeLabel} • Rest ${
+                            "${exercise.muscleGroup.displayName} • ${item.effectiveSetCount}×${exercise.repRangeLabel} • Rest ${
                                 if (exercise.topSetRestSeconds != null) "${exercise.restSeconds}–${exercise.topSetRestSeconds}s"
                                 else "${exercise.restSeconds}s"
-                            } • Tap for history"
+                            }"
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = if (style.isColorOsFluid) IrisTheme.colors.contentSecondary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
+                }
+                if (exercise.machineNote.isNotBlank()) {
+                    Spacer(Modifier.height(3.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.clickable { showCue = true }
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Tune,
+                            contentDescription = "Machine setup note",
+                            tint = if (style.isColorOsFluid) IrisTheme.colors.accent else MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Text(
+                            text = exercise.machineNote,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (style.isColorOsFluid) IrisTheme.colors.accent else MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
             Row(
@@ -556,12 +669,15 @@ private fun TodayExerciseCard(
             }
         }
 
-        // Collapsible setup cue + 1-tap swap alternatives
+        // Collapsible setup cue, persistent 1-line machine note & 1-tap swap alternatives
         val swapOptions = remember(exercise.swapAlternativesPipe) {
             exercise.swapAlternativesPipe
                 .split("|")
                 .map { it.trim() }
                 .filter { it.isNotEmpty() }
+        }
+        var machineNoteText by remember(exercise.id, exercise.machineNote) {
+            mutableStateOf(exercise.machineNote)
         }
         AnimatedVisibility(visible = showCue) {
             Column(
@@ -569,15 +685,103 @@ private fun TodayExerciseCard(
                     .fillMaxWidth()
                     .padding(top = 10.dp)
                     .clip(RoundedCornerShape(if (style.isColorOsFluid) 14.dp else 10.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .background(if (style.isColorOsFluid) IrisTheme.colors.field else MaterialTheme.colorScheme.surfaceContainerHigh)
                     .padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
                     text = "Setup Cue: ${exercise.setupCue}",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = if (style.isColorOsFluid) IrisTheme.colors.content else MaterialTheme.colorScheme.onSurface
                 )
+
+                // Persistent 1-line Machine / Setup Note (saved across weeks)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(if (style.isColorOsFluid) IrisTheme.shapes.small else RoundedCornerShape(10.dp))
+                        .background(if (style.isColorOsFluid) IrisTheme.colors.surfaceElevated else MaterialTheme.colorScheme.surfaceContainer)
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Tune,
+                        contentDescription = null,
+                        tint = if (style.isColorOsFluid) IrisTheme.colors.contentSecondary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    BasicTextField(
+                        value = machineNoteText,
+                        onValueChange = { updated ->
+                            machineNoteText = updated
+                            onUpdateMachineNote(updated)
+                        },
+                        singleLine = true,
+                        cursorBrush = SolidColor(if (style.isColorOsFluid) IrisTheme.colors.accent else MaterialTheme.colorScheme.primary),
+                        textStyle = MaterialTheme.typography.bodySmall.copy(
+                            color = if (style.isColorOsFluid) IrisTheme.colors.content else MaterialTheme.colorScheme.onSurface
+                        ),
+                        modifier = Modifier.weight(1f),
+                        decorationBox = { inner ->
+                            Box(modifier = Modifier.fillMaxWidth()) {
+                                if (machineNoteText.isEmpty()) {
+                                    Text(
+                                        text = "Machine note (e.g., Seat #4, pulley #7)...",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = if (style.isColorOsFluid) IrisTheme.colors.contentTertiary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                        maxLines = 1
+                                    )
+                                }
+                                inner()
+                            }
+                        }
+                    )
+                }
+
+                // Flexible weight increment selector (1.25 / 2.5 / 5 kg)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Weight Step",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (style.isColorOsFluid) IrisTheme.colors.contentSecondary else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        WEIGHT_STEP_OPTIONS.forEach { step ->
+                            val selected = kotlin.math.abs(weightStepKg - step) < 0.01
+                            val pillShape = if (style.isColorOsFluid) IrisTheme.shapes.pill else RoundedCornerShape(12.dp)
+                            val accent = if (style.isColorOsFluid) IrisTheme.colors.accent else MaterialTheme.colorScheme.primary
+                            Box(
+                                modifier = Modifier
+                                    .clip(pillShape)
+                                    .background(
+                                        if (selected) accent.copy(alpha = 0.18f)
+                                        else if (style.isColorOsFluid) IrisTheme.colors.surfaceElevated else MaterialTheme.colorScheme.surfaceContainer
+                                    )
+                                    .adaptivePress(
+                                        shape = pillShape,
+                                        onClick = {
+                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            onUpdateWeightStep(step)
+                                        }
+                                    )
+                                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                            ) {
+                                Text(
+                                    text = "${TrainingCalculators.formatWeight(step)} kg",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (selected) accent else if (style.isColorOsFluid) IrisTheme.colors.content else MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+                    }
+                }
+
                 if (swapOptions.isNotEmpty()) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
@@ -694,26 +898,79 @@ private fun TodayExerciseCard(
         } else {
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(8.dp))
+
+        // Subtle fixed KG / REPS / RIR column mini-header above Set 1
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            val headerColor = if (style.isColorOsFluid) IrisTheme.colors.contentTertiary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+            Text(
+                text = "KG",
+                style = MaterialTheme.typography.labelSmall,
+                color = headerColor,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.weight(1.15f)
+            )
+            Text(
+                text = "REPS",
+                style = MaterialTheme.typography.labelSmall,
+                color = headerColor,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                text = "RIR",
+                style = MaterialTheme.typography.labelSmall,
+                color = headerColor,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.weight(0.85f)
+            )
+            Spacer(Modifier.width(32.dp))
+        }
 
         // Set Rows
-        Column(verticalArrangement = Arrangement.spacedBy(if (style.isColorOsFluid) 12.dp else 8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(if (style.isColorOsFluid) 10.dp else 8.dp)) {
             item.sets.forEach { setRow ->
                 SetInputRow(
                     row = setRow,
+                    weightStepKg = weightStepKg,
                     isRowFocused = focusedSetNumber == setRow.setNumber,
-                    onFocusRow = { focused ->
+                    focusedField = if (focusedSetNumber == setRow.setNumber) focusedField else SetInputField.WEIGHT,
+                    onFocusField = { field, focused ->
                         if (focused) {
                             focusedSetNumber = setRow.setNumber
-                        } else if (focusedSetNumber == setRow.setNumber) {
-                            // Keep bar visible while switching between kg/reps/rir fields in the same row
+                            focusedField = field
                         }
                     },
                     onToggleStepperBar = {
-                        focusedSetNumber = if (focusedSetNumber == setRow.setNumber) null else setRow.setNumber
+                        if (focusedSetNumber == setRow.setNumber) {
+                            focusedSetNumber = null
+                        } else {
+                            focusedSetNumber = setRow.setNumber
+                            focusedField = SetInputField.WEIGHT
+                        }
+                    },
+                    onCycleWeightStep = {
+                        val idx = WEIGHT_STEP_OPTIONS.indexOfFirst { kotlin.math.abs(it - weightStepKg) < 0.01 }
+                        val next = WEIGHT_STEP_OPTIONS[(idx + 1) % WEIGHT_STEP_OPTIONS.size]
+                        onUpdateWeightStep(next)
                     },
                     onUpdate = { weight, reps, rir, completed, triggerTimer ->
                         onUpdateSet(setRow.setNumber, weight, reps, rir, completed, triggerTimer)
+                        if (completed && !setRow.isCompleted) {
+                            // Auto-advance focus to next uncompleted set & dismiss keyboard
+                            keyboardController?.hide()
+                            focusManager.clearFocus(force = true)
+                            val nextUncompleted = item.sets.firstOrNull { !it.isCompleted && it.setNumber > setRow.setNumber }
+                                ?: item.sets.firstOrNull { !it.isCompleted && it.setNumber != setRow.setNumber }
+                            focusedSetNumber = nextUncompleted?.setNumber
+                            focusedField = SetInputField.WEIGHT
+                        }
                     }
                 )
             }
@@ -724,9 +981,12 @@ private fun TodayExerciseCard(
 @Composable
 private fun SetInputRow(
     row: TodaySetUiRow,
+    weightStepKg: Double,
     isRowFocused: Boolean,
-    onFocusRow: (Boolean) -> Unit,
+    focusedField: SetInputField,
+    onFocusField: (SetInputField, Boolean) -> Unit,
     onToggleStepperBar: () -> Unit,
+    onCycleWeightStep: () -> Unit,
     onUpdate: (Double?, Int?, Double?, Boolean, Boolean) -> Unit
 ) {
     val semantics = LocalSemanticColors.current
@@ -761,14 +1021,17 @@ private fun SetInputRow(
     }
 
     val weightPlaceholder = when {
-        row.suggestedBackOffKg != null -> "${TrainingCalculators.formatWeight(row.suggestedBackOffKg)} kg"
-        row.suggestedDeloadKg != null -> "~${TrainingCalculators.formatWeight(row.suggestedDeloadKg)} kg"
+        row.suggestedBackOffKg != null -> TrainingCalculators.formatWeight(row.suggestedBackOffKg)
+        row.suggestedDeloadKg != null -> "~${TrainingCalculators.formatWeight(row.suggestedDeloadKg)}"
+        row.ghostWeightKg != null -> TrainingCalculators.formatWeight(row.ghostWeightKg)
         else -> "kg"
     }
+    val repsPlaceholder = row.ghostReps?.toString() ?: "Reps"
+    val stepLabel = TrainingCalculators.formatWeight(weightStepKg)
 
     val stepWeightBy: (Double) -> Unit = { delta ->
         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-        val seed = weightText.toDoubleOrNull() ?: row.suggestedBackOffKg ?: row.previousWeekWeightKg
+        val seed = weightText.toDoubleOrNull() ?: row.ghostWeightKg
         val next = TrainingCalculators.stepWeight(seed, delta)
         weightText = TrainingCalculators.formatWeight(next)
         onUpdate(
@@ -782,7 +1045,7 @@ private fun SetInputRow(
 
     val stepRepsBy: (Int) -> Unit = { delta ->
         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-        val seed = repsText.toIntOrNull() ?: row.previousWeekReps
+        val seed = repsText.toIntOrNull() ?: row.ghostReps
         val next = TrainingCalculators.stepReps(seed, delta)
         repsText = next.toString()
         onUpdate(
@@ -791,6 +1054,50 @@ private fun SetInputRow(
             rirText.toDoubleOrNull(),
             row.isCompleted,
             false
+        )
+    }
+
+    val applyQuickRir: (Int) -> Unit = { rirVal ->
+        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        rirText = rirVal.toString()
+        onUpdate(
+            weightText.toDoubleOrNull(),
+            repsText.toIntOrNull(),
+            rirVal.toDouble(),
+            row.isCompleted,
+            false
+        )
+    }
+
+    val onToggleCompleted: (Boolean) -> Unit = { checked ->
+        haptics.performHapticFeedback(
+            if (checked) HapticFeedbackType.LongPress else HapticFeedbackType.TextHandleMove
+        )
+        // One-tap ghost commit: checking off an uncompleted set commits ghost weight & reps immediately
+        val committedWeight = if (checked) {
+            weightText.toDoubleOrNull() ?: row.ghostWeightKg
+        } else {
+            weightText.toDoubleOrNull()
+        }
+        val committedReps = if (checked) {
+            repsText.toIntOrNull() ?: row.ghostReps
+        } else {
+            repsText.toIntOrNull()
+        }
+        if (checked) {
+            if (weightText.isEmpty() && committedWeight != null) {
+                weightText = TrainingCalculators.formatWeight(committedWeight)
+            }
+            if (repsText.isEmpty() && committedReps != null) {
+                repsText = committedReps.toString()
+            }
+        }
+        onUpdate(
+            committedWeight,
+            committedReps,
+            rirText.toDoubleOrNull(),
+            checked,
+            checked
         )
     }
 
@@ -810,7 +1117,6 @@ private fun SetInputRow(
                     text = when {
                         row.isTopSet -> "Set ${row.setNumber} · ★ TOP (${row.targetRepRange})"
                         row.isBackOffSet -> "Set ${row.setNumber} · Back-Off (${row.targetRepRange})"
-                        row.targetRepRange.isNotBlank() -> "Set ${row.setNumber} · ${row.targetRepRange}"
                         else -> "Set ${row.setNumber}"
                     },
                     style = MaterialTheme.typography.labelMedium,
@@ -836,7 +1142,7 @@ private fun SetInputRow(
                 Text(
                     text = row.previousWeekGhost,
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = if (style.isColorOsFluid) IrisTheme.colors.contentSecondary else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
@@ -863,7 +1169,8 @@ private fun SetInputRow(
                     },
                     placeholder = weightPlaceholder,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    onFocusChange = onFocusRow,
+                    onFocusChange = { focused -> onFocusField(SetInputField.WEIGHT, focused) },
+                    highlighted = isRowFocused && focusedField == SetInputField.WEIGHT,
                     modifier = Modifier.weight(1.15f)
                 )
                 CompactNumberPillField(
@@ -879,9 +1186,10 @@ private fun SetInputRow(
                             false
                         )
                     },
-                    placeholder = "Reps",
+                    placeholder = repsPlaceholder,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    onFocusChange = onFocusRow,
+                    onFocusChange = { focused -> onFocusField(SetInputField.REPS, focused) },
+                    highlighted = isRowFocused && focusedField == SetInputField.REPS,
                     modifier = Modifier.weight(1f)
                 )
                 CompactNumberPillField(
@@ -899,7 +1207,8 @@ private fun SetInputRow(
                     },
                     placeholder = "RIR",
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    onFocusChange = onFocusRow,
+                    onFocusChange = { focused -> onFocusField(SetInputField.RIR, focused) },
+                    highlighted = isRowFocused && focusedField == SetInputField.RIR,
                     modifier = Modifier.weight(0.85f)
                 )
                 Box(
@@ -908,59 +1217,83 @@ private fun SetInputRow(
                 ) {
                     AdaptiveCheckbox(
                         checked = row.isCompleted,
-                        onCheckedChange = { checked ->
-                            haptics.performHapticFeedback(
-                                if (checked) HapticFeedbackType.LongPress else HapticFeedbackType.TextHandleMove
-                            )
-                            onUpdate(
-                                weightText.toDoubleOrNull(),
-                                repsText.toIntOrNull(),
-                                rirText.toDoubleOrNull(),
-                                checked,
-                                checked
-                            )
-                        }
+                        onCheckedChange = onToggleCompleted
                     )
                 }
             }
 
-            // Calm, scannable card: compact segmented quick-stepper bar appears cleanly for the focused set row
+            // Contextual quick-stepper bar (Weight/Reps with step toggle, or 1-tap RIR 0..4 pills when RIR is focused)
             AnimatedVisibility(visible = isRowFocused) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                        .padding(horizontal = 4.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    SegmentedStepItem(
-                        label = "-2.5 kg",
-                        onClick = { stepWeightBy(-2.5) },
-                        modifier = Modifier.weight(1f)
-                    )
-                    SegmentedStepItem(
-                        label = "+2.5 kg",
-                        onClick = { stepWeightBy(2.5) },
-                        modifier = Modifier.weight(1f)
-                    )
-                    Box(
+                if (focusedField == SetInputField.RIR) {
+                    Row(
                         modifier = Modifier
-                            .width(1.dp)
-                            .height(16.dp)
-                            .background(MaterialTheme.colorScheme.outlineVariant)
-                    )
-                    SegmentedStepItem(
-                        label = "-1 rep",
-                        onClick = { stepRepsBy(-1) },
-                        modifier = Modifier.weight(0.9f)
-                    )
-                    SegmentedStepItem(
-                        label = "+1 rep",
-                        onClick = { stepRepsBy(1) },
-                        modifier = Modifier.weight(0.9f)
-                    )
+                            .fillMaxWidth()
+                            .clip(IrisTheme.shapes.small)
+                            .background(IrisTheme.colors.field)
+                            .padding(horizontal = 6.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "RIR",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = IrisTheme.colors.contentSecondary,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 4.dp)
+                        )
+                        listOf(0, 1, 2, 3, 4).forEach { rirOption ->
+                            val selected = rirText.toDoubleOrNull() == rirOption.toDouble()
+                            SegmentedStepItem(
+                                label = "$rirOption",
+                                selected = selected,
+                                onClick = { applyQuickRir(rirOption) },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(IrisTheme.shapes.small)
+                            .background(IrisTheme.colors.field)
+                            .padding(horizontal = 4.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        SegmentedStepItem(
+                            label = "±$stepLabel",
+                            selected = true,
+                            onClick = onCycleWeightStep,
+                            modifier = Modifier.weight(0.85f)
+                        )
+                        SegmentedStepItem(
+                            label = "-$stepLabel",
+                            onClick = { stepWeightBy(-weightStepKg) },
+                            modifier = Modifier.weight(0.95f)
+                        )
+                        SegmentedStepItem(
+                            label = "+$stepLabel",
+                            onClick = { stepWeightBy(weightStepKg) },
+                            modifier = Modifier.weight(0.95f)
+                        )
+                        Box(
+                            modifier = Modifier
+                                .width(1.dp)
+                                .height(16.dp)
+                                .background(IrisTheme.colors.divider)
+                        )
+                        SegmentedStepItem(
+                            label = "-1r",
+                            onClick = { stepRepsBy(-1) },
+                            modifier = Modifier.weight(0.75f)
+                        )
+                        SegmentedStepItem(
+                            label = "+1r",
+                            onClick = { stepRepsBy(1) },
+                            modifier = Modifier.weight(0.75f)
+                        )
+                    }
                 }
             }
         } else {
@@ -1003,7 +1336,7 @@ private fun SetInputRow(
                             false
                         )
                     },
-                    placeholder = { Text("Reps", style = MaterialTheme.typography.bodySmall) },
+                    placeholder = { Text(repsPlaceholder, style = MaterialTheme.typography.bodySmall) },
                     singleLine = true,
                     shape = inputShape,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -1032,18 +1365,7 @@ private fun SetInputRow(
                 )
                 AdaptiveCheckbox(
                     checked = row.isCompleted,
-                    onCheckedChange = { checked ->
-                        haptics.performHapticFeedback(
-                            if (checked) HapticFeedbackType.LongPress else HapticFeedbackType.TextHandleMove
-                        )
-                        onUpdate(
-                            weightText.toDoubleOrNull(),
-                            repsText.toIntOrNull(),
-                            rirText.toDoubleOrNull(),
-                            checked,
-                            checked
-                        )
-                    }
+                    onCheckedChange = onToggleCompleted
                 )
             }
 
@@ -1053,13 +1375,13 @@ private fun SetInputRow(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 QuickStepperPill(
-                    label = "-2.5 kg",
-                    onClick = { stepWeightBy(-2.5) },
+                    label = "-$stepLabel kg",
+                    onClick = { stepWeightBy(-weightStepKg) },
                     modifier = Modifier.weight(1f)
                 )
                 QuickStepperPill(
-                    label = "+2.5 kg",
-                    onClick = { stepWeightBy(2.5) },
+                    label = "+$stepLabel kg",
+                    onClick = { stepWeightBy(weightStepKg) },
                     modifier = Modifier.weight(1f)
                 )
                 Spacer(Modifier.width(4.dp))
@@ -1082,21 +1404,29 @@ private fun SetInputRow(
 private fun SegmentedStepItem(
     label: String,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    selected: Boolean = false
 ) {
+    val isIris = LocalAppStyle.current.isColorOsFluid
     val shape = RoundedCornerShape(10.dp)
+    val accent = if (isIris) IrisTheme.colors.accent else MaterialTheme.colorScheme.primary
     Box(
         modifier = modifier
             .height(28.dp)
             .clip(shape)
+            .then(
+                if (selected) Modifier.background(accent.copy(alpha = 0.16f))
+                else Modifier
+            )
             .adaptivePress(shape = shape, withGlow = true, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurface,
-            fontWeight = FontWeight.SemiBold
+            color = if (selected) accent else if (isIris) IrisTheme.colors.content else MaterialTheme.colorScheme.onSurface,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1
         )
     }
 }

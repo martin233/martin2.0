@@ -156,7 +156,7 @@ fun AdaptiveTabScaffold(
             }
         }
         val selectedIndex = MainTab.entries.indexOf(chrome.currentTab).coerceAtLeast(0)
-        val extraTimerBottom = if (chrome.timerState.isActive) 144.dp else 0.dp
+        val extraTimerBottom = if (chrome.timerState.isActive) 68.dp else 0.dp
 
         IrisLargeTitleScaffold(
             title = title,
@@ -206,7 +206,7 @@ fun AdaptiveTabScaffold(
             content(mergedPadding, largeTitleSlot)
         }
     } else {
-        val extraTimerBottom = if (chrome?.timerState?.isActive == true) 136.dp else 0.dp
+        val extraTimerBottom = if (chrome?.timerState?.isActive == true) 68.dp else 0.dp
         val horizontalPad = if (edgeToEdgeHorizontal) 0.dp else 16.dp
         val m3Padding = PaddingValues(
             start = horizontalPad,

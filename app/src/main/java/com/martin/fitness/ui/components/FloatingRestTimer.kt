@@ -11,7 +11,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,7 +18,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -27,20 +25,19 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Timer
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.martin.fitness.ui.theme.LocalAppStyle
 import com.martin.fitness.ui.theme.LocalSemanticColors
@@ -76,7 +73,7 @@ fun FloatingRestTimerOverlay(
         exit = slideOutVertically(targetOffsetY = { it / 2 }) + fadeOut(),
         modifier = modifier
     ) {
-        FloatingRestTimerCard(
+        FloatingRestTimerCapsule(
             timer = timer,
             onAdjust = onAdjust,
             onTogglePause = onTogglePause,
@@ -86,7 +83,7 @@ fun FloatingRestTimerOverlay(
 }
 
 @Composable
-private fun FloatingRestTimerCard(
+private fun FloatingRestTimerCapsule(
     timer: RestTimerState,
     onAdjust: (Int) -> Unit,
     onTogglePause: () -> Unit,
@@ -97,239 +94,203 @@ private fun FloatingRestTimerCard(
     val mins = timer.remainingSeconds / 60
     val secs = timer.remainingSeconds % 60
     val formatted = String.format(Locale.US, "%d:%02d", mins, secs)
+    val progressFraction = if (timer.finishedAlert) 1f else timer.progress
 
     if (style.isColorOsFluid) {
+        // Sleek single-row frosted Iris capsule with slim progress bar along its bottom edge
         val colors = IrisTheme.colors
         val accent = if (timer.finishedAlert) semantics.optimalGreen else colors.accent
-        val shape = IrisTheme.shapes.card
+        val capsuleShape = IrisTheme.shapes.pill
+
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .glass(shape, GlassDefaults.bottomBar())
-                .clip(shape)
-                .padding(horizontal = 16.dp, vertical = 12.dp)
+                .glass(capsuleShape, GlassDefaults.bottomBar())
+                .clip(capsuleShape)
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp)
+                    .padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                // Left: Icon + Countdown
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(IrisTheme.shapes.pill)
-                                .background(accent.copy(alpha = 0.18f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            IrisIcon(
-                                imageVector = if (timer.finishedAlert) Icons.Rounded.CheckCircle else Icons.Rounded.Timer,
-                                contentDescription = "Rest timer",
-                                tint = accent,
-                                size = 19.dp
-                            )
-                        }
-                        Column(modifier = Modifier.weight(1f)) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                IrisText(
-                                    text = if (timer.finishedAlert) "Rest Complete" else formatted,
-                                    style = IrisTheme.typography.title.copy(fontWeight = FontWeight.Bold),
-                                    color = colors.content
-                                )
-                                if (timer.isPaused && !timer.finishedAlert) {
-                                    IrisText(
-                                        text = "PAUSED",
-                                        style = IrisTheme.typography.label.copy(fontWeight = FontWeight.SemiBold),
-                                        color = accent
-                                    )
-                                }
-                            }
-                            IrisText(
-                                text = timer.exerciseName.ifBlank { "Live Rest Alert" },
-                                style = IrisTheme.typography.subtitleSmall,
-                                color = colors.contentSecondary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .size(32.dp)
-                            .touchMotion(shape = IrisTheme.shapes.pill, highlightAlpha = 0f)
-                            .clip(IrisTheme.shapes.pill)
-                            .background(colors.content.copy(alpha = 0.10f))
-                            .touchGlow(strength = 0.16f, radius = 60.dp)
-                            .irisClickable(onClick = onDismiss, haptic = null),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        IrisIcon(
-                            imageVector = Icons.Rounded.Close,
-                            contentDescription = "Dismiss timer",
-                            tint = colors.content,
-                            size = 16.dp
-                        )
-                    }
+                    IrisIcon(
+                        imageVector = if (timer.finishedAlert) Icons.Rounded.CheckCircle else Icons.Rounded.Timer,
+                        contentDescription = "Rest timer",
+                        tint = accent,
+                        size = 18.dp
+                    )
+                    IrisText(
+                        text = if (timer.finishedAlert) "Done" else formatted,
+                        style = IrisTheme.typography.title.copy(fontWeight = FontWeight.Bold),
+                        color = if (timer.finishedAlert) accent else colors.content,
+                        maxLines = 1
+                    )
                 }
 
-                IrisProgressBar(
-                    progress = if (timer.finishedAlert) 1f else timer.progress,
-                    color = accent,
-                    trackColor = colors.trackEmpty
-                )
-
+                // Right: Compact single-row controls (-15s, Pause/Play, +15s, ×)
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    IrisTimerActionPill(
+                    CapsuleTextAction(
                         label = "-15s",
-                        accent = accent,
-                        onClick = { onAdjust(-15) },
-                        modifier = Modifier.weight(1f)
+                        onClick = { onAdjust(-15) }
                     )
-                    IrisTimerActionPill(
-                        label = if (timer.isPaused) "Resume" else "Pause",
+                    CapsuleIconAction(
+                        icon = if (timer.isPaused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
+                        contentDescription = if (timer.isPaused) "Resume timer" else "Pause timer",
                         accent = accent,
                         filled = true,
-                        onClick = onTogglePause,
-                        modifier = Modifier.weight(1.2f)
+                        onClick = onTogglePause
                     )
-                    IrisTimerActionPill(
+                    CapsuleTextAction(
                         label = "+15s",
-                        accent = accent,
-                        onClick = { onAdjust(15) },
-                        modifier = Modifier.weight(1f)
+                        onClick = { onAdjust(15) }
+                    )
+                    CapsuleIconAction(
+                        icon = Icons.Rounded.Close,
+                        contentDescription = "Dismiss timer",
+                        accent = colors.content,
+                        filled = false,
+                        onClick = onDismiss
                     )
                 }
             }
+
+            // Slim 3.dp Iris progress bar tucked cleanly along the bottom edge
+            IrisProgressBar(
+                progress = progressFraction,
+                color = accent,
+                trackColor = colors.trackEmpty.copy(alpha = 0.35f),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .height(3.dp)
+            )
         }
         return
     }
 
-    // Material You & Stealth Gym sticky bar
+    // Compact single-row Material You / Stealth Gym capsule
     MartinCard(
         containerColor = if (timer.finishedAlert) {
             semantics.optimalGreenContainer
         } else {
             MaterialTheme.colorScheme.surfaceContainerHigh
         },
-        borderColor = if (timer.finishedAlert) semantics.optimalGreen else MaterialTheme.colorScheme.primary
+        borderColor = if (timer.finishedAlert) semantics.optimalGreen else MaterialTheme.colorScheme.primary,
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 6.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        Column {
             Row(
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.weight(1f)
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Icon(
-                    imageVector = if (timer.finishedAlert) Icons.Rounded.CheckCircle else Icons.Rounded.Timer,
-                    contentDescription = "Rest timer",
-                    tint = if (timer.finishedAlert) semantics.optimalGreen else MaterialTheme.colorScheme.primary
-                )
-                Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = if (timer.finishedAlert) Icons.Rounded.CheckCircle else Icons.Rounded.Timer,
+                        contentDescription = "Rest timer",
+                        tint = if (timer.finishedAlert) semantics.optimalGreen else MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
                     Text(
-                        text = if (timer.finishedAlert) "Rest Complete — Next Set!" else "Rest Timer • $formatted",
-                        style = MaterialTheme.typography.titleSmall,
+                        text = if (timer.finishedAlert) "Done" else formatted,
+                        style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
-                    Text(
-                        text = timer.exerciseName,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                }
+
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { onAdjust(-15) }) { Text("-15s") }
+                    IconButton(onClick = onTogglePause, modifier = Modifier.size(34.dp)) {
+                        Icon(
+                            imageVector = if (timer.isPaused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
+                            contentDescription = if (timer.isPaused) "Resume" else "Pause",
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    TextButton(onClick = { onAdjust(15) }) { Text("+15s") }
+                    IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
+                        Icon(Icons.Rounded.Close, contentDescription = "Dismiss", modifier = Modifier.size(16.dp))
+                    }
                 }
             }
-            IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
-                Icon(Icons.Rounded.Close, contentDescription = "Dismiss timer", modifier = Modifier.size(18.dp))
-            }
-        }
-
-        Spacer(Modifier.height(6.dp))
-        LinearProgressIndicator(
-            progress = { if (timer.finishedAlert) 1f else timer.progress },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(5.dp)
-                .clip(RoundedCornerShape(4.dp))
-        )
-        Spacer(Modifier.height(8.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            OutlinedButton(
-                onClick = { onAdjust(-15) },
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                modifier = Modifier.weight(1f)
-            ) {
-                Text("-15s")
-            }
-            FilledTonalButton(
-                onClick = onTogglePause,
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                modifier = Modifier.weight(1.1f)
-            ) {
-                Icon(
-                    imageVector = if (timer.isPaused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp)
-                )
-                Spacer(Modifier.width(4.dp))
-                Text(if (timer.isPaused) "Resume" else "Pause")
-            }
-            OutlinedButton(
-                onClick = { onAdjust(15) },
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                modifier = Modifier.weight(1f)
-            ) {
-                Text("+15s")
-            }
+            Spacer(Modifier.height(2.dp))
+            LinearProgressIndicator(
+                progress = { progressFraction },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(3.dp)
+                    .clip(RoundedCornerShape(2.dp))
+            )
         }
     }
 }
 
 @Composable
-private fun IrisTimerActionPill(
+private fun CapsuleTextAction(
     label: String,
-    accent: Color,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    filled: Boolean = false
+    onClick: () -> Unit
 ) {
     val colors = IrisTheme.colors
     val shape = IrisTheme.shapes.pill
     Box(
-        modifier = modifier
-            .height(34.dp)
+        modifier = Modifier
+            .height(30.dp)
             .touchMotion(shape = shape, highlightAlpha = 0f)
             .clip(shape)
-            .background(if (filled) accent.copy(alpha = 0.22f) else colors.content.copy(alpha = 0.08f))
-            .touchGlow(strength = 0.16f, radius = 80.dp)
-            .irisClickable(onClick = onClick, haptic = null),
+            .background(colors.content.copy(alpha = 0.08f))
+            .touchGlow(strength = 0.16f, radius = 60.dp)
+            .irisClickable(onClick = onClick, haptic = null)
+            .padding(horizontal = 10.dp),
         contentAlignment = Alignment.Center
     ) {
         IrisText(
             text = label,
             style = IrisTheme.typography.label.copy(fontWeight = FontWeight.SemiBold),
-            color = if (filled) accent else colors.content
+            color = colors.content
+        )
+    }
+}
+
+@Composable
+private fun CapsuleIconAction(
+    icon: ImageVector,
+    contentDescription: String,
+    accent: Color,
+    filled: Boolean,
+    onClick: () -> Unit
+) {
+    val colors = IrisTheme.colors
+    val shape = IrisTheme.shapes.pill
+    Box(
+        modifier = Modifier
+            .size(30.dp)
+            .touchMotion(shape = shape, highlightAlpha = 0f)
+            .clip(shape)
+            .background(if (filled) accent.copy(alpha = 0.22f) else colors.content.copy(alpha = 0.08f))
+            .touchGlow(strength = 0.16f, radius = 56.dp)
+            .irisClickable(onClick = onClick, haptic = null),
+        contentAlignment = Alignment.Center
+    ) {
+        IrisIcon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = if (filled) accent else colors.content,
+            size = 16.dp
         )
     }
 }

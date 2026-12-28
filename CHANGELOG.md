@@ -3,6 +3,17 @@
 All notable changes to **Martin 2.0** (`com.martin.fitness`) are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.5] - 2026-12-28
+
+### Added & Improved
+- **Auto-Cascade & 1-Tap Ghost Commit (`Today`):** Straight-set exercises automatically cascade Set 1's weight and reps as muted ghost placeholders on uncompleted Sets `2..N`; tapping the checkbox on any uncompleted set commits its ghost values and checks the set off in 1 tap.
+- **Auto-Advance Focus & Keyboard Dismiss:** Checking off a set dismisses the software keyboard and immediately shifts the subtle Iris focus ring and quick-stepper bar to the next uncompleted set (or hides the bar once all sets are complete).
+- **Cleaner Card & Column Hierarchy:** Moved `sets×repRange` once into the card subtitle (`Triceps · 3×10–12 · 75s rest`), simplified straight-set labels to `Set 1 / Set 2 / Set 3` (keeping `★ TOP` / `Back-Off` on anchors), and added a subtle fixed `KG / REPS / RIR` mini-header above Set 1.
+- **Compact Single-Row Iris Rest Timer Capsule:** Redesigned the active timer into a `50.dp` frosted Iris pill (`⏱ 0:42`, `-15s`, `Pause/Play`, `+15s`, `×`) with a slim `3.dp` `IrisProgressBar` along its bottom edge so it doesn't obscure the next exercise.
+- **Quick RIR Pills, Per-Exercise Weight Step & Persistent Machine Note:** Focusing `RIR` switches the stepper bar to 1-tap `0 / 1 / 2 / 3 / 4` pills; added persistent per-exercise `weightStepKg` (`1.25 / 2.5 / 5 kg`) and 1-line `machineNote` backed by Room `version = 2` (`MIGRATION_1_2` preserving all existing workout data).
+- **Auto-Collapse Completed Exercises:** Checking off the final set smoothly collapses the card into a 1-row summary (`✓ Exercise Name · 3/3 · Best: 20×12`) that expands on tap.
+- Bumped version metadata to `versionCode = 10` and `versionName = "1.2.5"`.
+
 ## [1.2.4] - 2026-12-28
 
 ### Polished
@@ -105,6 +116,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - 4-tab gym UX (`Today`, `Cardio & Plyo`, `PRs & Volume`, `Plan & Cues`) featuring one-handed `-2.5/+2.5 kg` and `-1/+1 rep` quick-steppers, 1-tap **Fill Last Week**, Exercise History bottom sheet with 1RM trend sparkline, automatic Epley 1RM `PR` badges, Wed Plyo `ta-dam STOP` red alert gate, drift-free foreground chronometer `RestTimerService`, 5-Anchor Compose `Canvas` chart, 15-Muscle audit, 12-week skip-proof body log, `Keep Screen Awake` toggle, and SAF JSON Backup Export/Import.
 - Athletic obsidian/emerald Adaptive Icon (with monochrome themed layer), Android 12+ `core-splashscreen`, and R8-minified release packaging.
 
+[1.2.5]: https://github.com/martin233/martin2.0/compare/v1.2.4...v1.2.5
 [1.2.4]: https://github.com/martin233/martin2.0/compare/v1.2.3...v1.2.4
 [1.2.3]: https://github.com/martin233/martin2.0/compare/v1.2.1...v1.2.3
 [1.2.1]: https://github.com/martin233/martin2.0/compare/v1.2.0...v1.2.1

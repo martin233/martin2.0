@@ -45,7 +45,9 @@ data class ExercisePlanEntity(
     val tempoOrNote: String? = null,
     val setupCue: String,
     val swapAlternativesPipe: String = "",
-    val isActive: Boolean = true
+    val isActive: Boolean = true,
+    val weightStepKg: Double = 2.5,
+    val machineNote: String = ""
 ) {
     fun swapAlternativesList(): List<String> =
         swapAlternativesPipe.split("|").map { it.trim() }.filter { it.isNotEmpty() }

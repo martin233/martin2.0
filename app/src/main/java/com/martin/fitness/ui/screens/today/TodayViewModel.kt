@@ -42,12 +42,17 @@ data class TodaySetUiRow(
     val previousWeekWeightKg: Double?,
     val previousWeekReps: Int?,
     val suggestedBackOffKg: Double?,
-    val suggestedDeloadKg: Double?
+    val suggestedDeloadKg: Double?,
+    val ghostWeightKg: Double? = null,
+    val ghostReps: Int? = null
 )
 
 data class TodayExerciseUiItem(
     val exercise: ExercisePlanEntity,
     val effectiveSetCount: Int,
+    val completedSetCount: Int,
+    val isAllCompleted: Boolean,
+    val bestTodaySummary: String?,
     val showLengthenedPartialsBadge: Boolean,
     val suggestedBackOffKg: Double?,
     val hasFillableLastWeekSets: Boolean,
@@ -215,6 +220,32 @@ class TodayViewModel @Inject constructor(
                             null
                         }
 
+                        // Auto-cascade Set 1 weight (and optionally reps) onto uncompleted Sets 2..N of straight-set exercises
+                        val isStraightSetCascade = !exercise.isTopSetAnchor && setNum > 1 && log?.isCompleted != true
+                        val cascadedWeightKg = if (isStraightSetCascade && set1Log?.weightKg != null && set1Log.weightKg > 0.0) {
+                            set1Log.weightKg
+                        } else {
+                            null
+                        }
+                        val cascadedReps = if (isStraightSetCascade && set1Log?.reps != null && set1Log.reps > 0) {
+                            set1Log.reps
+                        } else {
+                            null
+                        }
+
+                        val ghostWeightKg = when {
+                            isBackOff && backOffSuggestion != null -> backOffSuggestion
+                            deloadSuggested != null -> deloadSuggested
+                            cascadedWeightKg != null -> cascadedWeightKg
+                            prev?.weightKg != null && prev.weightKg > 0.0 -> prev.weightKg
+                            else -> null
+                        }
+                        val ghostReps = when {
+                            cascadedReps != null -> cascadedReps
+                            prev?.reps != null && prev.reps > 0 -> prev.reps
+                            else -> null
+                        }
+
                         val isPr = if (
                             log?.isCompleted == true &&
                             log.weightKg != null &&
@@ -251,8 +282,21 @@ class TodayViewModel @Inject constructor(
                             previousWeekWeightKg = prev?.weightKg,
                             previousWeekReps = prev?.reps,
                             suggestedBackOffKg = if (isBackOff) backOffSuggestion else null,
-                            suggestedDeloadKg = deloadSuggested
+                            suggestedDeloadKg = deloadSuggested,
+                            ghostWeightKg = ghostWeightKg,
+                            ghostReps = ghostReps
                         )
+                    }
+
+                    val completedSetCount = setRows.count { it.isCompleted }
+                    val isAllCompleted = effectiveSets > 0 && completedSetCount >= effectiveSets
+                    val bestTodaySet = setRows
+                        .filter { it.isCompleted && (it.weightKg ?: 0.0) > 0.0 && (it.reps ?: 0) > 0 }
+                        .maxByOrNull { row ->
+                            TrainingCalculators.calculateEpley1Rm(row.weightKg ?: 0.0, row.reps ?: 0)
+                        }
+                    val bestTodaySummary = bestTodaySet?.let { best ->
+                        "${TrainingCalculators.formatWeight(best.weightKg!!)}×${best.reps}"
                     }
 
                     val hasFillableLastWeek = setRows.any { row ->
@@ -265,6 +309,9 @@ class TodayViewModel @Inject constructor(
                     TodayExerciseUiItem(
                         exercise = exercise,
                         effectiveSetCount = effectiveSets,
+                        completedSetCount = completedSetCount,
+                        isAllCompleted = isAllCompleted,
+                        bestTodaySummary = bestTodaySummary,
                         showLengthenedPartialsBadge = spec.partialsActive && exercise.isLengthenedPartialsEligible,
                         suggestedBackOffKg = backOffSuggestion,
                         hasFillableLastWeekSets = hasFillableLastWeek,
@@ -504,6 +551,18 @@ class TodayViewModel @Inject constructor(
     fun swapExercise(exercise: ExercisePlanEntity, alternativeName: String) {
         viewModelScope.launch {
             repository.swapExerciseWithAlternative(exercise, alternativeName)
+        }
+    }
+
+    fun updateWeightStep(exercise: ExercisePlanEntity, stepKg: Double) {
+        viewModelScope.launch {
+            repository.updateExerciseWeightStep(exercise, stepKg)
+        }
+    }
+
+    fun updateMachineNote(exercise: ExercisePlanEntity, note: String) {
+        viewModelScope.launch {
+            repository.updateExerciseMachineNote(exercise, note)
         }
     }
 

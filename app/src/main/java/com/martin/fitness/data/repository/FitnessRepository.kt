@@ -306,6 +306,21 @@ class FitnessRepository(
         exercisePlanDao.update(entity)
     }
 
+    suspend fun updateExerciseWeightStep(
+        exercise: ExercisePlanEntity,
+        stepKg: Double
+    ) = withContext(Dispatchers.IO) {
+        if (stepKg <= 0.0) return@withContext
+        exercisePlanDao.update(exercise.copy(weightStepKg = stepKg))
+    }
+
+    suspend fun updateExerciseMachineNote(
+        exercise: ExercisePlanEntity,
+        note: String
+    ) = withContext(Dispatchers.IO) {
+        exercisePlanDao.update(exercise.copy(machineNote = note.trim()))
+    }
+
     suspend fun startNewMesocycle() = withContext(Dispatchers.IO) {
         database.withTransaction {
             val count = mesocycleDao.count()

@@ -329,7 +329,8 @@ fun CompactNumberPillField(
     placeholder: String,
     keyboardOptions: KeyboardOptions,
     onFocusChange: (Boolean) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    highlighted: Boolean = false
 ) {
     val isIris = LocalAppStyle.current.isColorOsFluid
     val isDark = LocalIsDarkTheme.current
@@ -339,6 +340,7 @@ fun CompactNumberPillField(
     val focusRing = if (isIris) IrisTheme.colors.accent else MaterialTheme.colorScheme.primary
     val textColor = if (isIris) IrisTheme.colors.content else MaterialTheme.colorScheme.onSurface
     val hintColor = if (isIris) IrisTheme.colors.contentSecondary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
+    val showRing = isFocused || highlighted
 
     Box(
         modifier = modifier
@@ -346,7 +348,11 @@ fun CompactNumberPillField(
             .clip(shape)
             .background(fill)
             .then(
-                if (isFocused) Modifier.border(1.5.dp, focusRing.copy(alpha = 0.85f), shape)
+                if (showRing) Modifier.border(
+                    width = if (isFocused) 1.5.dp else 1.dp,
+                    color = focusRing.copy(alpha = if (isFocused) 0.85f else 0.45f),
+                    shape = shape
+                )
                 else Modifier
             )
             .padding(horizontal = 10.dp),

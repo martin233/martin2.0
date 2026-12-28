@@ -27,7 +27,9 @@ object AppModule {
             context,
             MartinDatabase::class.java,
             "martin_fitness_v2.db"
-        ).fallbackToDestructiveMigration().build()
+        ).addMigrations(MartinDatabase.MIGRATION_1_2)
+            .fallbackToDestructiveMigration()
+            .build()
 
     @Provides
     @Singleton
