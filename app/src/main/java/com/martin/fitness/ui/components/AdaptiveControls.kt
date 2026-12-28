@@ -52,6 +52,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import com.martin.fitness.ui.theme.LocalAppStyle
 import com.martin.fitness.ui.theme.LocalIsDarkTheme
 import com.martin.fitness.ui.theme.LocalSemanticColors
@@ -65,6 +66,7 @@ import dev.irisui.effects.IrisHaptic
 import dev.irisui.effects.TouchDragAxes
 import dev.irisui.effects.glass
 import dev.irisui.effects.irisClickable
+import dev.irisui.effects.rememberTouchMotionState
 import dev.irisui.effects.touchGlow
 import dev.irisui.effects.touchMotion
 import dev.irisui.inputs.IrisCheckbox
@@ -76,31 +78,44 @@ import dev.irisui.popups.IrisDialog
 
 /**
  * Unified press feedback modifier:
- * - COLOR_OS_FLUID: native Iris `touchMotion` (+ optional `touchGlow`)
+ * - COLOR_OS_FLUID: native Iris `touchMotion` (+ optional `touchGlow`, `zIndex` lift & micro-haptics)
  * - MATERIAL_YOU / STEALTH_GYM: standard Compose `clickable`
  */
 fun Modifier.adaptivePress(
     enabled: Boolean = true,
     shape: Shape = RoundedCornerShape(14.dp),
     withGlow: Boolean = false,
+    motionMode: ColorOsMotionMode = ColorOsMotionMode.VERTICAL_LIST_SAFE,
+    haptic: IrisHaptic? = IrisHaptic.Tap,
     onClick: (() -> Unit)? = null
 ): Modifier = composed {
     val style = LocalAppStyle.current
     if (style.isColorOsFluid) {
+        val motionState = rememberTouchMotionState()
+        val (dragAxes, claimAxes, cancelOnLeave) = when (motionMode) {
+            ColorOsMotionMode.NONE -> Triple(TouchDragAxes.None, TouchDragAxes.None, true)
+            ColorOsMotionMode.FLOATING_2D -> Triple(TouchDragAxes.Both, TouchDragAxes.Both, false)
+            ColorOsMotionMode.VERTICAL_LIST_SAFE -> Triple(TouchDragAxes.Horizontal, TouchDragAxes.None, true)
+            ColorOsMotionMode.HORIZONTAL_ROW_SAFE -> Triple(TouchDragAxes.None, TouchDragAxes.None, true)
+        }
         val motion = this
+            .zIndex(if (motionState.highlight > 0.01f) 1f else 0f)
             .touchMotion(
                 enabled = enabled,
                 shape = shape,
-                dragAxes = TouchDragAxes.None,
-                claimAxes = TouchDragAxes.None,
-                highlightAlpha = if (withGlow) 0f else 0.12f
+                dragAxes = dragAxes,
+                claimAxes = claimAxes,
+                cancelOnLeave = cancelOnLeave,
+                highlightAlpha = if (withGlow) 0.06f else 0.12f,
+                yieldToConsumers = motionMode != ColorOsMotionMode.FLOATING_2D,
+                state = motionState
             )
             .then(
                 if (withGlow) Modifier.touchGlow(strength = 0.14f, radius = 90.dp)
                 else Modifier
             )
         if (onClick != null) {
-            motion.irisClickable(onClick = onClick, enabled = enabled, haptic = null)
+            motion.irisClickable(onClick = onClick, enabled = enabled, haptic = haptic)
         } else {
             motion
         }
@@ -303,10 +318,15 @@ fun AdaptiveBottomSheet(
     content: @Composable ColumnScope.() -> Unit
 ) {
     if (LocalAppStyle.current.isColorOsFluid) {
+        val isDark = LocalIsDarkTheme.current
         IrisBottomSheet(
             visible = visible,
             onDismissRequest = onDismissRequest,
-            modifier = modifier,
+            modifier = modifier.colorOsContour(
+                shape = IrisTheme.shapes.sheet,
+                style = ColorOsContourStyle.SHEET_TOP_EDGE,
+                isDark = isDark
+            ),
             fullHeight = fullHeight,
             showHandle = showHandle,
             content = content
@@ -421,12 +441,23 @@ fun CompactNumberPillField(
             .clip(shape)
             .background(fill)
             .then(
-                if (showRing) Modifier.border(
-                    width = if (isFocused) 1.5.dp else 1.dp,
-                    color = focusRing.copy(alpha = if (isFocused) 0.85f else 0.45f),
-                    shape = shape
-                )
-                else Modifier
+                if (isIris) {
+                    Modifier.colorOsContour(
+                        shape = shape,
+                        style = ColorOsContourStyle.RECESSED_PILL,
+                        isDark = isDark,
+                        accentFocusColor = focusRing,
+                        focused = showRing
+                    )
+                } else if (showRing) {
+                    Modifier.border(
+                        width = if (isFocused) 1.5.dp else 1.dp,
+                        color = focusRing.copy(alpha = if (isFocused) 0.85f else 0.45f),
+                        shape = shape
+                    )
+                } else {
+                    Modifier
+                }
             )
             .padding(horizontal = 8.dp),
         contentAlignment = Alignment.Center
@@ -523,12 +554,23 @@ fun LabeledPillField(
                 .clip(shape)
                 .background(fill)
                 .then(
-                    if (isFocused) Modifier.border(
-                        width = 1.5.dp,
-                        color = focusRing.copy(alpha = 0.85f),
-                        shape = shape
-                    )
-                    else Modifier
+                    if (isIris) {
+                        Modifier.colorOsContour(
+                            shape = shape,
+                            style = ColorOsContourStyle.RECESSED_PILL,
+                            isDark = isDark,
+                            accentFocusColor = focusRing,
+                            focused = isFocused
+                        )
+                    } else if (isFocused) {
+                        Modifier.border(
+                            width = 1.5.dp,
+                            color = focusRing.copy(alpha = 0.85f),
+                            shape = shape
+                        )
+                    } else {
+                        Modifier
+                    }
                 )
                 .padding(horizontal = 8.dp),
             contentAlignment = if (textAlign == TextAlign.Center) Alignment.Center else Alignment.CenterStart

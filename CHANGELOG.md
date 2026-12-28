@@ -3,6 +3,15 @@
 All notable changes to **Martin 2.0** (`com.martin.fitness`) are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.5.2] - 2026-12-28
+
+### Improved & Polished
+- **ColorOS 17 Reactive `touchMotion` Physics & Optical Specular Contours (`ColorOsSurface.kt`):**
+  - Added a unified `colorOsContour` / `colorOsInteractiveSurface` helper strictly for `COLOR_OS_FLUID` (zero Room schema changes; `MATERIAL_YOU` and `STEALTH_GYM` untouched) built directly on vendored Iris `touchMotion`, `TouchMotionState`, `touchGlow`, `irisClickable`, and `IrisHaptic`.
+  - Applied exact non-ghosting modifier order (`zIndex` → `touchMotion` → `clip` → `background` → `touchGlow` → `colorOsContour` → `irisClickable`) with cached `Brush.verticalGradient` directional rims (`0.9.dp` primary cards, `0.65.dp` recessed inputs/chips/pills, top-lit emerald completed cards, subtle white specular active/CTA edges, and delicate top-edge sheet contours) and 120Hz zero-recomposition press-lift reactivity.
+  - Wired full 2D elastic follow (`FLOATING_2D`) on Rest Timer capsule controls & Iris bottom-sheet CTAs, scroll-safe horizontal follow (`VERTICAL_LIST_SAFE`) across interactive controls inside all 4 `LazyColumn` tabs (collapsed cards, `(i)` buttons, warm-up chips, quick-steppers, RIR pills, `1–5` fatigue pills, `PRs` anchor rows & `Log`, `Plan` theme cards & backup buttons), non-blocking `HORIZONTAL_ROW_SAFE` glow/contour on `IrisChip` day pills, and system-respecting ColorOS micro-haptics (`Tap` / `Tick` / `Selection` / `Confirm`).
+- Bumped version metadata to `versionCode = 17` and `versionName = "1.5.2"`.
+
 ## [1.5.1] - 2026-12-28
 
 ### Improved & Polished

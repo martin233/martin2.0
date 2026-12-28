@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.dp
 import com.martin.fitness.domain.TrainingCalculators
 import com.martin.fitness.ui.theme.DarkMode
 import com.martin.fitness.ui.theme.LocalAppStyle
+import com.martin.fitness.ui.theme.LocalIsDarkTheme
 import com.martin.fitness.ui.theme.LocalSemanticColors
 import com.martin.fitness.ui.theme.NavBarStyle
 import com.martin.fitness.ui.theme.ThemeSettings
@@ -231,29 +232,51 @@ fun MartinCard(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val style = LocalAppStyle.current
+    val isDark = LocalIsDarkTheme.current
     if (style.isColorOsFluid) {
         val resolvedBg = if (containerColor == Color.Unspecified) {
             IrisTheme.colors.surface
         } else {
             containerColor
         }
-        val cardModifier = modifier
-            .fillMaxWidth()
-            .then(
-                if (irisAccentBorderColor != Color.Unspecified) {
-                    Modifier.border(1.dp, irisAccentBorderColor, IrisTheme.shapes.card)
-                } else {
-                    Modifier
-                }
+        val contourStyle = if (irisAccentBorderColor != Color.Unspecified) {
+            ColorOsContourStyle.COMPLETED_EMERALD
+        } else {
+            ColorOsContourStyle.PRIMARY_CARD
+        }
+        if (onClick != null) {
+            Column(
+                modifier = modifier
+                    .fillMaxWidth()
+                    .colorOsInteractiveSurface(
+                        shape = IrisTheme.shapes.card,
+                        backgroundColor = resolvedBg,
+                        contourStyle = contourStyle,
+                        motionMode = ColorOsMotionMode.VERTICAL_LIST_SAFE,
+                        haptic = dev.irisui.effects.IrisHaptic.Tap,
+                        withGlow = true,
+                        glowStrength = 0.12f,
+                        glowRadius = 120.dp,
+                        onClick = onClick
+                    )
+                    .padding(contentPadding ?: PaddingValues(style.cardPadding)),
+                content = content
             )
-        IrisCard(
-            modifier = cardModifier,
-            onClick = onClick,
-            color = resolvedBg,
-            shape = IrisTheme.shapes.card,
-            contentPadding = contentPadding ?: PaddingValues(style.cardPadding),
-            content = content
-        )
+        } else {
+            Column(
+                modifier = modifier
+                    .fillMaxWidth()
+                    .clip(IrisTheme.shapes.card)
+                    .background(resolvedBg)
+                    .colorOsContour(
+                        shape = IrisTheme.shapes.card,
+                        style = contourStyle,
+                        isDark = isDark
+                    )
+                    .padding(contentPadding ?: PaddingValues(style.cardPadding)),
+                content = content
+            )
+        }
         return
     }
 

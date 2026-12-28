@@ -103,6 +103,8 @@ import com.martin.fitness.ui.components.AdaptiveBottomSheet
 import com.martin.fitness.ui.components.AdaptiveCheckbox
 import com.martin.fitness.ui.components.AdaptiveSwitch
 import com.martin.fitness.ui.components.AdaptiveTabScaffold
+import com.martin.fitness.ui.components.ColorOsContourStyle
+import com.martin.fitness.ui.components.ColorOsMotionMode
 import com.martin.fitness.ui.components.CompactNumberPillField
 import com.martin.fitness.ui.components.IrisSetCheckButton
 import com.martin.fitness.ui.components.LabeledPillField
@@ -110,11 +112,13 @@ import com.martin.fitness.ui.components.MartinCard
 import com.martin.fitness.ui.components.SemanticBadge
 import com.martin.fitness.ui.components.WeekWaveBanner
 import com.martin.fitness.ui.components.adaptivePress
+import com.martin.fitness.ui.components.colorOsInteractiveSurface
 import com.martin.fitness.ui.theme.LocalAppStyle
 import com.martin.fitness.ui.theme.LocalIsDarkTheme
 import com.martin.fitness.ui.theme.LocalSemanticColors
 import dev.irisui.content.IrisDivider
 import dev.irisui.core.IrisTheme
+import dev.irisui.effects.IrisHaptic
 import dev.irisui.navigation.IrisChip
 import dev.irisui.navigation.IrisChipRow
 
@@ -950,12 +954,15 @@ private fun TodayExerciseCard(
                 if (style.isColorOsFluid) {
                     Box(
                         modifier = Modifier
-                            .size(32.dp)
-                            .clip(CircleShape)
-                            .background(IrisTheme.colors.surfaceVariant)
-                            .adaptivePress(
+                            .size(34.dp)
+                            .colorOsInteractiveSurface(
                                 shape = CircleShape,
+                                backgroundColor = IrisTheme.colors.surfaceVariant,
+                                contourStyle = ColorOsContourStyle.RECESSED_PILL,
+                                motionMode = ColorOsMotionMode.VERTICAL_LIST_SAFE,
+                                haptic = IrisHaptic.Tap,
                                 withGlow = true,
+                                glowRadius = 64.dp,
                                 onClick = { onOpenToolsSheet(currentWeightForPlates, false) }
                             ),
                         contentAlignment = Alignment.Center
@@ -1094,12 +1101,14 @@ private fun TodayExerciseCard(
             val warmupFg = if (style.isColorOsFluid) IrisTheme.colors.contentSecondary else MaterialTheme.colorScheme.onSurfaceVariant
             Row(
                 modifier = Modifier
-                    .clip(pillShape)
-                    .background(warmupBg)
-                    .adaptivePress(
+                    .colorOsInteractiveSurface(
                         shape = pillShape,
+                        backgroundColor = warmupBg,
+                        contourStyle = ColorOsContourStyle.RECESSED_PILL,
+                        motionMode = ColorOsMotionMode.VERTICAL_LIST_SAFE,
+                        haptic = IrisHaptic.Tap,
+                        withGlow = true,
                         onClick = {
-                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             if (item.warmupSets.isEmpty()) {
                                 warmupsExpanded = true
                                 onAddWarmupSet(true)
@@ -1108,7 +1117,7 @@ private fun TodayExerciseCard(
                             }
                         }
                     )
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
@@ -1137,16 +1146,16 @@ private fun TodayExerciseCard(
                 val accent = if (style.isColorOsFluid) IrisTheme.colors.accent else MaterialTheme.colorScheme.primary
                 Box(
                     modifier = Modifier
-                        .clip(pillShape)
-                        .background(accent.copy(alpha = 0.14f))
-                        .adaptivePress(
+                        .colorOsInteractiveSurface(
                             shape = pillShape,
-                            onClick = {
-                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onAddWarmupSet(false)
-                            }
+                            backgroundColor = accent.copy(alpha = 0.14f),
+                            contourStyle = ColorOsContourStyle.ACCENT_PRIMARY,
+                            motionMode = ColorOsMotionMode.VERTICAL_LIST_SAFE,
+                            haptic = IrisHaptic.Tap,
+                            withGlow = true,
+                            onClick = { onAddWarmupSet(false) }
                         )
-                        .padding(horizontal = 9.dp, vertical = 4.dp)
+                        .padding(horizontal = 9.dp, vertical = 5.dp)
                 ) {
                     Text(
                         text = "+ Add W",
@@ -1598,14 +1607,16 @@ private fun SetInputRow(
                         val plateShape = RoundedCornerShape(10.dp)
                         Box(
                             modifier = Modifier
-                                .size(width = 32.dp, height = 28.dp)
-                                .clip(plateShape)
-                                .background(IrisTheme.colors.accent.copy(alpha = 0.14f))
-                                .adaptivePress(
+                                .size(width = 34.dp, height = 30.dp)
+                                .colorOsInteractiveSurface(
                                     shape = plateShape,
+                                    backgroundColor = IrisTheme.colors.accent.copy(alpha = 0.16f),
+                                    contourStyle = ColorOsContourStyle.ACCENT_PRIMARY,
+                                    motionMode = ColorOsMotionMode.VERTICAL_LIST_SAFE,
+                                    haptic = IrisHaptic.Tap,
                                     withGlow = true,
+                                    glowRadius = 56.dp,
                                     onClick = {
-                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         onOpenPlateCalculator(weightText.toDoubleOrNull() ?: row.ghostWeightKg)
                                     }
                                 ),
@@ -1735,15 +1746,20 @@ private fun SegmentedStepItem(
     val isIris = LocalAppStyle.current.isColorOsFluid
     val shape = RoundedCornerShape(10.dp)
     val accent = if (isIris) IrisTheme.colors.accent else MaterialTheme.colorScheme.primary
+    val bg = if (selected) accent.copy(alpha = 0.18f) else Color.Transparent
     Box(
         modifier = modifier
-            .height(28.dp)
-            .clip(shape)
-            .then(
-                if (selected) Modifier.background(accent.copy(alpha = 0.16f))
-                else Modifier
-            )
-            .adaptivePress(shape = shape, withGlow = true, onClick = onClick),
+            .height(30.dp)
+            .colorOsInteractiveSurface(
+                shape = shape,
+                backgroundColor = bg,
+                contourStyle = if (selected) ColorOsContourStyle.ACCENT_PRIMARY else ColorOsContourStyle.RECESSED_PILL,
+                motionMode = ColorOsMotionMode.VERTICAL_LIST_SAFE,
+                haptic = IrisHaptic.Tick,
+                withGlow = true,
+                glowRadius = 56.dp,
+                onClick = onClick
+            ),
         contentAlignment = Alignment.Center
     ) {
         Text(
@@ -1751,6 +1767,7 @@ private fun SegmentedStepItem(
             style = MaterialTheme.typography.labelSmall,
             color = if (selected) accent else if (isIris) IrisTheme.colors.content else MaterialTheme.colorScheme.onSurface,
             fontWeight = FontWeight.SemiBold,
+            softWrap = false,
             maxLines = 1
         )
     }
@@ -2811,14 +2828,16 @@ private fun ExerciseToolsBottomSheet(
                     val canSwap = customSwapText.trim().isNotEmpty()
                     Box(
                         modifier = Modifier
-                            .height(40.dp)
-                            .clip(pillShape)
-                            .background(if (canSwap) accent else elevatedBg)
-                            .adaptivePress(
-                                enabled = canSwap,
+                            .height(46.dp)
+                            .colorOsInteractiveSurface(
                                 shape = pillShape,
+                                backgroundColor = if (canSwap) accent else elevatedBg,
+                                contourStyle = if (canSwap) ColorOsContourStyle.ACCENT_PRIMARY else ColorOsContourStyle.RECESSED_PILL,
+                                motionMode = ColorOsMotionMode.FLOATING_2D,
+                                haptic = IrisHaptic.Confirm,
+                                withGlow = true,
+                                enabled = canSwap,
                                 onClick = {
-                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                     onSetSessionSwap(customSwapText.trim())
                                     customSwapText = ""
                                 }
@@ -3148,33 +3167,37 @@ private fun SessionWrapUpSheet(
                 ) {
                     Box(
                         modifier = Modifier
-                            .clip(pillShape)
-                            .background(elevatedBg)
-                            .adaptivePress(
+                            .colorOsInteractiveSurface(
                                 shape = pillShape,
+                                backgroundColor = elevatedBg,
+                                contourStyle = ColorOsContourStyle.RECESSED_PILL,
+                                motionMode = ColorOsMotionMode.FLOATING_2D,
+                                haptic = IrisHaptic.Tick,
+                                withGlow = true,
                                 onClick = {
-                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     onUpdateDurationMinutes((currentMinutes - 5).coerceAtLeast(1))
                                 }
                             )
                             .padding(horizontal = 10.dp, vertical = 6.dp)
                     ) {
-                        Text("-5m", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = primaryInk)
+                        Text("-5m", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = primaryInk, softWrap = false, maxLines = 1)
                     }
                     Box(
                         modifier = Modifier
-                            .clip(pillShape)
-                            .background(elevatedBg)
-                            .adaptivePress(
+                            .colorOsInteractiveSurface(
                                 shape = pillShape,
+                                backgroundColor = elevatedBg,
+                                contourStyle = ColorOsContourStyle.RECESSED_PILL,
+                                motionMode = ColorOsMotionMode.FLOATING_2D,
+                                haptic = IrisHaptic.Tick,
+                                withGlow = true,
                                 onClick = {
-                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     onUpdateDurationMinutes((currentMinutes + 5).coerceAtMost(240))
                                 }
                             )
                             .padding(horizontal = 10.dp, vertical = 6.dp)
                     ) {
-                        Text("+5m", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = primaryInk)
+                        Text("+5m", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = primaryInk, softWrap = false, maxLines = 1)
                     }
                 }
             }

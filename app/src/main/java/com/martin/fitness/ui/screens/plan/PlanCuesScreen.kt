@@ -80,9 +80,13 @@ import com.martin.fitness.ui.components.AdaptiveDialog
 import com.martin.fitness.ui.components.AdaptiveSegmentedTabs
 import com.martin.fitness.ui.components.AdaptiveSwitch
 import com.martin.fitness.ui.components.AdaptiveTabScaffold
+import com.martin.fitness.ui.components.ColorOsContourStyle
+import com.martin.fitness.ui.components.ColorOsMotionMode
 import com.martin.fitness.ui.components.MartinCard
 import com.martin.fitness.ui.components.SemanticBadge
 import com.martin.fitness.ui.components.adaptivePress
+import com.martin.fitness.ui.components.colorOsInteractiveSurface
+import dev.irisui.effects.IrisHaptic
 import com.martin.fitness.ui.theme.DarkMode
 import com.martin.fitness.ui.theme.LocalAppStyle
 import com.martin.fitness.ui.theme.LocalSemanticColors
@@ -212,7 +216,9 @@ fun PlanCuesScreen(
                 ) {
                     FilledTonalButton(
                         onClick = { confirmAction = "NEW_MESO" },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .weight(1f)
+                            .adaptivePress(shape = RoundedCornerShape(24.dp), withGlow = true)
                     ) {
                         Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
@@ -220,7 +226,9 @@ fun PlanCuesScreen(
                     }
                     OutlinedButton(
                         onClick = { confirmAction = "RESET_MESO" },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .weight(1f)
+                            .adaptivePress(shape = RoundedCornerShape(24.dp), withGlow = true)
                     ) {
                         Icon(Icons.Rounded.RestartAlt, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
@@ -235,7 +243,9 @@ fun PlanCuesScreen(
                 ) {
                     Button(
                         onClick = { exportLauncher.launch("martin_2_0_backup.json") },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .weight(1f)
+                            .adaptivePress(shape = RoundedCornerShape(24.dp), withGlow = true)
                     ) {
                         Icon(Icons.Rounded.Upload, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
@@ -243,7 +253,9 @@ fun PlanCuesScreen(
                     }
                     OutlinedButton(
                         onClick = { importLauncher.launch(arrayOf("application/json", "text/plain")) },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .weight(1f)
+                            .adaptivePress(shape = RoundedCornerShape(24.dp), withGlow = true)
                     ) {
                         Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
@@ -257,7 +269,9 @@ fun PlanCuesScreen(
                         val today = java.time.LocalDate.now().toString()
                         exportCsvLauncher.launch("martin2-logs-$today.csv")
                     },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .adaptivePress(shape = RoundedCornerShape(24.dp), withGlow = true)
                 ) {
                     Icon(Icons.Rounded.Upload, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
@@ -497,16 +511,27 @@ private fun VisualThemePresetCard(
     }
 
     val borderColor = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+    val presetBg = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.28f)
+        else MaterialTheme.colorScheme.surfaceContainerLow
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .border(if (selected) 2.dp else 1.dp, borderColor, RoundedCornerShape(18.dp))
-            .background(
-                if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.28f)
-                else MaterialTheme.colorScheme.surfaceContainerLow
+            .colorOsInteractiveSurface(
+                shape = RoundedCornerShape(18.dp),
+                backgroundColor = presetBg,
+                contourStyle = if (selected) ColorOsContourStyle.ACCENT_PRIMARY else ColorOsContourStyle.RECESSED_PILL,
+                motionMode = ColorOsMotionMode.VERTICAL_LIST_SAFE,
+                haptic = IrisHaptic.Selection,
+                withGlow = true,
+                onClick = onClick
             )
-            .adaptivePress(shape = RoundedCornerShape(18.dp), onClick = onClick)
+            .then(
+                if (!LocalAppStyle.current.isColorOsFluid) {
+                    Modifier.border(if (selected) 2.dp else 1.dp, borderColor, RoundedCornerShape(18.dp))
+                } else {
+                    Modifier
+                }
+            )
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)

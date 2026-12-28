@@ -54,14 +54,17 @@ import com.martin.fitness.domain.TrainingCalculators
 import com.martin.fitness.ui.components.AdaptiveSegmentedTabs
 import com.martin.fitness.ui.components.AdaptiveSwitch
 import com.martin.fitness.ui.components.AdaptiveTabScaffold
+import com.martin.fitness.ui.components.ColorOsContourStyle
+import com.martin.fitness.ui.components.ColorOsMotionMode
 import com.martin.fitness.ui.components.LabeledPillField
 import com.martin.fitness.ui.components.MartinCard
 import com.martin.fitness.ui.components.SemanticBadge
 import com.martin.fitness.ui.components.WeekWaveBanner
-import com.martin.fitness.ui.components.adaptivePress
+import com.martin.fitness.ui.components.colorOsInteractiveSurface
 import com.martin.fitness.ui.theme.LocalAppStyle
 import com.martin.fitness.ui.theme.LocalSemanticColors
 import dev.irisui.core.IrisTheme
+import dev.irisui.effects.IrisHaptic
 import dev.irisui.navigation.IrisChip
 
 @Composable
@@ -657,10 +660,16 @@ private fun SoftPillChoice(
     }
     Box(
         modifier = modifier
-            .height(36.dp)
-            .clip(shape)
-            .background(bg)
-            .adaptivePress(shape = shape, withGlow = true, onClick = onClick)
+            .height(38.dp)
+            .colorOsInteractiveSurface(
+                shape = shape,
+                backgroundColor = bg,
+                contourStyle = if (selected) ColorOsContourStyle.ACCENT_PRIMARY else ColorOsContourStyle.RECESSED_PILL,
+                motionMode = ColorOsMotionMode.VERTICAL_LIST_SAFE,
+                haptic = IrisHaptic.Selection,
+                withGlow = true,
+                onClick = onClick
+            )
             .padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center
     ) {

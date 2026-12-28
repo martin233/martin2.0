@@ -56,13 +56,16 @@ import com.martin.fitness.domain.VolumeStatus
 import com.martin.fitness.ui.components.AdaptiveProgressBar
 import com.martin.fitness.ui.components.AdaptiveSegmentedTabs
 import com.martin.fitness.ui.components.AdaptiveTabScaffold
+import com.martin.fitness.ui.components.ColorOsContourStyle
+import com.martin.fitness.ui.components.ColorOsMotionMode
 import com.martin.fitness.ui.components.LabeledPillField
 import com.martin.fitness.ui.components.MartinCard
 import com.martin.fitness.ui.components.SemanticBadge
-import com.martin.fitness.ui.components.adaptivePress
+import com.martin.fitness.ui.components.colorOsInteractiveSurface
 import com.martin.fitness.ui.theme.LocalAppStyle
 import com.martin.fitness.ui.theme.LocalSemanticColors
 import dev.irisui.core.IrisTheme
+import dev.irisui.effects.IrisHaptic
 import java.util.Locale
 
 private val AnchorLinePalette = listOf(
@@ -396,11 +399,19 @@ private fun AnchorSummaryRow(
     val semantics = LocalSemanticColors.current
     val isIris = LocalAppStyle.current.isColorOsFluid
     val rowBg = if (isIris) IrisTheme.colors.field else MaterialTheme.colorScheme.surfaceContainerHigh
+    val rowShape = if (isIris) IrisTheme.shapes.small else RoundedCornerShape(10.dp)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(if (isIris) IrisTheme.shapes.small else RoundedCornerShape(10.dp))
-            .background(rowBg)
+            .colorOsInteractiveSurface(
+                shape = rowShape,
+                backgroundColor = rowBg,
+                contourStyle = ColorOsContourStyle.RECESSED_PILL,
+                motionMode = ColorOsMotionMode.VERTICAL_LIST_SAFE,
+                haptic = null,
+                withGlow = true,
+                onClick = null
+            )
             .padding(horizontal = 10.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
@@ -723,13 +734,15 @@ private fun BodyweightRelativeStrengthCard(
             val canLog = parsed != null && parsed > 0.0
             Box(
                 modifier = Modifier
-                    .height(40.dp)
-                    .clip(pillShape)
-                    .background(if (canLog) accent else if (isIris) IrisTheme.colors.field else MaterialTheme.colorScheme.surfaceContainerHigh)
-                    .adaptivePress(
-                        enabled = canLog,
+                    .height(46.dp)
+                    .colorOsInteractiveSurface(
                         shape = pillShape,
+                        backgroundColor = if (canLog) accent else if (isIris) IrisTheme.colors.field else MaterialTheme.colorScheme.surfaceContainerHigh,
+                        contourStyle = if (canLog) ColorOsContourStyle.ACCENT_PRIMARY else ColorOsContourStyle.RECESSED_PILL,
+                        motionMode = ColorOsMotionMode.VERTICAL_LIST_SAFE,
+                        haptic = IrisHaptic.Confirm,
                         withGlow = true,
+                        enabled = canLog,
                         onClick = {
                             if (parsed != null && parsed > 0.0) {
                                 onLogWeight(parsed)

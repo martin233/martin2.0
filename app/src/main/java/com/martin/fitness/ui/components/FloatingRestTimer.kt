@@ -46,10 +46,8 @@ import dev.irisui.core.IrisIcon
 import dev.irisui.core.IrisText
 import dev.irisui.core.IrisTheme
 import dev.irisui.effects.GlassDefaults
+import dev.irisui.effects.IrisHaptic
 import dev.irisui.effects.glass
-import dev.irisui.effects.irisClickable
-import dev.irisui.effects.touchGlow
-import dev.irisui.effects.touchMotion
 import dev.irisui.inputs.IrisProgressBar
 import java.util.Locale
 
@@ -262,11 +260,17 @@ private fun CapsuleTextAction(
     Box(
         modifier = Modifier
             .height(30.dp)
-            .touchMotion(shape = shape, highlightAlpha = 0f)
-            .clip(shape)
-            .background(colors.content.copy(alpha = 0.08f))
-            .touchGlow(strength = 0.16f, radius = 60.dp)
-            .irisClickable(onClick = onClick, haptic = null)
+            .colorOsInteractiveSurface(
+                shape = shape,
+                backgroundColor = colors.content.copy(alpha = 0.08f),
+                contourStyle = ColorOsContourStyle.RECESSED_PILL,
+                motionMode = ColorOsMotionMode.FLOATING_2D,
+                haptic = IrisHaptic.Tap,
+                withGlow = true,
+                glowStrength = 0.18f,
+                glowRadius = 60.dp,
+                onClick = onClick
+            )
             .padding(horizontal = 10.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -296,11 +300,17 @@ private fun CapsuleIconAction(
     Box(
         modifier = Modifier
             .size(30.dp)
-            .touchMotion(shape = shape, highlightAlpha = 0f)
-            .clip(shape)
-            .background(if (filled) accent.copy(alpha = 0.22f) else colors.content.copy(alpha = 0.08f))
-            .touchGlow(strength = 0.16f, radius = 56.dp)
-            .irisClickable(onClick = onClick, haptic = null),
+            .colorOsInteractiveSurface(
+                shape = shape,
+                backgroundColor = if (filled) accent.copy(alpha = 0.22f) else colors.content.copy(alpha = 0.08f),
+                contourStyle = if (filled) ColorOsContourStyle.ACCENT_PRIMARY else ColorOsContourStyle.RECESSED_PILL,
+                motionMode = ColorOsMotionMode.FLOATING_2D,
+                haptic = IrisHaptic.Tap,
+                withGlow = true,
+                glowStrength = 0.18f,
+                glowRadius = 56.dp,
+                onClick = onClick
+            ),
         contentAlignment = Alignment.Center
     ) {
         IrisIcon(
