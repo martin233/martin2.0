@@ -123,6 +123,12 @@ fun PlanCuesScreen(
         if (uri != null) viewModel.importBackup(uri)
     }
 
+    val exportCsvLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/csv")
+    ) { uri ->
+        if (uri != null) viewModel.exportCsv(uri)
+    }
+
     val filteredExercises = remember(state.exercises, selectedDayFilter) {
         if (selectedDayFilter == 0) state.exercises
         else state.exercises.filter { it.dayOfWeek == selectedDayFilter }
@@ -241,6 +247,19 @@ fun PlanCuesScreen(
                         Spacer(Modifier.width(6.dp))
                         Text("Import JSON")
                     }
+                }
+
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = {
+                        val today = java.time.LocalDate.now().toString()
+                        exportCsvLauncher.launch("martin2-logs-$today.csv")
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Rounded.Upload, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Export CSV")
                 }
 
                 Spacer(Modifier.height(6.dp))

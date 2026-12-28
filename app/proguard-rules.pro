@@ -56,3 +56,8 @@
 -keep class com.martin.fitness.**_HiltModules* { *; }
 -keep class com.martin.fitness.**_Factory { *; }
 -keep class com.martin.fitness.**_MembersInjector { *; }
+
+# ------------------------------------------------------------------------------
+# Jetpack Glance Home-Screen Widget
+# ------------------------------------------------------------------------------
+-keep class com.martin.fitness.widget.** { *; }

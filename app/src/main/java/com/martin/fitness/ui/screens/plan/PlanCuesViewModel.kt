@@ -130,6 +130,16 @@ class PlanCuesViewModel @Inject constructor(
         }
     }
 
+    fun exportCsv(uri: Uri) {
+        viewModelScope.launch {
+            val result = backupManager.exportCsvToUri(uri)
+            statusMessageFlow.value = result.fold(
+                onSuccess = { it },
+                onFailure = { "CSV export failed: ${it.message}" }
+            )
+        }
+    }
+
     fun importBackup(uri: Uri) {
         viewModelScope.launch {
             val result = backupManager.importFromUri(uri)

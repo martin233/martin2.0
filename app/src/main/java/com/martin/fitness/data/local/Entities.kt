@@ -194,3 +194,12 @@ data class WorkoutSessionEntity(
     val durationSeconds: Int? = null,
     val totalTonnageKg: Double = 0.0
 )
+
+@Serializable
+@Entity(tableName = "bodyweight_logs")
+data class BodyweightLogEntity(
+    @PrimaryKey
+    val dateIso: String, // "YYYY-MM-DD"
+    val weightKg: Double,
+    val recordedAtEpochMs: Long
+)

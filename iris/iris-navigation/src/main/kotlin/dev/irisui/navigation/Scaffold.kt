@@ -26,6 +26,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.TransformOrigin
@@ -94,6 +96,22 @@ fun IrisScaffold(
             }
 
             if (hasBottom) {
+                // Subtle vertical fade scrim along the bottom gesture-bar strip beneath the floating Iris dock
+                Box(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(navBottom + 36.dp)
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    Color.Transparent,
+                                    colors.background.copy(alpha = 0.78f),
+                                    colors.background
+                                )
+                            )
+                        )
+                )
                 Box(
                     Modifier
                         .align(Alignment.BottomCenter)

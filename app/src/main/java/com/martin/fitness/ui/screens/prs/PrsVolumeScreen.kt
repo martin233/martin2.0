@@ -47,14 +47,18 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.martin.fitness.data.local.BodyRecoveryLogEntity
+import com.martin.fitness.data.local.BodyweightLogEntity
 import com.martin.fitness.domain.MuscleVolumeAuditItem
+import com.martin.fitness.domain.RelativeStrengthCalculator
 import com.martin.fitness.domain.TrainingCalculators
 import com.martin.fitness.domain.VolumeStatus
 import com.martin.fitness.ui.components.AdaptiveProgressBar
 import com.martin.fitness.ui.components.AdaptiveSegmentedTabs
 import com.martin.fitness.ui.components.AdaptiveTabScaffold
+import com.martin.fitness.ui.components.LabeledPillField
 import com.martin.fitness.ui.components.MartinCard
 import com.martin.fitness.ui.components.SemanticBadge
+import com.martin.fitness.ui.components.adaptivePress
 import com.martin.fitness.ui.theme.LocalAppStyle
 import com.martin.fitness.ui.theme.LocalSemanticColors
 import dev.irisui.core.IrisTheme
@@ -158,6 +162,16 @@ fun PrsVolumeScreen(
                     }
                 }
             }
+        }
+
+        // Section 1.5: Bodyweight & Relative Strength Card
+        item(key = "bodyweight_relative_strength") {
+            BodyweightRelativeStrengthCard(
+                logs = state.bodyweightLogs,
+                latestWeightKg = state.latestBodyweightKg,
+                sevenDayDeltaKg = state.bodyweightSevenDayDeltaKg,
+                onLogWeight = viewModel::logTodayBodyweight
+            )
         }
 
         // Section 2: 15-Muscle Weekly Set Audit (Planned vs Completed W-X toggle)
@@ -419,22 +433,34 @@ private fun AnchorSummaryRow(
             }
         }
 
-        if (anchor.gainKg != null && anchor.gainPercent != null) {
-            val positive = anchor.gainKg >= 0.0
-            val sign = if (positive) "+" else ""
-            val gainText = String.format(
-                Locale.US,
-                "%s%.1f kg (%s%.1f%%)",
-                sign,
-                anchor.gainKg,
-                sign,
-                anchor.gainPercent
-            )
-            SemanticBadge(
-                text = gainText,
-                containerColor = if (positive) semantics.optimalGreenContainer else semantics.sprintRoseContainer,
-                contentColor = if (positive) semantics.optimalGreenOnContainer else semantics.sprintRoseOnContainer
-            )
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (anchor.relativeStrengthRatio != null) {
+                SemanticBadge(
+                    text = RelativeStrengthCalculator.formatRatio(anchor.relativeStrengthRatio),
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+            }
+            if (anchor.gainKg != null && anchor.gainPercent != null) {
+                val positive = anchor.gainKg >= 0.0
+                val sign = if (positive) "+" else ""
+                val gainText = String.format(
+                    Locale.US,
+                    "%s%.1f kg (%s%.1f%%)",
+                    sign,
+                    anchor.gainKg,
+                    sign,
+                    anchor.gainPercent
+                )
+                SemanticBadge(
+                    text = gainText,
+                    containerColor = if (positive) semantics.optimalGreenContainer else semantics.sprintRoseContainer,
+                    contentColor = if (positive) semantics.optimalGreenOnContainer else semantics.sprintRoseOnContainer
+                )
+            }
         }
     }
 }
@@ -624,6 +650,180 @@ private fun BodyRecoveryWeekCard(
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 modifier = Modifier.weight(1f)
             )
+        }
+    }
+}
+
+@Composable
+private fun BodyweightRelativeStrengthCard(
+    logs: List<BodyweightLogEntity>,
+    latestWeightKg: Double?,
+    sevenDayDeltaKg: Double?,
+    onLogWeight: (Double) -> Unit
+) {
+    val isIris = LocalAppStyle.current.isColorOsFluid
+    val semantics = LocalSemanticColors.current
+    val accent = if (isIris) IrisTheme.colors.accent else MaterialTheme.colorScheme.primary
+    val pillShape = if (isIris) IrisTheme.shapes.pill else RoundedCornerShape(14.dp)
+
+    var bwInput by remember(latestWeightKg) {
+        mutableStateOf(latestWeightKg?.let { TrainingCalculators.formatWeight(it) } ?: "")
+    }
+
+    MartinCard {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Bodyweight & Relative Strength",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = "Powers × BW strength ratios on your 5 ★ anchors.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            if (sevenDayDeltaKg != null) {
+                val deltaText = "${TrainingCalculators.formatDelta(sevenDayDeltaKg)} vs 7d"
+                SemanticBadge(
+                    text = deltaText,
+                    containerColor = semantics.zone2CyanContainer,
+                    contentColor = semantics.zone2CyanOnContainer
+                )
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.Bottom
+        ) {
+            LabeledPillField(
+                label = "Today's Bodyweight (kg)",
+                value = bwInput,
+                onValueChange = { raw -> bwInput = raw.filter { it.isDigit() || it == '.' } },
+                placeholder = latestWeightKg?.let { "${TrainingCalculators.formatWeight(it)} kg" } ?: "e.g. 82.5",
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.weight(1f)
+            )
+            val parsed = bwInput.toDoubleOrNull()
+            val canLog = parsed != null && parsed > 0.0
+            Box(
+                modifier = Modifier
+                    .height(40.dp)
+                    .clip(pillShape)
+                    .background(if (canLog) accent else if (isIris) IrisTheme.colors.field else MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .adaptivePress(
+                        enabled = canLog,
+                        shape = pillShape,
+                        withGlow = true,
+                        onClick = {
+                            if (parsed != null && parsed > 0.0) {
+                                onLogWeight(parsed)
+                            }
+                        }
+                    )
+                    .padding(horizontal = 18.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "Log",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (canLog) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        if (logs.isNotEmpty()) {
+            Spacer(Modifier.height(12.dp))
+            BodyweightTrendSparkline(
+                logs = logs.takeLast(14),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(92.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun BodyweightTrendSparkline(
+    logs: List<BodyweightLogEntity>,
+    modifier: Modifier = Modifier
+) {
+    val isIris = LocalAppStyle.current.isColorOsFluid
+    val lineColor = LocalSemanticColors.current.zone2Cyan
+    val gridColor = if (isIris) IrisTheme.colors.divider else MaterialTheme.colorScheme.outlineVariant
+    val labelColor = if (isIris) IrisTheme.colors.contentSecondary else MaterialTheme.colorScheme.onSurfaceVariant
+    val bg = if (isIris) IrisTheme.colors.field else MaterialTheme.colorScheme.surfaceContainerHigh
+
+    val minVal = ((logs.minOfOrNull { it.weightKg } ?: 0.0) - 0.8).coerceAtLeast(0.0)
+    val maxVal = ((logs.maxOfOrNull { it.weightKg } ?: 100.0) + 0.8).coerceAtLeast(minVal + 1.0)
+    val range = (maxVal - minVal).coerceAtLeast(0.5)
+
+    Column(
+        modifier = modifier
+            .clip(if (isIris) IrisTheme.shapes.small else RoundedCornerShape(14.dp))
+            .background(bg)
+            .padding(10.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = "Latest: ${TrainingCalculators.formatWeight(logs.last().weightKg)} kg",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                text = "${logs.size} entry${if (logs.size == 1) "" else "s"}",
+                style = MaterialTheme.typography.labelSmall,
+                color = labelColor
+            )
+        }
+        Spacer(Modifier.height(4.dp))
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .padding(horizontal = 4.dp, vertical = 2.dp)
+        ) {
+            val w = size.width
+            val h = size.height
+            drawLine(
+                color = gridColor.copy(alpha = 0.5f),
+                start = Offset(0f, h),
+                end = Offset(w, h),
+                strokeWidth = 1.dp.toPx()
+            )
+            val coords = logs.mapIndexed { idx, pt ->
+                val x = if (logs.size == 1) w / 2f else (idx.toFloat() / (logs.size - 1).toFloat()) * w
+                val norm = ((pt.weightKg - minVal) / range).toFloat().coerceIn(0f, 1f)
+                Offset(x, h - norm * h)
+            }
+            if (coords.size >= 2) {
+                val path = Path()
+                coords.forEachIndexed { i, pt ->
+                    if (i == 0) path.moveTo(pt.x, pt.y) else path.lineTo(pt.x, pt.y)
+                }
+                drawPath(
+                    path = path,
+                    color = lineColor,
+                    style = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round)
+                )
+            }
+            coords.forEach { pt ->
+                drawCircle(color = lineColor, radius = 3.5.dp.toPx(), center = pt)
+            }
         }
     }
 }

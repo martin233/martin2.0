@@ -1,7 +1,9 @@
 package com.martin.fitness.data.repository
 
+import android.content.Context
 import androidx.room.withTransaction
 import com.martin.fitness.data.local.BodyRecoveryLogEntity
+import com.martin.fitness.data.local.BodyweightLogEntity
 import com.martin.fitness.data.local.CardioPlyoLogEntity
 import com.martin.fitness.data.local.ExercisePlanEntity
 import com.martin.fitness.data.local.MartinDatabase
@@ -14,6 +16,7 @@ import com.martin.fitness.domain.CardioSessionType
 import com.martin.fitness.domain.DefaultProgramSeed
 import com.martin.fitness.domain.LandingSymmetry
 import com.martin.fitness.domain.TendonStatus
+import com.martin.fitness.widget.MartinWidgetUpdater
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
@@ -35,6 +38,7 @@ data class SetLogBatchUpdate(
 )
 
 class FitnessRepository(
+    private val context: Context,
     private val database: MartinDatabase
 ) {
     private val seedMutex = Mutex()
@@ -46,6 +50,7 @@ class FitnessRepository(
     private val postLegFlushLogDao = database.postLegFlushLogDao()
     private val sessionExerciseSwapDao = database.sessionExerciseSwapDao()
     private val workoutSessionDao = database.workoutSessionDao()
+    private val bodyweightLogDao = database.bodyweightLogDao()
 
     suspend fun ensureSeeded() = withContext(Dispatchers.IO) {
         seedMutex.withLock {
@@ -220,8 +225,23 @@ class FitnessRepository(
     ): Flow<WorkoutSessionEntity?> =
         workoutSessionDao.observeForDay(mesocycleId, weekNumber, dayOfWeek)
 
+    fun observeBodyweightLogs(): Flow<List<BodyweightLogEntity>> =
+        bodyweightLogDao.observeAll()
+
+    suspend fun logBodyweight(dateIso: String, weightKg: Double) = withContext(Dispatchers.IO) {
+        if (weightKg <= 0.0 || dateIso.isBlank()) return@withContext
+        bodyweightLogDao.upsert(
+            BodyweightLogEntity(
+                dateIso = dateIso,
+                weightKg = weightKg,
+                recordedAtEpochMs = System.currentTimeMillis()
+            )
+        )
+    }
+
     suspend fun setActiveWeek(mesocycleId: Long, weekNumber: Int) = withContext(Dispatchers.IO) {
         mesocycleDao.updateActiveWeek(mesocycleId, weekNumber.coerceIn(1, 7))
+        MartinWidgetUpdater.refresh(context)
     }
 
     suspend fun upsertSetLog(
@@ -253,6 +273,9 @@ class FitnessRepository(
             isWarmup = isWarmup
         )
         workoutSetLogDao.upsert(updated)
+        if (!isWarmup) {
+            MartinWidgetUpdater.refresh(context)
+        }
     }
 
     suspend fun deleteSetLog(
@@ -321,6 +344,9 @@ class FitnessRepository(
 
     suspend fun updateCardioPlyoLog(entity: CardioPlyoLogEntity) = withContext(Dispatchers.IO) {
         cardioPlyoLogDao.upsert(entity)
+        if (entity.sessionType == CardioSessionType.ZONE2) {
+            MartinWidgetUpdater.refresh(context)
+        }
     }
 
     suspend fun updateBodyRecoveryLog(entity: BodyRecoveryLogEntity) = withContext(Dispatchers.IO) {

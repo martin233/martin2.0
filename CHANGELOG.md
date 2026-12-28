@@ -3,6 +3,16 @@
 All notable changes to **Martin 2.0** (`com.martin.fitness`) are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.5.0] - 2026-12-28
+
+### Added
+- **Bodyweight Tracking & Relative Strength (`PRs & Volume` + Room `MIGRATION_5_6`):** Added `BodyweightLogEntity` (`bodyweight_logs`, keyed by `dateIso` `"YYYY-MM-DD"`) and `RelativeStrengthCalculator`. Added an Iris-styled **Bodyweight & Relative Strength** card on `PRs & Volume` with a borderless quick-log pill (`Log`), 7-day trend delta badge, and Compose `Canvas` bodyweight sparkline — and surfaced `× BW` relative strength badges alongside peak Epley 1RM on every 5-Anchor row.
+- **1-Tap RFC 4180 CSV Export (`Plan & Cues`):** Added pure Kotlin `CsvExporter` with full RFC 4180 escaping (commas, quotes, newlines) exporting all active-mesocycle sets (`Date,Mesocycle,Week,Day,Exercise,PlannedExercise,Swapped,IsWarmup,SetNumber,WeightKg,Reps,RIR,Epley1RM,VolumeKg,SetupNote`) via Android SAF (`Export CSV` → `martin2-logs-YYYY-MM-DD.csv`).
+- **ColorOS-Styled Jetpack Glance Home-Screen Widget (`4×1` / `4×2`):** Added `MartinGlanceWidget` + `MartinGlanceWidgetReceiver` with a `24.dp` rounded ColorOS dark (`#14161A`) / light (`#FFFFFF`) card showing today's scheduled workout, `W# · RIR` pill, working set progress bar, and weekly Zone 2 minutes. Refreshes automatically when working sets, active week, or Zone 2 logs update, and taps directly into `MainActivity` (`Today`).
+- **Subtle Bottom Gesture-Bar Scrim:** Added a soft vertical fade scrim along the bottom `navigationBarsPadding()` strip beneath the floating Iris dock across all 4 tabs so scrolled cards never collide visually with Android's system gesture pill.
+- **Non-Destructive Room `v5 → v6` Migration & Backward-Compatible Backups:** Preserves all W1–W7 sets, warm-ups, swaps, setup notes, and workout sessions, and exports/imports `bodyweightLogs` (`schemaVersion = 4`) while staying 100% compatible with legacy `v1.2.x`–`v1.4.x` JSON backups.
+- Bumped version metadata to `versionCode = 15` and `versionName = "1.5.0"`.
+
 ## [1.4.0] - 2026-12-28
 
 ### Added

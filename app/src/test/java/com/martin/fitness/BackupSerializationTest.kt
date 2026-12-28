@@ -2,6 +2,7 @@ package com.martin.fitness
 
 import com.martin.fitness.data.backup.MartinBackupSnapshot
 import com.martin.fitness.data.local.BodyRecoveryLogEntity
+import com.martin.fitness.data.local.BodyweightLogEntity
 import com.martin.fitness.data.local.CardioPlyoLogEntity
 import com.martin.fitness.data.local.ExercisePlanEntity
 import com.martin.fitness.data.local.MesocycleEntity
@@ -32,7 +33,7 @@ class BackupSerializationTest {
     @Test
     fun backupSnapshot_roundTripsAllEntitiesAndThemeSettings() {
         val original = MartinBackupSnapshot(
-            schemaVersion = 3,
+            schemaVersion = 4,
             exportedAtMillis = 1_750_000_000_000L,
             themeSettings = ThemeSettings(
                 uiStyle = UiStyle.STEALTH_GYM,
@@ -160,6 +161,13 @@ class BackupSerializationTest {
                     durationSeconds = 3120,
                     totalTonnageKg = 14_420.0
                 )
+            ),
+            bodyweightLogs = listOf(
+                BodyweightLogEntity(
+                    dateIso = "2026-12-28",
+                    weightKg = 82.5,
+                    recordedAtEpochMs = 1_750_000_000_000L
+                )
             )
         )
 
@@ -231,5 +239,6 @@ class BackupSerializationTest {
         assertEquals(false, decoded.workoutSetLogs.first().isWarmup)
         assertEquals(emptyList<SessionExerciseSwapEntity>(), decoded.sessionExerciseSwaps)
         assertEquals(emptyList<WorkoutSessionEntity>(), decoded.workoutSessions)
+        assertEquals(emptyList<BodyweightLogEntity>(), decoded.bodyweightLogs)
     }
 }

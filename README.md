@@ -27,8 +27,9 @@ Designed for distraction-free, one-handed gym execution with zero barbell depend
 
 ### Conditioning, Plyometrics & Analytics
 - **Cardio & Plyo (`Single Source of Truth`):** Pre-scheduled Mon Sprints, Thu/Sun Zone 2 (duration, avg HR, watts/resistance, strict nasal toggle, leg fatigue `1–5`), and Wed Block A Plyo Primer with live foot-contact warnings (`>20` amber / `>25` red), tendon status, and **Landing Symmetry** (`Crisp BUM`, `Slight Drift`, **`ta-dam STOP`** triggering a prominent red termination banner + haptic alert).
-- **PRs & Volume:** 5-Anchor Epley 1RM Dashboard with custom Compose `Canvas` multi-line chart (Baseline, Peak, Gain kg & %), **15-Muscle Weekly Set Audit** (`Low / Optimal / High` bars), and **12-Week Body & Recovery Log** with skip-proof weekly & cumulative weight deltas + auto-summed weekly Zone 2 minutes.
-- **Offline JSON Backup & In-App Updates:** Storage Access Framework (`CreateDocument` / `OpenDocument`) transactional JSON export/import plus a built-in **GitHub Releases Auto-Updater** (supports public repos and private repos via optional Fine-Grained Read-Only PAT, live APK download progress, and Android 15 `FileProvider` install handoff).
+- **PRs & Volume:** 5-Anchor Epley 1RM Dashboard with custom Compose `Canvas` multi-line chart (Baseline, Peak, Gain kg & %, plus **`× BW` relative strength badges**), **Bodyweight & Relative Strength** quick-logger with `Canvas` trend sparkline & 7-day delta, **15-Muscle Weekly Set Audit** (`Low / Optimal / High` bars), and **12-Week Body & Recovery Log** with skip-proof weekly & cumulative weight deltas + auto-summed weekly Zone 2 minutes.
+- **ColorOS Home-Screen Widget (Jetpack Glance):** Resizable `4×1` / `4×2` ColorOS widget displaying today's scheduled workout, `W# · RIR` pill, working set progress bar, and weekly Zone 2 minutes, auto-refreshing on every logged set or Zone 2 update.
+- **Offline JSON Backup, RFC 4180 CSV Export & In-App Updates:** Storage Access Framework (`CreateDocument` / `OpenDocument`) transactional JSON export/import, 1-tap **Export CSV** (`martin2-logs-YYYY-MM-DD.csv`) for Excel / Google Sheets, plus a built-in **GitHub Releases Auto-Updater** (supports public repos and private repos via optional Fine-Grained Read-Only PAT, live APK download progress, and Android 15 `FileProvider` install handoff).
 
 ---
 

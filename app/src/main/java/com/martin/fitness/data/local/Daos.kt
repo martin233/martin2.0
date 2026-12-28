@@ -357,3 +357,21 @@ interface WorkoutSessionDao {
     @Query("DELETE FROM workout_sessions")
     suspend fun deleteAll()
 }
+
+@Dao
+interface BodyweightLogDao {
+    @Query("SELECT * FROM bodyweight_logs ORDER BY dateIso ASC")
+    fun observeAll(): Flow<List<BodyweightLogEntity>>
+
+    @Query("SELECT * FROM bodyweight_logs ORDER BY dateIso ASC")
+    suspend fun getAll(): List<BodyweightLogEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entity: BodyweightLogEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(entities: List<BodyweightLogEntity>)
+
+    @Query("DELETE FROM bodyweight_logs")
+    suspend fun deleteAll()
+}

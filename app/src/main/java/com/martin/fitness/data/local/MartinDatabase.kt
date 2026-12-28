@@ -15,9 +15,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         BodyRecoveryLogEntity::class,
         PostLegFlushLogEntity::class,
         SessionExerciseSwapEntity::class,
-        WorkoutSessionEntity::class
+        WorkoutSessionEntity::class,
+        BodyweightLogEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -30,6 +31,7 @@ abstract class MartinDatabase : RoomDatabase() {
     abstract fun postLegFlushLogDao(): PostLegFlushLogDao
     abstract fun sessionExerciseSwapDao(): SessionExerciseSwapDao
     abstract fun workoutSessionDao(): WorkoutSessionDao
+    abstract fun bodyweightLogDao(): BodyweightLogDao
 
     companion object {
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -118,6 +120,18 @@ abstract class MartinDatabase : RoomDatabase() {
                     "CREATE UNIQUE INDEX IF NOT EXISTS " +
                         "index_workout_sessions_mesocycleId_weekNumber_dayOfWeek " +
                         "ON workout_sessions (mesocycleId, weekNumber, dayOfWeek)"
+                )
+            }
+        }
+
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS bodyweight_logs (" +
+                        "dateIso TEXT NOT NULL PRIMARY KEY, " +
+                        "weightKg REAL NOT NULL, " +
+                        "recordedAtEpochMs INTEGER NOT NULL" +
+                        ")"
                 )
             }
         }

@@ -3,13 +3,19 @@ package com.martin.fitness.ui.screens.prs
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.martin.fitness.data.local.BodyRecoveryLogEntity
+import com.martin.fitness.data.local.BodyweightLogEntity
 import com.martin.fitness.data.local.MesocycleEntity
 import com.martin.fitness.data.repository.FitnessRepository
+import com.martin.fitness.domain.BodyweightPoint
 import com.martin.fitness.domain.CompletedSetVolumePoint
+import com.martin.fitness.domain.RelativeStrengthCalculator
 import com.martin.fitness.domain.TrainingCalculators
 import com.martin.fitness.domain.VolumeAuditResult
 import com.martin.fitness.domain.VolumeSetItem
 import com.martin.fitness.domain.WeeklyWeightPoint
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
@@ -29,7 +35,8 @@ data class AnchorProgressionUi(
     val baseline1Rm: Double?,
     val peak1Rm: Double?,
     val gainKg: Double?,
-    val gainPercent: Double?
+    val gainPercent: Double?,
+    val relativeStrengthRatio: Double? = null
 )
 
 data class BodyRecoveryWeekUi(
@@ -46,7 +53,10 @@ data class PrsVolumeUiState(
     val anchors: List<AnchorProgressionUi> = emptyList(),
     val volumeAudit: VolumeAuditResult = TrainingCalculators.auditWeeklyVolume(emptyList()),
     val completedVolumeAudit: VolumeAuditResult = TrainingCalculators.auditWeeklyVolume(emptyList()),
-    val bodyLogs: List<BodyRecoveryWeekUi> = emptyList()
+    val bodyLogs: List<BodyRecoveryWeekUi> = emptyList(),
+    val bodyweightLogs: List<BodyweightLogEntity> = emptyList(),
+    val latestBodyweightKg: Double? = null,
+    val bodyweightSevenDayDeltaKg: Double? = null
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -80,13 +90,19 @@ class PrsVolumeViewModel @Inject constructor(
                 combine(
                     basePrsFlow,
                     repository.observeCompletedSetsForWeek(meso.id, activeWeek),
-                    repository.observeSwapsForMesocycle(meso.id)
-                ) { bundle, completedSets, mesoSwaps ->
+                    repository.observeSwapsForMesocycle(meso.id),
+                    repository.observeBodyweightLogs()
+                ) { bundle, completedSets, mesoSwaps, bodyweightLogs ->
                     val allExercises = bundle.allExercises
                     val anchorExercises = bundle.anchorExercises
                     val topSetLogs = bundle.topSetLogs
                     val bodyLogs = bundle.bodyLogs
                     val zone2Logs = bundle.zone2Logs
+
+                    val bwPoints = bodyweightLogs.map { BodyweightPoint(it.dateIso, it.weightKg) }
+                    val latestBw = bodyweightLogs.lastOrNull()?.weightKg
+                    val bwSevenDayDelta = RelativeStrengthCalculator.calculateSevenDayDelta(bwPoints)
+                    val zone = ZoneId.systemDefault()
 
                     val swappedAnchorWeeks = mesoSwaps
                         .map { it.weekNumber to it.exercisePlanId }
@@ -111,13 +127,22 @@ class PrsVolumeViewModel @Inject constructor(
                         }
                         val sortedValues = byWeek.entries.sortedBy { it.key }.map { it.value }
                         val baseline = sortedValues.firstOrNull()
-                        val peak = sortedValues.maxOrNull()
+                        val peakEntry = byWeek.maxByOrNull { it.value }
+                        val peak = peakEntry?.value
                         val gainKg = if (baseline != null && peak != null) peak - baseline else null
                         val gainPct = if (baseline != null && baseline > 0.0 && gainKg != null) {
                             (gainKg / baseline) * 100.0
                         } else {
                             null
                         }
+
+                        val peakLogDateIso = peakEntry?.key?.let { peakWeek ->
+                            exLogs.firstOrNull { it.weekNumber == peakWeek }?.completedAtMillis?.let { millis ->
+                                Instant.ofEpochMilli(millis).atZone(zone).toLocalDate().toString()
+                            }
+                        }
+                        val resolvedBw = RelativeStrengthCalculator.resolveBodyweightForDate(bwPoints, peakLogDateIso)
+                        val relStrength = peak?.let { RelativeStrengthCalculator.calculateRatio(it, resolvedBw) }
 
                         AnchorProgressionUi(
                             exerciseId = anchor.id,
@@ -127,7 +152,8 @@ class PrsVolumeViewModel @Inject constructor(
                             baseline1Rm = baseline,
                             peak1Rm = peak,
                             gainKg = gainKg,
-                            gainPercent = gainPct
+                            gainPercent = gainPct,
+                            relativeStrengthRatio = relStrength
                         )
                     }
 
@@ -174,7 +200,10 @@ class PrsVolumeViewModel @Inject constructor(
                         anchors = anchorUiList,
                         volumeAudit = audit,
                         completedVolumeAudit = completedAudit,
-                        bodyLogs = bodyUi
+                        bodyLogs = bodyUi,
+                        bodyweightLogs = bodyweightLogs,
+                        latestBodyweightKg = latestBw,
+                        bodyweightSevenDayDeltaKg = bwSevenDayDelta
                     )
                 }
             }
@@ -184,6 +213,14 @@ class PrsVolumeViewModel @Inject constructor(
             started = SharingStarted.WhileSubscribed(5_000L),
             initialValue = PrsVolumeUiState()
         )
+
+    fun logTodayBodyweight(weightKg: Double) {
+        if (weightKg <= 0.0) return
+        val todayIso = LocalDate.now().toString()
+        viewModelScope.launch {
+            repository.logBodyweight(todayIso, weightKg)
+        }
+    }
 
     fun updateBodyLog(entity: BodyRecoveryLogEntity) {
         viewModelScope.launch {

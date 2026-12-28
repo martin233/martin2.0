@@ -31,7 +31,8 @@ object AppModule {
             MartinDatabase.MIGRATION_1_2,
             MartinDatabase.MIGRATION_2_3,
             MartinDatabase.MIGRATION_3_4,
-            MartinDatabase.MIGRATION_4_5
+            MartinDatabase.MIGRATION_4_5,
+            MartinDatabase.MIGRATION_5_6
         )
             .fallbackToDestructiveMigration()
             .build()
@@ -43,8 +44,10 @@ object AppModule {
 
     @Provides
     @Singleton
-    fun provideFitnessRepository(database: MartinDatabase): FitnessRepository =
-        FitnessRepository(database)
+    fun provideFitnessRepository(
+        @ApplicationContext context: Context,
+        database: MartinDatabase
+    ): FitnessRepository = FitnessRepository(context, database)
 
     @Provides
     @Singleton
