@@ -48,8 +48,10 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.martin.fitness.ui.theme.LocalAppStyle
 import com.martin.fitness.ui.theme.LocalIsDarkTheme
 import com.martin.fitness.ui.theme.LocalSemanticColors
@@ -200,7 +202,7 @@ fun IrisSetCheckButton(
 
     Box(
         modifier = modifier
-            .size(40.dp)
+            .size(46.dp)
             .touchMotion(
                 shape = shape,
                 dragAxes = TouchDragAxes.None,
@@ -415,7 +417,7 @@ fun CompactNumberPillField(
 
     Box(
         modifier = modifier
-            .height(40.dp)
+            .height(46.dp)
             .clip(shape)
             .background(fill)
             .then(
@@ -426,7 +428,7 @@ fun CompactNumberPillField(
                 )
                 else Modifier
             )
-            .padding(horizontal = 10.dp),
+            .padding(horizontal = 8.dp),
         contentAlignment = Alignment.Center
     ) {
         BasicTextField(
@@ -435,10 +437,12 @@ fun CompactNumberPillField(
             singleLine = true,
             keyboardOptions = keyboardOptions,
             cursorBrush = SolidColor(focusRing),
-            textStyle = MaterialTheme.typography.bodyMedium.copy(
+            textStyle = MaterialTheme.typography.bodyLarge.copy(
+                fontSize = 17.sp,
                 color = textColor,
                 fontWeight = FontWeight.SemiBold,
-                textAlign = TextAlign.Center
+                textAlign = TextAlign.Center,
+                fontFeatureSettings = "tnum"
             ),
             modifier = Modifier
                 .fillMaxWidth()
@@ -456,10 +460,16 @@ fun CompactNumberPillField(
                     if (value.isEmpty()) {
                         Text(
                             text = placeholder,
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.bodyLarge.copy(
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Normal,
+                                fontFeatureSettings = "tnum"
+                            ),
                             color = hintColor,
                             textAlign = TextAlign.Center,
-                            maxLines = 1
+                            softWrap = false,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                     innerTextField()
@@ -501,13 +511,15 @@ fun LabeledPillField(
             text = label,
             style = MaterialTheme.typography.labelSmall,
             color = labelColor,
+            softWrap = false,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(start = 2.dp)
         )
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(40.dp)
+                .height(46.dp)
                 .clip(shape)
                 .background(fill)
                 .then(
@@ -518,7 +530,7 @@ fun LabeledPillField(
                     )
                     else Modifier
                 )
-                .padding(horizontal = 10.dp),
+                .padding(horizontal = 8.dp),
             contentAlignment = if (textAlign == TextAlign.Center) Alignment.Center else Alignment.CenterStart
         ) {
             BasicTextField(
@@ -527,10 +539,12 @@ fun LabeledPillField(
                 singleLine = true,
                 keyboardOptions = keyboardOptions,
                 cursorBrush = SolidColor(focusRing),
-                textStyle = MaterialTheme.typography.bodyMedium.copy(
+                textStyle = MaterialTheme.typography.bodyLarge.copy(
+                    fontSize = 16.sp,
                     color = textColor,
                     fontWeight = FontWeight.SemiBold,
-                    textAlign = textAlign
+                    textAlign = textAlign,
+                    fontFeatureSettings = "tnum"
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -543,10 +557,16 @@ fun LabeledPillField(
                         if (value.isEmpty() && placeholder.isNotEmpty()) {
                             Text(
                                 text = placeholder,
-                                style = MaterialTheme.typography.bodySmall,
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Normal,
+                                    fontFeatureSettings = "tnum"
+                                ),
                                 color = hintColor,
                                 textAlign = textAlign,
-                                maxLines = 1
+                                softWrap = false,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                         innerTextField()

@@ -81,6 +81,7 @@ fun IrisText(
     style: TextStyle = IrisTheme.typography.body,
     color: Color = Color.Unspecified,
     textAlign: TextAlign = TextAlign.Unspecified,
+    softWrap: Boolean = true,
     maxLines: Int = Int.MAX_VALUE,
     overflow: TextOverflow = TextOverflow.Clip,
 ) {
@@ -89,6 +90,7 @@ fun IrisText(
         text = text,
         modifier = modifier,
         style = style.merge(color = resolved, textAlign = textAlign),
+        softWrap = softWrap,
         overflow = overflow,
         maxLines = maxLines,
     )

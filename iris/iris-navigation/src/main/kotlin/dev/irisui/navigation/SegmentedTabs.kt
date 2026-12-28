@@ -115,7 +115,7 @@ fun IrisSegmentedTabs(
             },
     ) {
         val labelStyle = IrisTheme.typography.label.copy(
-            fontSize = if (options.size >= 3) 13.sp else 14.sp,
+            fontSize = if (options.size >= 3) 12.sp else 14.sp,
             lineHeight = 16.sp,
         )
         Row(
@@ -130,7 +130,7 @@ fun IrisSegmentedTabs(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .padding(horizontal = 4.dp),
+                        .padding(horizontal = 3.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     IrisText(
@@ -138,6 +138,7 @@ fun IrisSegmentedTabs(
                         style = labelStyle,
                         color = if (index == clampedIndex) selectedContentColor else unselectedContentColor,
                         textAlign = TextAlign.Center,
+                        softWrap = false,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )

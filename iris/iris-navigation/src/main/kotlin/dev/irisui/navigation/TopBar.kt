@@ -58,13 +58,14 @@ fun IrisTopBar(
         if (title != null) {
             // The title is touchable like the buttons next to it (as long as it is visible), it follows a dragging finger.
             val titleVisible by remember(titleAlpha) { derivedStateOf { titleAlpha() > 0.5f } }
-            Box(Modifier.weight(1f)) {
+            Box(Modifier.weight(1f).padding(end = 8.dp)) {
                 IrisText(
                     title,
                     Modifier
                         .graphicsLayer { alpha = titleAlpha() }
                         .touchMotion(enabled = titleVisible, shape = IrisTheme.shapes.small, highlightAlpha = 0f),
                     style = IrisTheme.typography.topBarTitle,
+                    softWrap = false,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )

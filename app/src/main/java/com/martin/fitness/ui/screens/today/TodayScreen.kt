@@ -738,6 +738,7 @@ private fun TodayExerciseCard(
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = if (style.isColorOsFluid) IrisTheme.colors.content else MaterialTheme.colorScheme.onSurface,
+                            softWrap = false,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false)
@@ -757,9 +758,11 @@ private fun TodayExerciseCard(
                                 append(" · Best: ${item.bestTodaySummary}")
                             }
                         },
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                         color = if (style.isColorOsFluid) IrisTheme.colors.contentSecondary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1
+                        softWrap = false,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
                 Row(
@@ -1125,7 +1128,9 @@ private fun TodayExerciseCard(
                     },
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Medium,
-                    color = warmupFg
+                    color = warmupFg,
+                    softWrap = false,
+                    maxLines = 1
                 )
             }
             if (warmupsExpanded && item.warmupSets.isNotEmpty()) {
@@ -1147,7 +1152,9 @@ private fun TodayExerciseCard(
                         text = "+ Add W",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.SemiBold,
-                        color = accent
+                        color = accent,
+                        softWrap = false,
+                        maxLines = 1
                     )
                 }
             }
@@ -1189,6 +1196,8 @@ private fun TodayExerciseCard(
                 style = MaterialTheme.typography.labelSmall,
                 color = headerColor,
                 textAlign = TextAlign.Center,
+                softWrap = false,
+                maxLines = 1,
                 modifier = Modifier.weight(1.15f)
             )
             Text(
@@ -1196,6 +1205,8 @@ private fun TodayExerciseCard(
                 style = MaterialTheme.typography.labelSmall,
                 color = headerColor,
                 textAlign = TextAlign.Center,
+                softWrap = false,
+                maxLines = 1,
                 modifier = Modifier.weight(1f)
             )
             Text(
@@ -1203,9 +1214,11 @@ private fun TodayExerciseCard(
                 style = MaterialTheme.typography.labelSmall,
                 color = headerColor,
                 textAlign = TextAlign.Center,
+                softWrap = false,
+                maxLines = 1,
                 modifier = Modifier.weight(0.85f)
             )
-            Spacer(Modifier.width(40.dp))
+            Spacer(Modifier.width(46.dp))
         }
 
         // Set Rows

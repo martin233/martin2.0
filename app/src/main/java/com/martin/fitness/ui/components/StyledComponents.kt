@@ -316,6 +316,7 @@ fun SemanticBadge(
             style = MaterialTheme.typography.labelMedium,
             color = contentColor,
             fontWeight = FontWeight.SemiBold,
+            softWrap = false,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )

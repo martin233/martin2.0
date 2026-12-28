@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.irisui.core.IrisText
 import dev.irisui.core.IrisTheme
@@ -69,14 +70,21 @@ fun IrisChip(
     ) {
         Box(
             Modifier
-                .height(32.dp)
+                .height(34.dp)
                 .clip(IrisTheme.shapes.pill)
                 .background(fill)
                 .irisClickable(onClick, enabled)
                 .padding(horizontal = 12.dp),
             contentAlignment = Alignment.Center,
         ) {
-            IrisText(text, style = IrisTheme.typography.chip, color = label, maxLines = 1)
+            IrisText(
+                text,
+                style = IrisTheme.typography.chip,
+                color = label,
+                softWrap = false,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
         if (badge) {
             Box(

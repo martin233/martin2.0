@@ -13,11 +13,13 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import dev.irisui.core.IrisColors
+import dev.irisui.core.IrisTypography
 import dev.irisui.core.irisDarkColors
 import dev.irisui.core.irisLightColors
 import dev.irisui.ui.IrisApp
@@ -270,13 +272,16 @@ fun MartinTheme(
     ) {
         if (settings.uiStyle == UiStyle.COLOR_OS_FLUID) {
             val irisColors = irisColorsFor(isDark = isDark, amoledBlack = settings.amoledBlack)
+            val oppoTypography = remember { martinTypographyFor(OppoSansFontFamily) }
+            val irisTypography = remember { IrisTypography().withFontFamily(OppoSansFontFamily) }
             IrisApp(
                 darkTheme = isDark,
-                colors = irisColors
+                colors = irisColors,
+                typography = irisTypography
             ) {
                 MaterialTheme(
                     colorScheme = colorScheme,
-                    typography = MartinTypography
+                    typography = oppoTypography
                 ) {
                     CompositionLocalProvider(LocalContentColor provides colorScheme.onSurface) {
                         content()

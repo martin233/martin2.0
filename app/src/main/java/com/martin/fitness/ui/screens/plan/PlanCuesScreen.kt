@@ -64,6 +64,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -214,7 +216,7 @@ fun PlanCuesScreen(
                     ) {
                         Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("New 7-Wk")
+                        Text("New 7-Wk", softWrap = false, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     OutlinedButton(
                         onClick = { confirmAction = "RESET_MESO" },
@@ -222,7 +224,7 @@ fun PlanCuesScreen(
                     ) {
                         Icon(Icons.Rounded.RestartAlt, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Reset Logs")
+                        Text("Reset Logs", softWrap = false, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
 
@@ -237,7 +239,7 @@ fun PlanCuesScreen(
                     ) {
                         Icon(Icons.Rounded.Upload, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Export JSON")
+                        Text("Export JSON", softWrap = false, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     OutlinedButton(
                         onClick = { importLauncher.launch(arrayOf("application/json", "text/plain")) },
@@ -245,7 +247,7 @@ fun PlanCuesScreen(
                     ) {
                         Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Import JSON")
+                        Text("Import JSON", softWrap = false, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
 
@@ -259,7 +261,7 @@ fun PlanCuesScreen(
                 ) {
                     Icon(Icons.Rounded.Upload, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Export CSV")
+                    Text("Export CSV", softWrap = false, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
 
                 Spacer(Modifier.height(6.dp))
@@ -321,6 +323,18 @@ fun PlanCuesScreen(
             ExerciseCueCard(
                 exercise = exercise,
                 onEditClick = { editingExercise = exercise }
+            )
+        }
+
+        item(key = "typography_attribution") {
+            Text(
+                text = "Typography: OPPO Sans",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 8.dp)
             )
         }
     }

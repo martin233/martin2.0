@@ -3,6 +3,14 @@
 All notable changes to **Martin 2.0** (`com.martin.fitness`) are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.5.1] - 2026-12-28
+
+### Improved & Polished
+- **OPPO Sans 4.0 Typography & Tabular Numerals (`Type.kt`, `Theme.kt`, `IrisTypography.kt`):** Added `OppoSansFontFamily` (loading ColorOS system OPPO Sans with variable-font weight axes `400/500/600/700` across `/system/fonts/SysSans-En-Regular.ttf`, `OPlusSans3-Regular.ttf`, and `OPPOSans-Regular.ttf`, safely falling back to `FontFamily.Default`), wired it into both Material 3 `COLOR_OS_FLUID` and Iris theme typography tokens so headers, sheets, dialogs, and segmented tabs share one unified typeface, enabled tabular numerals (`tnum`) on numeric inputs, timers, and 1RM readouts, and added a quiet `Typography: OPPO Sans` attribution at the bottom of `Plan & Cues`.
+- **Gym-Readability Type Scale Bump & `12.sp` Floor:** Bumped exercise/card titles to `18.sp` SemiBold, workout numeric inputs to `16.sp`–`17.sp` inside `46.dp` pills (matching `46.dp` `IrisSetCheckButton`), set labels/subtitles to `14.sp`, and enforced a strict `12.sp` minimum floor across all column headers, field captions, badges, and bottom dock labels.
+- **Strict Anti-Wrapping & Overflow Guards:** Enforced `maxLines = 1`, `softWrap = false`, and `TextOverflow.Ellipsis` across collapsing top-bar titles, day chips, 2- and 3-segment Iris tabs, 4-column Plyo captions/inputs, collapsed exercise summaries & progression badges, Rest Timer capsule, bottom dock labels, anchor `× BW` pills, and `Plan & Cues` action buttons.
+- Bumped version metadata to `versionCode = 16` and `versionName = "1.5.1"`.
+
 ## [1.5.0] - 2026-12-28
 
 ### Added

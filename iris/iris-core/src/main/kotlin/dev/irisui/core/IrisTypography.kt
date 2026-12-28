@@ -2,6 +2,7 @@ package dev.irisui.core
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.TextUnit
@@ -50,13 +51,13 @@ class IrisTypography(
     val headline: TextStyle = style(16f, 21.66f, 575),
     /** List item titles (drawn at weight 575). */
     val body: TextStyle = style(16f, 21.66f, 575),
-    /** Dialog message, list item summary (13 sp). */
-    val bodySmall: TextStyle = style(13f, 17.84f, 400),
+    /** Dialog message, list item summary (14 sp for gym readability). */
+    val bodySmall: TextStyle = style(14f, 19f, 400),
     val subtitle: TextStyle = TextStyle(fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.Normal),
     val label: TextStyle = TextStyle(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium),
     val button: TextStyle = TextStyle(fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium),
-    /** Labels of the bottom pill (10 sp). */
-    val tabLabel: TextStyle = style(10f, 14f, 500),
+    /** Labels of the bottom pill (12 sp minimum floor). */
+    val tabLabel: TextStyle = style(12f, 15f, 500),
     /** Chip labels (14 sp). */
     val chip: TextStyle = style(14f, 20.05f, 500),
     /** Rows of popup menus (15 sp, regular weight). */
@@ -65,4 +66,25 @@ class IrisTypography(
     val sectionHeader: TextStyle = style(12f, 16.05f, 575),
     /** Small secondary text such as the line under a sheet title (12 sp). */
     val caption: TextStyle = style(12f, 16.05f, 400),
-)
+) {
+    fun withFontFamily(fontFamily: FontFamily): IrisTypography = IrisTypography(
+        largeTitle = largeTitle.copy(fontFamily = fontFamily),
+        largeTitleXL = largeTitleXL.copy(fontFamily = fontFamily),
+        numeric = numeric.copy(fontFamily = fontFamily, fontFeatureSettings = "tnum"),
+        subtitleSmall = subtitleSmall.copy(fontFamily = fontFamily),
+        title = title.copy(fontFamily = fontFamily),
+        dialogTitle = dialogTitle.copy(fontFamily = fontFamily),
+        topBarTitle = topBarTitle.copy(fontFamily = fontFamily),
+        headline = headline.copy(fontFamily = fontFamily),
+        body = body.copy(fontFamily = fontFamily),
+        bodySmall = bodySmall.copy(fontFamily = fontFamily),
+        subtitle = subtitle.copy(fontFamily = fontFamily),
+        label = label.copy(fontFamily = fontFamily),
+        button = button.copy(fontFamily = fontFamily),
+        tabLabel = tabLabel.copy(fontFamily = fontFamily),
+        chip = chip.copy(fontFamily = fontFamily),
+        menuItem = menuItem.copy(fontFamily = fontFamily),
+        sectionHeader = sectionHeader.copy(fontFamily = fontFamily),
+        caption = caption.copy(fontFamily = fontFamily),
+    )
+}

@@ -29,6 +29,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.irisui.core.IrisIcon
 import dev.irisui.core.IrisText
@@ -76,7 +77,7 @@ fun IrisBottomNavPill(
     Box(
         modifier
             .fillMaxWidth()
-            .height(56.dp)
+            .height(58.dp)
             // The whole pill shrinks while held and follows the finger; sliding across it still switches tabs.
             // Its light is the wide touch glow below, not a uniform brightening.
             .touchMotion(shape = shape, yieldToConsumers = false, highlightAlpha = 0f)
@@ -120,7 +121,14 @@ fun IrisBottomNavPill(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     IrisIcon(if (selected) item.selectedIcon else item.icon, item.label, tint = tint, size = 24.dp)
-                    IrisText(item.label, style = IrisTheme.typography.tabLabel, color = tint, maxLines = 1)
+                    IrisText(
+                        item.label,
+                        style = IrisTheme.typography.tabLabel,
+                        color = tint,
+                        softWrap = false,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
         }

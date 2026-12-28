@@ -228,6 +228,7 @@ class LargeTitleScope internal constructor(
                 title,
                 titleDrag,
                 style = IrisTheme.typography.largeTitle,
+                softWrap = false,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

@@ -130,8 +130,12 @@ private fun FloatingRestTimerCapsule(
                     )
                     IrisText(
                         text = if (isDone) "Rest Done" else formatted,
-                        style = IrisTheme.typography.title.copy(fontWeight = FontWeight.Bold),
+                        style = IrisTheme.typography.title.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontFeatureSettings = "tnum"
+                        ),
                         color = if (isDone) accent else colors.content,
+                        softWrap = false,
                         maxLines = 1
                     )
                 }
@@ -211,8 +215,10 @@ private fun FloatingRestTimerCapsule(
                     )
                     Text(
                         text = if (isDone) "Rest Done" else formatted,
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
                         fontWeight = FontWeight.Bold,
+                        softWrap = false,
+                        maxLines = 1,
                         color = if (isDone) semantics.optimalGreenOnContainer else MaterialTheme.colorScheme.onSurface
                     )
                 }
@@ -266,8 +272,13 @@ private fun CapsuleTextAction(
     ) {
         IrisText(
             text = label,
-            style = IrisTheme.typography.label.copy(fontWeight = FontWeight.SemiBold),
-            color = colors.content
+            style = IrisTheme.typography.label.copy(
+                fontWeight = FontWeight.SemiBold,
+                fontFeatureSettings = "tnum"
+            ),
+            color = colors.content,
+            softWrap = false,
+            maxLines = 1
         )
     }
 }
