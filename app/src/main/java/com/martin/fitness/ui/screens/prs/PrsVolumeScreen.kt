@@ -1,0 +1,596 @@
+package com.martin.fitness.ui.screens.prs
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.martin.fitness.data.local.BodyRecoveryLogEntity
+import com.martin.fitness.domain.MuscleVolumeAuditItem
+import com.martin.fitness.domain.TrainingCalculators
+import com.martin.fitness.domain.VolumeStatus
+import com.martin.fitness.ui.components.MartinCard
+import com.martin.fitness.ui.components.SemanticBadge
+import com.martin.fitness.ui.components.adaptiveBottomContentPadding
+import com.martin.fitness.ui.theme.LocalAppStyle
+import com.martin.fitness.ui.theme.LocalSemanticColors
+import java.util.Locale
+
+private val AnchorLinePalette = listOf(
+    Color(0xFFD97706), // Amber
+    Color(0xFF0A84FF), // Blue
+    Color(0xFF7C3AED), // Violet
+    Color(0xFF10B981), // Emerald
+    Color(0xFFDC2626)  // Rose
+)
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun PrsVolumeScreen(
+    viewModel: PrsVolumeViewModel = hiltViewModel()
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val style = LocalAppStyle.current
+    val semantics = LocalSemanticColors.current
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(
+            start = 16.dp,
+            end = 16.dp,
+            top = 8.dp,
+            bottom = adaptiveBottomContentPadding()
+        ),
+        verticalArrangement = Arrangement.spacedBy(style.sectionSpacing)
+    ) {
+        // Section 1: 5-Anchor Epley 1RM Dashboard
+        item(key = "epley_dashboard") {
+            MartinCard {
+                Text(
+                    text = "5-Anchor Epley 1RM Dashboard",
+                    style = MaterialTheme.typography.titleLarge
+                )
+                Text(
+                    text = "Auto-computed from Set 1 of all 5 ★ anchors across W1–W7 (Weight × (1 + Reps/30)).",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                Spacer(Modifier.height(14.dp))
+                AnchorMultiLineChart(
+                    anchors = state.anchors,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(190.dp)
+                )
+
+                Spacer(Modifier.height(10.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    state.anchors.forEachIndexed { index, anchor ->
+                        val color = AnchorLinePalette[index % AnchorLinePalette.size]
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(9.dp)
+                                    .clip(CircleShape)
+                                    .background(color)
+                            )
+                            Text(
+                                text = anchor.shortName,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(12.dp))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                Spacer(Modifier.height(10.dp))
+
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    state.anchors.forEachIndexed { index, anchor ->
+                        val color = AnchorLinePalette[index % AnchorLinePalette.size]
+                        AnchorSummaryRow(anchor = anchor, lineColor = color)
+                    }
+                }
+            }
+        }
+
+        // Section 2: 15-Muscle Weekly Set Audit
+        item(key = "volume_audit") {
+            val audit = state.volumeAudit
+            val optimalCount = audit.perMuscle.count { it.status == VolumeStatus.OPTIMAL }
+            MartinCard {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "15-Muscle Weekly Set Audit",
+                            style = MaterialTheme.typography.titleLarge
+                        )
+                        Text(
+                            text = "Live sum from your active split vs optimal Min/Max bounds",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    SemanticBadge(
+                        text = "${audit.totalWeeklySets} sets • $optimalCount/15",
+                        containerColor = if (audit.allOptimal) semantics.optimalGreenContainer else semantics.topSetAmberContainer,
+                        contentColor = if (audit.allOptimal) semantics.optimalGreenOnContainer else semantics.topSetAmberOnContainer
+                    )
+                }
+
+                Spacer(Modifier.height(12.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    audit.perMuscle.forEach { muscleAudit ->
+                        MuscleVolumeRow(item = muscleAudit)
+                    }
+                }
+            }
+        }
+
+        // Section 3: 12-Week Body & Recovery Log Header
+        item(key = "body_header") {
+            Column {
+                Text(
+                    text = "12-Week Body & Recovery Log",
+                    style = MaterialTheme.typography.titleLarge
+                )
+                Text(
+                    text = "Skip-proof weekly & total Δ weight (blank weeks are skipped cleanly) + auto-summed weekly Zone 2 minutes.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        items(state.bodyLogs, key = { "body_${it.entity.id}" }) { row ->
+            BodyRecoveryWeekCard(
+                row = row,
+                onUpdate = viewModel::updateBodyLog
+            )
+        }
+    }
+}
+
+@Composable
+private fun AnchorMultiLineChart(
+    anchors: List<AnchorProgressionUi>,
+    modifier: Modifier = Modifier
+) {
+    val allPoints = anchors.flatMap { it.weeklyEpley1Rm.values }
+    val gridColor = MaterialTheme.colorScheme.outlineVariant
+    val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
+
+    if (allPoints.isEmpty()) {
+        Box(
+            modifier = modifier
+                .clip(RoundedCornerShape(14.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = "Log Set 1 on any ★ anchor in Today to plot W1–W7 Epley 1RM trends.",
+                style = MaterialTheme.typography.bodySmall,
+                color = labelColor,
+                modifier = Modifier.padding(16.dp)
+            )
+        }
+        return
+    }
+
+    val minVal = ((allPoints.minOrNull() ?: 0.0) * 0.92).coerceAtLeast(0.0)
+    val maxVal = ((allPoints.maxOrNull() ?: 100.0) * 1.06).coerceAtLeast(minVal + 10.0)
+    val range = (maxVal - minVal).coerceAtLeast(1.0)
+
+    Column(modifier = modifier) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(
+                modifier = Modifier.width(42.dp),
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = "${maxVal.toInt()} kg",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = labelColor
+                )
+                Spacer(Modifier.weight(1f))
+                Text(
+                    text = "${((maxVal + minVal) / 2.0).toInt()} kg",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = labelColor
+                )
+                Spacer(Modifier.weight(1f))
+                Text(
+                    text = "${minVal.toInt()} kg",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = labelColor
+                )
+            }
+
+            Canvas(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxSize()
+                    .padding(vertical = 8.dp, horizontal = 6.dp)
+            ) {
+                val width = size.width
+                val height = size.height
+
+                // Horizontal grid lines
+                for (i in 0..2) {
+                    val y = height * (i / 2f)
+                    drawLine(
+                        color = gridColor.copy(alpha = 0.55f),
+                        start = Offset(0f, y),
+                        end = Offset(width, y),
+                        strokeWidth = 1.dp.toPx()
+                    )
+                }
+
+                // Plot each of the 5 anchors across W1..W7
+                anchors.forEachIndexed { index, anchor ->
+                    val lineColor = AnchorLinePalette[index % AnchorLinePalette.size]
+                    val sorted = anchor.weeklyEpley1Rm.entries.sortedBy { it.key }
+                    if (sorted.isEmpty()) return@forEachIndexed
+
+                    val path = Path()
+                    val coords = sorted.map { (week, value) ->
+                        val x = ((week - 1).toFloat() / 6f) * width
+                        val normalized = ((value - minVal) / range).toFloat().coerceIn(0f, 1f)
+                        val y = height - (normalized * height)
+                        Offset(x, y)
+                    }
+
+                    coords.forEachIndexed { idx, pt ->
+                        if (idx == 0) path.moveTo(pt.x, pt.y) else path.lineTo(pt.x, pt.y)
+                    }
+
+                    if (coords.size >= 2) {
+                        drawPath(
+                            path = path,
+                            color = lineColor,
+                            style = Stroke(width = 2.6.dp.toPx(), cap = StrokeCap.Round)
+                        )
+                    }
+
+                    coords.forEach { pt ->
+                        drawCircle(
+                            color = lineColor,
+                            radius = 4.dp.toPx(),
+                            center = pt
+                        )
+                    }
+                }
+            }
+        }
+
+        // X-axis W1..W7 labels
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 42.dp, end = 6.dp),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            for (w in 1..7) {
+                Text(
+                    text = "W$w",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = labelColor
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AnchorSummaryRow(
+    anchor: AnchorProgressionUi,
+    lineColor: Color
+) {
+    val semantics = LocalSemanticColors.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.weight(1f)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(10.dp)
+                    .clip(CircleShape)
+                    .background(lineColor)
+            )
+            Column {
+                Text(
+                    text = anchor.shortName,
+                    style = MaterialTheme.typography.labelLarge
+                )
+                Text(
+                    text = if (anchor.baseline1Rm != null && anchor.peak1Rm != null) {
+                        "Base ${TrainingCalculators.formatWeight(anchor.baseline1Rm)} → Peak ${TrainingCalculators.formatWeight(anchor.peak1Rm)} kg"
+                    } else {
+                        "No top sets logged yet"
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        if (anchor.gainKg != null && anchor.gainPercent != null) {
+            val positive = anchor.gainKg >= 0.0
+            val sign = if (positive) "+" else ""
+            val gainText = String.format(
+                Locale.US,
+                "%s%.1f kg (%s%.1f%%)",
+                sign,
+                anchor.gainKg,
+                sign,
+                anchor.gainPercent
+            )
+            SemanticBadge(
+                text = gainText,
+                containerColor = if (positive) semantics.optimalGreenContainer else semantics.sprintRoseContainer,
+                contentColor = if (positive) semantics.optimalGreenOnContainer else semantics.sprintRoseOnContainer
+            )
+        }
+    }
+}
+
+@Composable
+private fun MuscleVolumeRow(item: MuscleVolumeAuditItem) {
+    val semantics = LocalSemanticColors.current
+    val (barColor, badgeBg, badgeFg, statusLabel) = when (item.status) {
+        VolumeStatus.LOW -> Quad4(
+            semantics.topSetAmber,
+            semantics.topSetAmberContainer,
+            semantics.topSetAmberOnContainer,
+            "Low"
+        )
+        VolumeStatus.OPTIMAL -> Quad4(
+            semantics.optimalGreen,
+            semantics.optimalGreenContainer,
+            semantics.optimalGreenOnContainer,
+            "Optimal"
+        )
+        VolumeStatus.HIGH -> Quad4(
+            semantics.sprintRose,
+            semantics.sprintRoseContainer,
+            semantics.sprintRoseOnContainer,
+            "High"
+        )
+    }
+
+    val fillRatio = (item.sets.toFloat() / item.maxSets.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
+
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = item.muscleGroup.displayName,
+                style = MaterialTheme.typography.labelLarge
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = "${item.sets} sets (${item.minSets}–${item.maxSets})",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                SemanticBadge(
+                    text = statusLabel,
+                    containerColor = badgeBg,
+                    contentColor = badgeFg
+                )
+            }
+        }
+        LinearProgressIndicator(
+            progress = { fillRatio },
+            color = barColor,
+            trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(6.dp)
+                .clip(RoundedCornerShape(4.dp))
+        )
+    }
+}
+
+@Composable
+private fun BodyRecoveryWeekCard(
+    row: BodyRecoveryWeekUi,
+    onUpdate: (BodyRecoveryLogEntity) -> Unit
+) {
+    val entity = row.entity
+    val semantics = LocalSemanticColors.current
+
+    var weightText by remember(entity.id, entity.fastedWeightKg) {
+        mutableStateOf(entity.fastedWeightKg?.let { TrainingCalculators.formatWeight(it) } ?: "")
+    }
+    var waistText by remember(entity.id, entity.waistCm) {
+        mutableStateOf(entity.waistCm?.let { TrainingCalculators.formatWeight(it) } ?: "")
+    }
+    var chestText by remember(entity.id, entity.chestCm) {
+        mutableStateOf(entity.chestCm?.let { TrainingCalculators.formatWeight(it) } ?: "")
+    }
+    var armText by remember(entity.id, entity.armCm) {
+        mutableStateOf(entity.armCm?.let { TrainingCalculators.formatWeight(it) } ?: "")
+    }
+    var sleepText by remember(entity.id, entity.avgSleepHours) {
+        mutableStateOf(entity.avgSleepHours?.let { TrainingCalculators.formatWeight(it) } ?: "")
+    }
+
+    MartinCard(contentPadding = PaddingValues(14.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Week ${entity.weekNumber}",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (row.weeklyDeltaKg != null) {
+                    SemanticBadge(
+                        text = "ΔW: ${TrainingCalculators.formatDelta(row.weeklyDeltaKg)}",
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                }
+                if (row.totalDeltaKg != null) {
+                    SemanticBadge(
+                        text = "Tot: ${TrainingCalculators.formatDelta(row.totalDeltaKg)}",
+                        containerColor = semantics.optimalGreenContainer,
+                        contentColor = semantics.optimalGreenOnContainer
+                    )
+                }
+                SemanticBadge(
+                    text = "Z2: ${row.weeklyZone2Minutes}m",
+                    containerColor = semantics.zone2CyanContainer,
+                    contentColor = semantics.zone2CyanOnContainer
+                )
+            }
+        }
+
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            OutlinedTextField(
+                value = weightText,
+                onValueChange = { raw ->
+                    val clean = raw.filter { it.isDigit() || it == '.' }
+                    weightText = clean
+                    onUpdate(entity.copy(fastedWeightKg = clean.toDoubleOrNull()))
+                },
+                label = { Text("Weight kg") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.weight(1.2f)
+            )
+            OutlinedTextField(
+                value = sleepText,
+                onValueChange = { raw ->
+                    val clean = raw.filter { it.isDigit() || it == '.' }
+                    sleepText = clean
+                    onUpdate(entity.copy(avgSleepHours = clean.toDoubleOrNull()))
+                },
+                label = { Text("Sleep h") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.weight(1f)
+            )
+        }
+
+        Spacer(Modifier.height(6.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            OutlinedTextField(
+                value = waistText,
+                onValueChange = { raw ->
+                    val clean = raw.filter { it.isDigit() || it == '.' }
+                    waistText = clean
+                    onUpdate(entity.copy(waistCm = clean.toDoubleOrNull()))
+                },
+                label = { Text("Waist cm") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.weight(1f)
+            )
+            OutlinedTextField(
+                value = chestText,
+                onValueChange = { raw ->
+                    val clean = raw.filter { it.isDigit() || it == '.' }
+                    chestText = clean
+                    onUpdate(entity.copy(chestCm = clean.toDoubleOrNull()))
+                },
+                label = { Text("Chest cm") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.weight(1f)
+            )
+            OutlinedTextField(
+                value = armText,
+                onValueChange = { raw ->
+                    val clean = raw.filter { it.isDigit() || it == '.' }
+                    armText = clean
+                    onUpdate(entity.copy(armCm = clean.toDoubleOrNull()))
+                },
+                label = { Text("Arm cm") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+private data class Quad4<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)

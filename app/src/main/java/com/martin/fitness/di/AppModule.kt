@@ -1,0 +1,52 @@
+package com.martin.fitness.di
+
+import android.content.Context
+import androidx.room.Room
+import com.martin.fitness.data.backup.BackupManager
+import com.martin.fitness.data.local.MartinDatabase
+import com.martin.fitness.data.repository.FitnessRepository
+import com.martin.fitness.ui.theme.ThemePreferences
+import com.martin.fitness.ui.timer.RestTimerController
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dagger.hilt.components.SingletonComponent
+import javax.inject.Singleton
+
+@Module
+@InstallIn(SingletonComponent::class)
+object AppModule {
+
+    @Provides
+    @Singleton
+    fun provideMartinDatabase(@ApplicationContext context: Context): MartinDatabase =
+        Room.databaseBuilder(
+            context,
+            MartinDatabase::class.java,
+            "martin_fitness_v2.db"
+        ).fallbackToDestructiveMigration().build()
+
+    @Provides
+    @Singleton
+    fun provideThemePreferences(@ApplicationContext context: Context): ThemePreferences =
+        ThemePreferences(context)
+
+    @Provides
+    @Singleton
+    fun provideFitnessRepository(database: MartinDatabase): FitnessRepository =
+        FitnessRepository(database)
+
+    @Provides
+    @Singleton
+    fun provideBackupManager(
+        @ApplicationContext context: Context,
+        database: MartinDatabase,
+        themePreferences: ThemePreferences
+    ): BackupManager = BackupManager(context, database, themePreferences)
+
+    @Provides
+    @Singleton
+    fun provideRestTimerController(@ApplicationContext context: Context): RestTimerController =
+        RestTimerController(context)
+}

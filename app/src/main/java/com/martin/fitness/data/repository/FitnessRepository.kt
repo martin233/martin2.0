@@ -1,0 +1,288 @@
+package com.martin.fitness.data.repository
+
+import androidx.room.withTransaction
+import com.martin.fitness.data.local.BodyRecoveryLogEntity
+import com.martin.fitness.data.local.CardioPlyoLogEntity
+import com.martin.fitness.data.local.ExercisePlanEntity
+import com.martin.fitness.data.local.MartinDatabase
+import com.martin.fitness.data.local.MesocycleEntity
+import com.martin.fitness.data.local.PostLegFlushLogEntity
+import com.martin.fitness.data.local.WorkoutSetLogEntity
+import com.martin.fitness.domain.CardioSessionType
+import com.martin.fitness.domain.DefaultProgramSeed
+import com.martin.fitness.domain.LandingSymmetry
+import com.martin.fitness.domain.TendonStatus
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import java.time.LocalDate
+
+class FitnessRepository(
+    private val database: MartinDatabase
+) {
+    private val seedMutex = Mutex()
+    private val mesocycleDao = database.mesocycleDao()
+    private val exercisePlanDao = database.exercisePlanDao()
+    private val workoutSetLogDao = database.workoutSetLogDao()
+    private val cardioPlyoLogDao = database.cardioPlyoLogDao()
+    private val bodyRecoveryLogDao = database.bodyRecoveryLogDao()
+    private val postLegFlushLogDao = database.postLegFlushLogDao()
+
+    suspend fun ensureSeeded() = withContext(Dispatchers.IO) {
+        seedMutex.withLock {
+            if (exercisePlanDao.count() == 0) {
+                exercisePlanDao.insertAll(
+                    DefaultProgramSeed.exercises.map { seed ->
+                        ExercisePlanEntity(
+                            id = seed.id,
+                            dayOfWeek = seed.dayOfWeek,
+                            orderIndex = seed.orderIndex,
+                            name = seed.name,
+                            muscleGroup = seed.muscleGroup,
+                            setsCount = seed.setsCount,
+                            repRangeLabel = seed.repRangeLabel,
+                            topSetRepRange = seed.topSetRepRange,
+                            backOffRepRange = seed.backOffRepRange,
+                            isTopSetAnchor = seed.isTopSetAnchor,
+                            isLengthenedPartialsEligible = seed.isLengthenedPartialsEligible,
+                            restSeconds = seed.restSeconds,
+                            topSetRestSeconds = seed.topSetRestSeconds,
+                            supersetGroup = seed.supersetGroup,
+                            supersetLabel = seed.supersetLabel,
+                            tempoOrNote = seed.tempoOrNote,
+                            setupCue = seed.setupCue,
+                            swapAlternativesPipe = seed.swapAlternatives.joinToString("|"),
+                            isActive = true
+                        )
+                    }
+                )
+            }
+
+            val activeMeso = mesocycleDao.getActiveMesocycle()
+            val mesoId = if (activeMeso == null) {
+                mesocycleDao.insert(
+                    MesocycleEntity(
+                        name = "Mesocycle 1 — 7-Week Wave",
+                        startDateEpochDay = LocalDate.now().toEpochDay(),
+                        activeWeek = 1,
+                        isActive = true
+                    )
+                )
+            } else {
+                activeMeso.id
+            }
+
+            seedMesocycleSchedules(mesoId)
+        }
+    }
+
+    private suspend fun seedMesocycleSchedules(mesocycleId: Long) {
+        val cardioRows = buildList {
+            for (week in 1..7) {
+                DefaultProgramSeed.cardioTemplates.forEach { tmpl ->
+                    add(
+                        CardioPlyoLogEntity(
+                            mesocycleId = mesocycleId,
+                            weekNumber = week,
+                            dayOfWeek = tmpl.dayOfWeek,
+                            sessionType = tmpl.sessionType,
+                            isCompleted = false,
+                            durationMinutes = tmpl.defaultDurationMin,
+                            strictNasal = tmpl.sessionType == CardioSessionType.ZONE2,
+                            sprintIntervals = tmpl.defaultIntervals.orEmpty(),
+                            modality = tmpl.defaultModality,
+                            dropHeightCm = tmpl.defaultDropCm,
+                            targetBoxCm = tmpl.defaultBoxCm,
+                            plyoSets = if (week == 6 && tmpl.sessionType == CardioSessionType.PLYO_PRIMER) 2 else tmpl.defaultPlyoSets,
+                            plyoReps = if (week == 6 && tmpl.sessionType == CardioSessionType.PLYO_PRIMER) 3 else tmpl.defaultPlyoReps,
+                            tendonStatus = TendonStatus.FRESH,
+                            landingSymmetry = LandingSymmetry.CRISP_BUM
+                        )
+                    )
+                }
+            }
+        }
+        cardioPlyoLogDao.insertAllIgnore(cardioRows)
+
+        val bodyRows = (1..12).map { week ->
+            BodyRecoveryLogEntity(
+                mesocycleId = mesocycleId,
+                weekNumber = week
+            )
+        }
+        bodyRecoveryLogDao.insertAllIgnore(bodyRows)
+    }
+
+    fun observeActiveMesocycle(): Flow<MesocycleEntity?> = mesocycleDao.observeActiveMesocycle()
+
+    fun observeAllMesocycles(): Flow<List<MesocycleEntity>> = mesocycleDao.observeAll()
+
+    fun observeAllExercises(): Flow<List<ExercisePlanEntity>> = exercisePlanDao.observeAllActive()
+
+    fun observeExercisesForDay(dayOfWeek: Int): Flow<List<ExercisePlanEntity>> =
+        exercisePlanDao.observeByDay(dayOfWeek)
+
+    fun observeTopSetAnchors(): Flow<List<ExercisePlanEntity>> =
+        exercisePlanDao.observeTopSetAnchors()
+
+    fun observeSetLogsForDay(
+        mesocycleId: Long,
+        weekNumber: Int,
+        dayOfWeek: Int
+    ): Flow<List<WorkoutSetLogEntity>> =
+        workoutSetLogDao.observeForDay(mesocycleId, weekNumber, dayOfWeek)
+
+    fun observeTopSetLogs(mesocycleId: Long): Flow<List<WorkoutSetLogEntity>> =
+        workoutSetLogDao.observeTopSetsForMesocycle(mesocycleId)
+
+    fun observeAllLoggedSets(): Flow<List<WorkoutSetLogEntity>> =
+        workoutSetLogDao.observeAllLoggedSets()
+
+    fun observeHistoryForExercise(exerciseId: Long): Flow<List<WorkoutSetLogEntity>> =
+        workoutSetLogDao.observeHistoryForExercise(exerciseId)
+
+    fun observeCardioForWeek(mesocycleId: Long, weekNumber: Int): Flow<List<CardioPlyoLogEntity>> =
+        cardioPlyoLogDao.observeForWeek(mesocycleId, weekNumber)
+
+    fun observeCardioForDay(
+        mesocycleId: Long,
+        weekNumber: Int,
+        dayOfWeek: Int
+    ): Flow<List<CardioPlyoLogEntity>> =
+        cardioPlyoLogDao.observeForDay(mesocycleId, weekNumber, dayOfWeek)
+
+    fun observeZone2Logs(mesocycleId: Long): Flow<List<CardioPlyoLogEntity>> =
+        cardioPlyoLogDao.observeBySessionType(mesocycleId, CardioSessionType.ZONE2)
+
+    fun observeBodyRecoveryLogs(mesocycleId: Long): Flow<List<BodyRecoveryLogEntity>> =
+        bodyRecoveryLogDao.observeForMesocycle(mesocycleId)
+
+    fun observePostLegFlush(
+        mesocycleId: Long,
+        weekNumber: Int,
+        dayOfWeek: Int
+    ): Flow<PostLegFlushLogEntity?> =
+        postLegFlushLogDao.observeForDay(mesocycleId, weekNumber, dayOfWeek)
+
+    suspend fun setActiveWeek(mesocycleId: Long, weekNumber: Int) = withContext(Dispatchers.IO) {
+        mesocycleDao.updateActiveWeek(mesocycleId, weekNumber.coerceIn(1, 7))
+    }
+
+    suspend fun upsertSetLog(
+        mesocycleId: Long,
+        weekNumber: Int,
+        dayOfWeek: Int,
+        exerciseId: Long,
+        setNumber: Int,
+        weightKg: Double?,
+        reps: Int?,
+        rir: Double?,
+        isCompleted: Boolean
+    ) = withContext(Dispatchers.IO) {
+        val existing = workoutSetLogDao.findSet(mesocycleId, weekNumber, exerciseId, setNumber)
+        val updated = (existing ?: WorkoutSetLogEntity(
+            mesocycleId = mesocycleId,
+            weekNumber = weekNumber,
+            dayOfWeek = dayOfWeek,
+            exerciseId = exerciseId,
+            setNumber = setNumber
+        )).copy(
+            weightKg = weightKg,
+            reps = reps,
+            rir = rir,
+            isCompleted = isCompleted,
+            completedAtMillis = if (isCompleted) System.currentTimeMillis() else null
+        )
+        workoutSetLogDao.upsert(updated)
+    }
+
+    suspend fun updateCardioPlyoLog(entity: CardioPlyoLogEntity) = withContext(Dispatchers.IO) {
+        cardioPlyoLogDao.upsert(entity)
+    }
+
+    suspend fun updateBodyRecoveryLog(entity: BodyRecoveryLogEntity) = withContext(Dispatchers.IO) {
+        bodyRecoveryLogDao.upsert(entity)
+    }
+
+    suspend fun upsertPostLegFlush(
+        mesocycleId: Long,
+        weekNumber: Int,
+        dayOfWeek: Int,
+        treadmillDone: Boolean,
+        couchStretchDone: Boolean
+    ) = withContext(Dispatchers.IO) {
+        postLegFlushLogDao.upsert(
+            PostLegFlushLogEntity(
+                mesocycleId = mesocycleId,
+                weekNumber = weekNumber,
+                dayOfWeek = dayOfWeek,
+                treadmillDone = treadmillDone,
+                couchStretchDone = couchStretchDone
+            )
+        )
+    }
+
+    suspend fun updateExercisePlan(entity: ExercisePlanEntity) = withContext(Dispatchers.IO) {
+        exercisePlanDao.update(entity)
+    }
+
+    suspend fun startNewMesocycle() = withContext(Dispatchers.IO) {
+        database.withTransaction {
+            val count = mesocycleDao.count()
+            mesocycleDao.deactivateAll()
+            val newId = mesocycleDao.insert(
+                MesocycleEntity(
+                    name = "Mesocycle ${count + 1} — 7-Week Wave",
+                    startDateEpochDay = LocalDate.now().toEpochDay(),
+                    activeWeek = 1,
+                    isActive = true
+                )
+            )
+            seedMesocycleSchedules(newId)
+        }
+    }
+
+    suspend fun resetActiveMesocycle(mesocycleId: Long) = withContext(Dispatchers.IO) {
+        database.withTransaction {
+            workoutSetLogDao.deleteForMesocycle(mesocycleId)
+            cardioPlyoLogDao.deleteForMesocycle(mesocycleId)
+            bodyRecoveryLogDao.deleteForMesocycle(mesocycleId)
+            postLegFlushLogDao.deleteForMesocycle(mesocycleId)
+            mesocycleDao.updateActiveWeek(mesocycleId, 1)
+            seedMesocycleSchedules(mesocycleId)
+        }
+    }
+
+    suspend fun resetProgramToDefaultSeed() = withContext(Dispatchers.IO) {
+        database.withTransaction {
+            exercisePlanDao.deleteAll()
+            exercisePlanDao.insertAll(
+                DefaultProgramSeed.exercises.map { seed ->
+                    ExercisePlanEntity(
+                        id = seed.id,
+                        dayOfWeek = seed.dayOfWeek,
+                        orderIndex = seed.orderIndex,
+                        name = seed.name,
+                        muscleGroup = seed.muscleGroup,
+                        setsCount = seed.setsCount,
+                        repRangeLabel = seed.repRangeLabel,
+                        topSetRepRange = seed.topSetRepRange,
+                        backOffRepRange = seed.backOffRepRange,
+                        isTopSetAnchor = seed.isTopSetAnchor,
+                        isLengthenedPartialsEligible = seed.isLengthenedPartialsEligible,
+                        restSeconds = seed.restSeconds,
+                        topSetRestSeconds = seed.topSetRestSeconds,
+                        supersetGroup = seed.supersetGroup,
+                        supersetLabel = seed.supersetLabel,
+                        tempoOrNote = seed.tempoOrNote,
+                        setupCue = seed.setupCue,
+                        swapAlternativesPipe = seed.swapAlternatives.joinToString("|"),
+                        isActive = true
+                    )
+                }
+            )
+        }
+    }
+}

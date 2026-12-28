@@ -1,0 +1,128 @@
+package com.martin.fitness
+
+import com.martin.fitness.data.backup.MartinBackupSnapshot
+import com.martin.fitness.data.local.BodyRecoveryLogEntity
+import com.martin.fitness.data.local.CardioPlyoLogEntity
+import com.martin.fitness.data.local.ExercisePlanEntity
+import com.martin.fitness.data.local.MesocycleEntity
+import com.martin.fitness.data.local.PostLegFlushLogEntity
+import com.martin.fitness.data.local.WorkoutSetLogEntity
+import com.martin.fitness.domain.CardioSessionType
+import com.martin.fitness.domain.LandingSymmetry
+import com.martin.fitness.domain.MuscleGroup
+import com.martin.fitness.domain.TendonStatus
+import com.martin.fitness.ui.theme.DarkMode
+import com.martin.fitness.ui.theme.ThemeSettings
+import com.martin.fitness.ui.theme.UiStyle
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class BackupSerializationTest {
+
+    private val json = Json {
+        prettyPrint = true
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+    }
+
+    @Test
+    fun backupSnapshot_roundTripsAllEntitiesAndThemeSettings() {
+        val original = MartinBackupSnapshot(
+            schemaVersion = 1,
+            exportedAtMillis = 1_750_000_000_000L,
+            themeSettings = ThemeSettings(
+                uiStyle = UiStyle.STEALTH_GYM,
+                darkMode = DarkMode.DARK,
+                amoledBlack = true,
+                keepScreenAwake = true
+            ),
+            mesocycles = listOf(
+                MesocycleEntity(
+                    id = 1L,
+                    name = "Mesocycle 1",
+                    startDateEpochDay = 20_450L,
+                    activeWeek = 5,
+                    isActive = true
+                )
+            ),
+            exercisePlans = listOf(
+                ExercisePlanEntity(
+                    id = 101L,
+                    dayOfWeek = 1,
+                    orderIndex = 1,
+                    name = "Incline Converging Chest Press 30°",
+                    muscleGroup = MuscleGroup.CHEST,
+                    setsCount = 3,
+                    repRangeLabel = "1×5–7 Top + 2×8–10 Back-Off (-15%)",
+                    topSetRepRange = "5–7",
+                    backOffRepRange = "8–10",
+                    isTopSetAnchor = true,
+                    isLengthenedPartialsEligible = false,
+                    restSeconds = 150,
+                    topSetRestSeconds = 180,
+                    setupCue = "Pin scapulae down & back."
+                )
+            ),
+            workoutSetLogs = listOf(
+                WorkoutSetLogEntity(
+                    id = 1L,
+                    mesocycleId = 1L,
+                    weekNumber = 5,
+                    dayOfWeek = 1,
+                    exerciseId = 101L,
+                    setNumber = 1,
+                    weightKg = 105.0,
+                    reps = 6,
+                    rir = 1.0,
+                    isCompleted = true,
+                    completedAtMillis = 1_750_000_123_000L
+                )
+            ),
+            cardioPlyoLogs = listOf(
+                CardioPlyoLogEntity(
+                    id = 1L,
+                    mesocycleId = 1L,
+                    weekNumber = 5,
+                    dayOfWeek = 3,
+                    sessionType = CardioSessionType.PLYO_PRIMER,
+                    isCompleted = true,
+                    dropHeightCm = 30,
+                    targetBoxCm = 60,
+                    plyoSets = 4,
+                    plyoReps = 4,
+                    tendonStatus = TendonStatus.FRESH,
+                    landingSymmetry = LandingSymmetry.CRISP_BUM
+                )
+            ),
+            bodyRecoveryLogs = listOf(
+                BodyRecoveryLogEntity(
+                    id = 1L,
+                    mesocycleId = 1L,
+                    weekNumber = 5,
+                    fastedWeightKg = 82.4,
+                    waistCm = 79.5,
+                    chestCm = 108.0,
+                    armCm = 41.5,
+                    avgSleepHours = 7.8
+                )
+            ),
+            postLegFlushLogs = listOf(
+                PostLegFlushLogEntity(
+                    id = 1L,
+                    mesocycleId = 1L,
+                    weekNumber = 5,
+                    dayOfWeek = 3,
+                    treadmillDone = true,
+                    couchStretchDone = true
+                )
+            )
+        )
+
+        val encoded = json.encodeToString(original)
+        val decoded = json.decodeFromString<MartinBackupSnapshot>(encoded)
+
+        assertEquals(original, decoded)
+    }
+}

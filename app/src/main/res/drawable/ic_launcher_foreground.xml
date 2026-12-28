@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Minimalist athletic "M" monogram centered inside 66dp safe zone -->
+    <path
+        android:fillColor="#F8FAFC"
+        android:pathData="M31,71V35H39.5L54,55.5L68.5,35H77V71H68.8V48.5L54,68.8L39.2,48.5V71H31Z" />
+    <!-- Emerald progressive-overload apex chevron & twin 2.0 accent bars -->
+    <path
+        android:fillColor="#10B981"
+        android:pathData="M48.5,35L54,28.5L59.5,35H55.6L54,32.9L52.4,35H48.5Z" />
+    <path
+        android:fillColor="#10B981"
+        android:pathData="M42,76.5H52.5V80.2H42Z" />
+    <path
+        android:fillColor="#34D399"
+        android:pathData="M55.5,76.5H66V80.2H55.5Z" />
+</vector>
