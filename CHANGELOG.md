@@ -3,6 +3,20 @@
 All notable changes to **Martin 2.0** (`com.martin.fitness`) are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.6.0] - 2026-12-28
+
+### Added & Changed
+- **Dedicated `SettingsScreen` & Clean Top-Right Settings Action:** Replaced the top-right palette/theme button across all 4 tabs with a circular glass Settings gear button (`⚙️`) opening a full-screen `SettingsScreen` (native Iris large-title back navigation, hiding the bottom floating dock while open). Moved **Appearance & Display** (UI Style, Brightness Mode, AMOLED Pure Black, Keep Screen Awake), **Mesocycle & Data** (`New 7-Wk`, `Reset Logs`, `Restore Default 99-Set Split`, `Export JSON`, `Import JSON`, `Export CSV`), **App Updates & About**, and the `Typography: OPPO Sans` footer cleanly into `Settings`.
+- **7-Day Schedule Hub on `Plan` & Cleaner `Today` Header:** Changed the 4th bottom dock tab icon from a gear to a calendar (`CalendarMonth`) so all 4 bottom tabs (`Today`, `Cardio`, `PRs`, `Plan`) are purely training-focused. Removed the horizontal day-chip strip from `Today` (defaulting automatically to the current calendar day, with a `Viewing <Day> · Reset to Today` chip shown only when viewing a manually selected day) and upgraded `Plan` into a 7-day interactive schedule hub displaying live completion status (`Today`, `0/18 sets`, `Active`, `Done`, `Rest Day`) where tapping any day jumps straight to `Today`.
+- **Explicit Timed Workout Session Lifecycle (`WorkoutSessionLifecycle` + Zero Room Schema Changes):**
+  - **Idle:** ColorOS-contoured session control bar below the `Today` header (hidden on 0-exercise rest days) with a primary **`Start Workout`** CTA and forgiving auto-start if you check off a working set directly.
+  - **Active:** Live pulsing indicator, drift-free tabular `MM:SS` / `H:MM:SS` elapsed clock, primary **`Finish`** button, and **`•••`** overflow sheet (**`Reset Timer`** keeping logged sets, or confirmation-guarded **`Cancel & Clear Workout`** clearing day sets, session, and active rest timer).
+  - **Pre-Commit Finish Review (`SessionWrapUpSheet`):** Tapping **`Finish`** (or completing the final working set) opens the Iris Wrap-Up sheet **before** committing so you can tweak final duration (`-5m`, `-1m`, tappable numeric minutes, `+1m`, `+5m`), inspect tonnage/PRs/progression, and choose **`Save & End Workout`** (persisting edited duration + stopping any active rest timer) or **`Keep Training`**.
+  - **Completed:** Emerald-contoured **`Completed · Xm`** summary bar (tappable to review/edit duration, plus **`•••`** options to **`Resume Workout`** with back-calculated start time or **`Reset Workout`**).
+- **Anchor Card Typography Polish (`TodayScreen`):** Positioned `★ TOP` cleanly above the subtitle, compacted rest interval text (`150–180s`, `maxLines = 3`), and tuned exercise title sizing (`17.sp`) + trailing spacing so anchor rest durations never clip and titles like `Incline Converging Chest Press 30°` wrap cleanly.
+- Zero Room database schema changes (remains on Room `v6`; all existing W1–W7 logs, warm-ups, swaps, sessions, bodyweight logs, and backups stay intact).
+- Bumped version metadata to `versionCode = 18` and `versionName = "1.6.0"`.
+
 ## [1.5.2] - 2026-12-28
 
 ### Improved & Polished

@@ -151,6 +151,16 @@ interface WorkoutSetLogDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(entities: List<WorkoutSetLogEntity>)
 
+    @Query(
+        "DELETE FROM workout_set_logs " +
+            "WHERE mesocycleId = :mesocycleId AND weekNumber = :weekNumber AND dayOfWeek = :dayOfWeek"
+    )
+    suspend fun deleteForDay(
+        mesocycleId: Long,
+        weekNumber: Int,
+        dayOfWeek: Int
+    )
+
     @Query("DELETE FROM workout_set_logs WHERE mesocycleId = :mesocycleId")
     suspend fun deleteForMesocycle(mesocycleId: Long)
 
@@ -341,6 +351,25 @@ interface WorkoutSessionDao {
         weekNumber: Int,
         dayOfWeek: Int
     ): WorkoutSessionEntity?
+
+    @Query(
+        "SELECT * FROM workout_sessions " +
+            "WHERE mesocycleId = :mesocycleId AND weekNumber = :weekNumber"
+    )
+    fun observeForWeek(
+        mesocycleId: Long,
+        weekNumber: Int
+    ): Flow<List<WorkoutSessionEntity>>
+
+    @Query(
+        "DELETE FROM workout_sessions " +
+            "WHERE mesocycleId = :mesocycleId AND weekNumber = :weekNumber AND dayOfWeek = :dayOfWeek"
+    )
+    suspend fun deleteForDay(
+        mesocycleId: Long,
+        weekNumber: Int,
+        dayOfWeek: Int
+    )
 
     @Query("SELECT * FROM workout_sessions ORDER BY id ASC")
     suspend fun getAll(): List<WorkoutSessionEntity>

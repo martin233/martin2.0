@@ -6,6 +6,7 @@ import com.martin.fitness.data.repository.FitnessRepository
 import com.martin.fitness.data.update.AppUpdateRelease
 import com.martin.fitness.data.update.AppUpdater
 import com.martin.fitness.data.update.DownloadState
+import com.martin.fitness.domain.WorkoutSessionLifecycle
 import com.martin.fitness.ui.theme.DarkMode
 import com.martin.fitness.ui.theme.ThemePreferences
 import com.martin.fitness.ui.theme.ThemeSettings
@@ -13,12 +14,15 @@ import com.martin.fitness.ui.theme.UiStyle
 import com.martin.fitness.ui.timer.RestTimerController
 import com.martin.fitness.ui.timer.RestTimerState
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 import javax.inject.Inject
 
 @HiltViewModel
@@ -41,6 +45,21 @@ class MainViewModel @Inject constructor(
 
     val downloadState: StateFlow<DownloadState> = appUpdater.downloadState
     val timerState: StateFlow<RestTimerState> = restTimerController.state
+
+    private val _manualDayOverride = MutableStateFlow<Int?>(null)
+    val manualDayOverride: StateFlow<Int?> = _manualDayOverride.asStateFlow()
+
+    fun selectDayOverride(dayOfWeek: Int) {
+        val todayDow = LocalDate.now().dayOfWeek.value.coerceIn(1, 7)
+        _manualDayOverride.value = WorkoutSessionLifecycle.normalizeDayOverride(
+            calendarDayOfWeek = todayDow,
+            selectedDayOfWeek = dayOfWeek
+        )
+    }
+
+    fun resetDayToToday() {
+        _manualDayOverride.value = null
+    }
 
     fun adjustTimer(deltaSeconds: Int) = restTimerController.adjust(deltaSeconds)
     fun toggleTimerPause() = restTimerController.togglePause()

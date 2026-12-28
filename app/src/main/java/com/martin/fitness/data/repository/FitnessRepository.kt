@@ -225,6 +225,12 @@ class FitnessRepository(
     ): Flow<WorkoutSessionEntity?> =
         workoutSessionDao.observeForDay(mesocycleId, weekNumber, dayOfWeek)
 
+    fun observeWorkoutSessionsForWeek(
+        mesocycleId: Long,
+        weekNumber: Int
+    ): Flow<List<WorkoutSessionEntity>> =
+        workoutSessionDao.observeForWeek(mesocycleId, weekNumber)
+
     fun observeBodyweightLogs(): Flow<List<BodyweightLogEntity>> =
         bodyweightLogDao.observeAll()
 
@@ -475,6 +481,104 @@ class FitnessRepository(
                 totalTonnageKg = totalTonnageKg
             )
         )
+    }
+
+    suspend fun startWorkoutSession(
+        mesocycleId: Long,
+        weekNumber: Int,
+        dayOfWeek: Int,
+        nowMs: Long = System.currentTimeMillis()
+    ) = withContext(Dispatchers.IO) {
+        val existing = workoutSessionDao.findForDay(mesocycleId, weekNumber, dayOfWeek)
+        if (existing == null || existing.startedAtEpochMs == null || existing.completedAtEpochMs != null) {
+            workoutSessionDao.upsert(
+                (existing ?: WorkoutSessionEntity(
+                    mesocycleId = mesocycleId,
+                    weekNumber = weekNumber,
+                    dayOfWeek = dayOfWeek
+                )).copy(
+                    startedAtEpochMs = nowMs,
+                    completedAtEpochMs = null,
+                    durationSeconds = null
+                )
+            )
+        }
+    }
+
+    suspend fun resetWorkoutSessionTimer(
+        mesocycleId: Long,
+        weekNumber: Int,
+        dayOfWeek: Int,
+        nowMs: Long = System.currentTimeMillis()
+    ) = withContext(Dispatchers.IO) {
+        val existing = workoutSessionDao.findForDay(mesocycleId, weekNumber, dayOfWeek)
+        workoutSessionDao.upsert(
+            (existing ?: WorkoutSessionEntity(
+                mesocycleId = mesocycleId,
+                weekNumber = weekNumber,
+                dayOfWeek = dayOfWeek
+            )).copy(
+                startedAtEpochMs = nowMs,
+                completedAtEpochMs = null,
+                durationSeconds = null
+            )
+        )
+    }
+
+    suspend fun resumeWorkoutSession(
+        mesocycleId: Long,
+        weekNumber: Int,
+        dayOfWeek: Int,
+        nowMs: Long = System.currentTimeMillis()
+    ) = withContext(Dispatchers.IO) {
+        val existing = workoutSessionDao.findForDay(mesocycleId, weekNumber, dayOfWeek) ?: return@withContext
+        val previousSeconds = (existing.durationSeconds ?: 0).coerceAtLeast(0)
+        workoutSessionDao.upsert(
+            existing.copy(
+                startedAtEpochMs = nowMs - previousSeconds * 1_000L,
+                completedAtEpochMs = null,
+                durationSeconds = null
+            )
+        )
+    }
+
+    suspend fun finishWorkoutSession(
+        mesocycleId: Long,
+        weekNumber: Int,
+        dayOfWeek: Int,
+        editedDurationMinutes: Int,
+        totalTonnageKg: Double,
+        nowMs: Long = System.currentTimeMillis()
+    ) = withContext(Dispatchers.IO) {
+        val safeSeconds = editedDurationMinutes.coerceIn(1, 240) * 60
+        val existing = workoutSessionDao.findForDay(mesocycleId, weekNumber, dayOfWeek)
+        val startedAt = existing?.startedAtEpochMs ?: (nowMs - safeSeconds * 1_000L)
+        workoutSessionDao.upsert(
+            (existing ?: WorkoutSessionEntity(
+                mesocycleId = mesocycleId,
+                weekNumber = weekNumber,
+                dayOfWeek = dayOfWeek,
+                startedAtEpochMs = startedAt
+            )).copy(
+                startedAtEpochMs = startedAt,
+                completedAtEpochMs = nowMs,
+                durationSeconds = safeSeconds,
+                totalTonnageKg = totalTonnageKg.coerceAtLeast(0.0)
+            )
+        )
+        MartinWidgetUpdater.refresh(context)
+    }
+
+    suspend fun cancelAndClearWorkout(
+        mesocycleId: Long,
+        weekNumber: Int,
+        dayOfWeek: Int
+    ) = withContext(Dispatchers.IO) {
+        database.withTransaction {
+            workoutSetLogDao.deleteForDay(mesocycleId, weekNumber, dayOfWeek)
+            workoutSessionDao.deleteForDay(mesocycleId, weekNumber, dayOfWeek)
+        }
+        MartinWidgetUpdater.refresh(context)
     }
 
     suspend fun updateSessionDuration(

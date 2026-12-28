@@ -697,33 +697,8 @@ class TodayViewModel @Inject constructor(
                     dayOfWeek = state.selectedDayOfWeek
                 )
             }
-            if (isNowCompletingWorkout) {
-                val tonnagePoints = state.exercises.flatMap { exItem ->
-                    exItem.sets.map { row ->
-                        if (exItem.exercise.id == exercise.id && row.setNumber == setNumber) {
-                            SessionSetTonnagePoint(
-                                weightKg = weightKg,
-                                reps = reps,
-                                isCompleted = true,
-                                isWarmup = false
-                            )
-                        } else {
-                            SessionSetTonnagePoint(
-                                weightKg = row.weightKg,
-                                reps = row.reps,
-                                isCompleted = row.isCompleted,
-                                isWarmup = false
-                            )
-                        }
-                    }
-                }
-                val totalTonnage = SessionStatsCalculator.calculateWorkingTonnageKg(tonnagePoints)
-                repository.markSessionCompleted(
-                    mesocycleId = meso.id,
-                    weekNumber = state.activeWeek,
-                    dayOfWeek = state.selectedDayOfWeek,
-                    totalTonnageKg = totalTonnage
-                )
+            if (isNowCompletingWorkout && state.workoutSession?.completedAtEpochMs == null) {
+                // Open SessionWrapUpSheet in pre-commit review mode BEFORE committing completedAtEpochMs
                 _wrapUpAutoOpenEvent.value = System.currentTimeMillis()
             }
         }
@@ -746,6 +721,81 @@ class TodayViewModel @Inject constructor(
 
     fun consumeWrapUpAutoOpen() {
         _wrapUpAutoOpenEvent.value = null
+    }
+
+    fun startWorkout() {
+        val state = uiState.value
+        val meso = state.mesocycle ?: return
+        viewModelScope.launch {
+            repository.startWorkoutSession(
+                mesocycleId = meso.id,
+                weekNumber = state.activeWeek,
+                dayOfWeek = state.selectedDayOfWeek
+            )
+        }
+    }
+
+    fun resetSessionTimer() {
+        val state = uiState.value
+        val meso = state.mesocycle ?: return
+        viewModelScope.launch {
+            repository.resetWorkoutSessionTimer(
+                mesocycleId = meso.id,
+                weekNumber = state.activeWeek,
+                dayOfWeek = state.selectedDayOfWeek
+            )
+        }
+    }
+
+    fun resumeWorkout() {
+        val state = uiState.value
+        val meso = state.mesocycle ?: return
+        viewModelScope.launch {
+            repository.resumeWorkoutSession(
+                mesocycleId = meso.id,
+                weekNumber = state.activeWeek,
+                dayOfWeek = state.selectedDayOfWeek
+            )
+        }
+    }
+
+    fun finishWorkout(editedDurationMinutes: Int) {
+        val state = uiState.value
+        val meso = state.mesocycle ?: return
+        val tonnagePoints = state.exercises.flatMap { exItem ->
+            exItem.sets.map { row ->
+                SessionSetTonnagePoint(
+                    weightKg = row.weightKg,
+                    reps = row.reps,
+                    isCompleted = row.isCompleted,
+                    isWarmup = false
+                )
+            }
+        }
+        val totalTonnage = SessionStatsCalculator.calculateWorkingTonnageKg(tonnagePoints)
+        restTimerController.dismiss()
+        viewModelScope.launch {
+            repository.finishWorkoutSession(
+                mesocycleId = meso.id,
+                weekNumber = state.activeWeek,
+                dayOfWeek = state.selectedDayOfWeek,
+                editedDurationMinutes = editedDurationMinutes,
+                totalTonnageKg = totalTonnage
+            )
+        }
+    }
+
+    fun cancelAndClearWorkout() {
+        val state = uiState.value
+        val meso = state.mesocycle ?: return
+        restTimerController.dismiss()
+        viewModelScope.launch {
+            repository.cancelAndClearWorkout(
+                mesocycleId = meso.id,
+                weekNumber = state.activeWeek,
+                dayOfWeek = state.selectedDayOfWeek
+            )
+        }
     }
 
     fun updateSessionDurationMinutes(minutes: Int) {

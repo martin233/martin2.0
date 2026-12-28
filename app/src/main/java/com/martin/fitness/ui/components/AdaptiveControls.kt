@@ -18,7 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
@@ -649,18 +649,18 @@ fun IrisGlassWeekButton(
 }
 
 /**
- * Unified ColorOS 17 circular glass palette button for all 4 tabs' top bar.
+ * Unified ColorOS 17 circular glass Settings button for all 4 tabs' top bar.
  */
 @Composable
-fun IrisGlassPaletteButton(
+fun IrisGlassSettingsButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     IrisIconButton(
-        icon = Icons.Outlined.Palette,
+        icon = Icons.Outlined.Settings,
         onClick = onClick,
         modifier = modifier,
-        contentDescription = "Appearance",
+        contentDescription = "Settings",
         style = IconButtonStyle.Glass
     )
 }

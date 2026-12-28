@@ -29,12 +29,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.FactCheck
 import androidx.compose.material.icons.automirrored.outlined.FactCheck
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Leaderboard
 import androidx.compose.material.icons.filled.LocalFireDepartment
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Leaderboard
 import androidx.compose.material.icons.outlined.LocalFireDepartment
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -108,8 +108,8 @@ enum class MainTab(
         route = "plan_cues",
         label = "Plan & Cues",
         shortLabel = "Plan",
-        selectedIcon = Icons.Filled.Settings,
-        unselectedIcon = Icons.Outlined.Settings
+        selectedIcon = Icons.Filled.CalendarMonth,
+        unselectedIcon = Icons.Outlined.CalendarMonth
     )
 }
 
@@ -119,7 +119,7 @@ data class IrisTabChrome(
     val currentTab: MainTab,
     val onSelectTab: (MainTab) -> Unit,
     val onOpenWeekPicker: () -> Unit,
-    val onOpenThemeSwitcher: () -> Unit,
+    val onOpenSettings: () -> Unit,
     val timerState: RestTimerState,
     val onAdjustTimer: (Int) -> Unit,
     val onToggleTimerPause: () -> Unit,
@@ -168,8 +168,8 @@ fun AdaptiveTabScaffold(
                     activeWeek = chrome.activeWeek,
                     onClick = chrome.onOpenWeekPicker
                 )
-                IrisGlassPaletteButton(
-                    onClick = chrome.onOpenThemeSwitcher
+                IrisGlassSettingsButton(
+                    onClick = chrome.onOpenSettings
                 )
             },
             bottomBar = {

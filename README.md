@@ -16,7 +16,7 @@ Designed for distraction-free, one-handed gym execution with zero barbell depend
 ### Fast One-Handed Gym UX (`Today`)
 - **Top-Set `-15%` Back-Off Auto-Calculator:** Entering Set 1 weight on any of the 5 ★ anchors computes the `-15%` back-off load rounded to the nearest `2.5 kg` with a 1-tap **Fill Sets** apply pill.
 - **Smart Double-Progression Engine:** Automatically evaluates completed unswapped working sets against rep ceilings & weekly RIR targets (with blank-RIR fallback & deload awareness), shows `+step kg next` badges, and pre-fills next week's Set 1 ghost target (`+1.25 / +2.5 / +5 kg`).
-- **Auto Session Timer & Iris Workout Wrap-Up:** Silently tracks elapsed workout duration in the `Today` header subtitle (`· 38m`) and opens an Iris **Session Wrap-Up** sheet on the final set with editable duration, working-only tonnage + weekly delta (`+620 kg (+4.5%)`), PRs hit, and Ready-to-Progress exercises.
+- **Explicit Timed Workout Sessions & Pre-Commit Wrap-Up:** Clean session control bar directly under the `Today` header (`Start Workout` with forgiving auto-start on first working set, live drift-free `MM:SS` clock, `Finish`, and `•••` options for `Reset Timer` / `Cancel & Clear Workout`). Tapping `Finish` (or logging the final set) opens an Iris **Finish Workout** review sheet with `-5m / -1m / numeric / +1m / +5m` duration editing, working-only tonnage + weekly delta, PRs hit, Ready-to-Progress cues, and `Save & End Workout` / `Keep Training`. Completed days display an emerald `Completed · Xm` bar supporting `Resume Workout`.
 - **Collapsible Warm-Up (`W`) Sets:** Tap `+ Warm-up` on any exercise card to expand `W1` / `W2` rows with auto-suggested 50% × 6 and 75% × 3 ramp-up ghost loads (rounded to the exercise's weight step) — strictly isolated from daily set counts, 15-Muscle Weekly Volume, PRs, 5-Anchor 1RM charts, and full working-set rest timers.
 - **Per-Side Plate-Load Calculator:** Built-in metric plate calculator (`25, 20, 15, 10, 5, 2.5, 1.25 kg`) with per-exercise persisted bar/carriage presets (`0, 10, 15, 20 kg`), reachable from both the Exercise `(i)` Iris sheet and the active weight stepper bar.
 - **Busy-Gym "Swap for Today":** Swap a busy machine for the current session only (same-muscle preset or custom name, with 1-tap **Revert to Planned**) without mutating your 7-week plan or polluting Exercise History / PR / 1RM trends.
@@ -29,13 +29,13 @@ Designed for distraction-free, one-handed gym execution with zero barbell depend
 - **Cardio & Plyo (`Single Source of Truth`):** Pre-scheduled Mon Sprints, Thu/Sun Zone 2 (duration, avg HR, watts/resistance, strict nasal toggle, leg fatigue `1–5`), and Wed Block A Plyo Primer with live foot-contact warnings (`>20` amber / `>25` red), tendon status, and **Landing Symmetry** (`Crisp BUM`, `Slight Drift`, **`ta-dam STOP`** triggering a prominent red termination banner + haptic alert).
 - **PRs & Volume:** 5-Anchor Epley 1RM Dashboard with custom Compose `Canvas` multi-line chart (Baseline, Peak, Gain kg & %, plus **`× BW` relative strength badges**), **Bodyweight & Relative Strength** quick-logger with `Canvas` trend sparkline & 7-day delta, **15-Muscle Weekly Set Audit** (`Low / Optimal / High` bars), and **12-Week Body & Recovery Log** with skip-proof weekly & cumulative weight deltas + auto-summed weekly Zone 2 minutes.
 - **ColorOS Home-Screen Widget (Jetpack Glance):** Resizable `4×1` / `4×2` ColorOS widget displaying today's scheduled workout, `W# · RIR` pill, working set progress bar, and weekly Zone 2 minutes, auto-refreshing on every logged set or Zone 2 update.
-- **Offline JSON Backup, RFC 4180 CSV Export & In-App Updates:** Storage Access Framework (`CreateDocument` / `OpenDocument`) transactional JSON export/import, 1-tap **Export CSV** (`martin2-logs-YYYY-MM-DD.csv`) for Excel / Google Sheets, plus a built-in **GitHub Releases Auto-Updater** (supports public repos and private repos via optional Fine-Grained Read-Only PAT, live APK download progress, and Android 15 `FileProvider` install handoff).
+- **7-Day Schedule Hub (`Plan`) & Dedicated `Settings`:** All 4 bottom tabs (`Today`, `Cardio`, `PRs`, `Plan`) stay purely training-focused — `Today` defaults automatically to the current calendar day, `Plan` hosts the interactive 7-day schedule hub (with live `Active` / `Done` / `Rest Day` progress cards), 7-week wave overview, and biomechanical setup cues, while the top-right Settings gear (`⚙️`) opens a dedicated full-screen `Settings` hub for appearance, mesocycle/data backups, CSV export, and GitHub Releases auto-updates.
 
 ---
 
 ## Live-Switchable UI Presets
 
-Switch live from the top bar palette button or **Plan & Cues → Appearance** (persisted via DataStore):
+Switch live from **Settings (`⚙️`) → Appearance & Display** (persisted via DataStore):
 
 | Preset | Aesthetic & Geometry |
 | --- | --- |

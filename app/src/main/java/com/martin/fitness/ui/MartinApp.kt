@@ -7,7 +7,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -34,50 +35,58 @@ import androidx.navigation.compose.rememberNavController
 import com.martin.fitness.data.update.AppUpdateRelease
 import com.martin.fitness.data.update.DownloadState
 import com.martin.fitness.domain.TrainingCalculators
+import com.martin.fitness.domain.WorkoutSessionLifecycle
 import com.martin.fitness.ui.components.AdaptiveBottomBar
 import com.martin.fitness.ui.components.FloatingRestTimerOverlay
 import com.martin.fitness.ui.components.IrisTabChrome
 import com.martin.fitness.ui.components.LocalIrisTabChrome
 import com.martin.fitness.ui.components.MainTab
 import com.martin.fitness.ui.components.SemanticBadge
-import com.martin.fitness.ui.components.ThemeQuickSwitcherSheet
 import com.martin.fitness.ui.components.UpdateAvailableSheet
 import com.martin.fitness.ui.components.WeekPickerBottomSheet
 import com.martin.fitness.ui.screens.cardio.CardioPlyoScreen
 import com.martin.fitness.ui.screens.plan.PlanCuesScreen
 import com.martin.fitness.ui.screens.prs.PrsVolumeScreen
+import com.martin.fitness.ui.screens.settings.SettingsScreen
 import com.martin.fitness.ui.screens.today.TodayScreen
-import com.martin.fitness.ui.theme.DarkMode
 import com.martin.fitness.ui.theme.LocalAppStyle
 import com.martin.fitness.ui.theme.ThemeSettings
-import com.martin.fitness.ui.theme.UiStyle
 import com.martin.fitness.ui.timer.RestTimerState
+import java.time.LocalDate
+
+private const val ROUTE_SETTINGS = "settings"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MartinApp(
     themeSettings: ThemeSettings,
     activeWeek: Int,
+    manualDayOverride: Int?,
     updateDownloadState: DownloadState,
     timerState: RestTimerState,
+    onSelectDayFromPlan: (Int) -> Unit,
+    onResetDayToToday: () -> Unit,
     onAdjustTimer: (Int) -> Unit,
     onToggleTimerPause: () -> Unit,
     onDismissTimer: () -> Unit,
     onSelectWeek: (Int) -> Unit,
-    onSelectUiStyle: (UiStyle) -> Unit,
-    onSelectDarkMode: (DarkMode) -> Unit,
-    onToggleAmoled: (Boolean) -> Unit,
     onStartUpdateDownload: (AppUpdateRelease) -> Unit,
     onDismissUpdatePrompt: () -> Unit
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: MainTab.TODAY.route
+    val isSettingsOpen = currentRoute == ROUTE_SETTINGS
     val currentTab = MainTab.entries.firstOrNull { it.route == currentRoute } ?: MainTab.TODAY
     val style = LocalAppStyle.current
     val waveSpec = TrainingCalculators.weekWaveSpec(activeWeek)
 
-    var showThemeSheet by remember { mutableStateOf(false) }
+    val calendarDayOfWeek = LocalDate.now().dayOfWeek.value.coerceIn(1, 7)
+    val resolvedDay = WorkoutSessionLifecycle.resolveWorkoutDay(
+        calendarDayOfWeek = calendarDayOfWeek,
+        manualOverrideDay = manualDayOverride
+    )
+
     var showWeekSheet by remember { mutableStateOf(false) }
 
     val navigateToTab: (MainTab) -> Unit = { tab ->
@@ -90,12 +99,23 @@ fun MartinApp(
         }
     }
 
+    val openSettings: () -> Unit = {
+        navController.navigate(ROUTE_SETTINGS) {
+            launchSingleTop = true
+        }
+    }
+
+    val selectDayAndOpenToday: (Int) -> Unit = { day ->
+        onSelectDayFromPlan(day)
+        navigateToTab(MainTab.TODAY)
+    }
+
     val tabChrome = IrisTabChrome(
         activeWeek = activeWeek,
         currentTab = currentTab,
         onSelectTab = navigateToTab,
         onOpenWeekPicker = { showWeekSheet = true },
-        onOpenThemeSwitcher = { showThemeSheet = true },
+        onOpenSettings = openSettings,
         timerState = timerState,
         onAdjustTimer = onAdjustTimer,
         onToggleTimerPause = onToggleTimerPause,
@@ -104,8 +124,6 @@ fun MartinApp(
 
     CompositionLocalProvider(LocalIrisTabChrome provides tabChrome) {
         if (style.isColorOsFluid) {
-            // Native Iris UI Kit root — never nested inside a Material 3 Scaffold.
-            // Each tab uses AdaptiveTabScaffold -> IrisLargeTitleScaffold with live backdrop blur.
             NavHost(
                 navController = navController,
                 startDestination = MainTab.TODAY.route,
@@ -113,7 +131,11 @@ fun MartinApp(
             ) {
                 composable(MainTab.TODAY.route) {
                     TodayScreen(
+                        selectedDayOfWeek = resolvedDay.effectiveDayOfWeek,
+                        isManualDayOverride = resolvedDay.isManualOverride,
                         keepScreenAwake = themeSettings.keepScreenAwake,
+                        onResetDayToToday = onResetDayToToday,
+                        onSelectDay = selectDayAndOpenToday,
                         onOpenCardioTab = { navigateToTab(MainTab.CARDIO_PLYO) },
                         onOpenWeekPicker = { showWeekSheet = true }
                     )
@@ -133,12 +155,16 @@ fun MartinApp(
                 composable(MainTab.PLAN_CUES.route) {
                     PlanCuesScreen(
                         activeWeekForHeader = activeWeek,
+                        selectedDayOfWeek = resolvedDay.effectiveDayOfWeek,
+                        onSelectDayForToday = selectDayAndOpenToday,
                         onOpenWeekPicker = { showWeekSheet = true }
                     )
                 }
+                composable(ROUTE_SETTINGS) {
+                    SettingsScreen(onBack = { navController.popBackStack() })
+                }
             }
         } else {
-            // MATERIAL_YOU and STEALTH_GYM remain untouched
             Scaffold(
                 containerColor = MaterialTheme.colorScheme.background,
                 topBar = {
@@ -147,37 +173,59 @@ fun MartinApp(
                             containerColor = MaterialTheme.colorScheme.background,
                             titleContentColor = MaterialTheme.colorScheme.onBackground
                         ),
+                        navigationIcon = {
+                            if (isSettingsOpen) {
+                                IconButton(onClick = { navController.popBackStack() }) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                        contentDescription = "Back"
+                                    )
+                                }
+                            }
+                        },
                         title = {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (isSettingsOpen) {
                                 Text(
-                                    text = "Martin 2.0",
+                                    text = "Settings",
                                     style = MaterialTheme.typography.titleLarge,
                                     fontWeight = FontWeight.Bold
                                 )
-                                Spacer(Modifier.width(8.dp))
-                                SemanticBadge(
-                                    text = "W$activeWeek • ${waveSpec.rirTarget}",
-                                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
+                            } else {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = "Martin 2.0",
+                                        style = MaterialTheme.typography.titleLarge,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    SemanticBadge(
+                                        text = "W$activeWeek • ${waveSpec.rirTarget}",
+                                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                    )
+                                }
                             }
                         },
                         actions = {
-                            IconButton(onClick = { showThemeSheet = true }) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Palette,
-                                    contentDescription = "Quick Theme Switcher",
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
+                            if (!isSettingsOpen) {
+                                IconButton(onClick = openSettings) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Settings,
+                                        contentDescription = "Settings",
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
+                                }
                             }
                         }
                     )
                 },
                 bottomBar = {
-                    AdaptiveBottomBar(
-                        currentTab = currentTab,
-                        onSelectTab = navigateToTab
-                    )
+                    if (!isSettingsOpen) {
+                        AdaptiveBottomBar(
+                            currentTab = currentTab,
+                            onSelectTab = navigateToTab
+                        )
+                    }
                 }
             ) { innerPadding ->
                 Box(
@@ -194,7 +242,11 @@ fun MartinApp(
                     ) {
                         composable(MainTab.TODAY.route) {
                             TodayScreen(
+                                selectedDayOfWeek = resolvedDay.effectiveDayOfWeek,
+                                isManualDayOverride = resolvedDay.isManualOverride,
                                 keepScreenAwake = themeSettings.keepScreenAwake,
+                                onResetDayToToday = onResetDayToToday,
+                                onSelectDay = selectDayAndOpenToday,
                                 onOpenCardioTab = { navigateToTab(MainTab.CARDIO_PLYO) },
                                 onOpenWeekPicker = { showWeekSheet = true }
                             )
@@ -214,24 +266,31 @@ fun MartinApp(
                         composable(MainTab.PLAN_CUES.route) {
                             PlanCuesScreen(
                                 activeWeekForHeader = activeWeek,
+                                selectedDayOfWeek = resolvedDay.effectiveDayOfWeek,
+                                onSelectDayForToday = selectDayAndOpenToday,
                                 onOpenWeekPicker = { showWeekSheet = true }
                             )
                         }
+                        composable(ROUTE_SETTINGS) {
+                            SettingsScreen(onBack = { navController.popBackStack() })
+                        }
                     }
 
-                    FloatingRestTimerOverlay(
-                        timer = timerState,
-                        onAdjust = onAdjustTimer,
-                        onTogglePause = onToggleTimerPause,
-                        onDismiss = onDismissTimer,
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(
-                                start = 16.dp,
-                                end = 16.dp,
-                                bottom = innerPadding.calculateBottomPadding() + 10.dp
-                            )
-                    )
+                    if (!isSettingsOpen) {
+                        FloatingRestTimerOverlay(
+                            timer = timerState,
+                            onAdjust = onAdjustTimer,
+                            onTogglePause = onToggleTimerPause,
+                            onDismiss = onDismissTimer,
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(
+                                    start = 16.dp,
+                                    end = 16.dp,
+                                    bottom = innerPadding.calculateBottomPadding() + 10.dp
+                                )
+                        )
+                    }
                 }
             }
         }
@@ -242,15 +301,6 @@ fun MartinApp(
         activeWeek = activeWeek,
         onSelectWeek = onSelectWeek,
         onDismiss = { showWeekSheet = false }
-    )
-
-    ThemeQuickSwitcherSheet(
-        visible = showThemeSheet,
-        settings = themeSettings,
-        onSelectStyle = onSelectUiStyle,
-        onSelectDarkMode = onSelectDarkMode,
-        onToggleAmoled = onToggleAmoled,
-        onDismiss = { showThemeSheet = false }
     )
 
     val showUpdateSheet = updateDownloadState is DownloadState.Available ||

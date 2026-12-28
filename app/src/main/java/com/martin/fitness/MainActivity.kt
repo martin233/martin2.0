@@ -45,6 +45,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val themeSettings by mainViewModel.themeSettings.collectAsStateWithLifecycle()
             val activeWeek by mainViewModel.activeWeek.collectAsStateWithLifecycle()
+            val manualDayOverride by mainViewModel.manualDayOverride.collectAsStateWithLifecycle()
             val updateDownloadState by mainViewModel.downloadState.collectAsStateWithLifecycle()
             val timerState by mainViewModel.timerState.collectAsStateWithLifecycle()
 
@@ -52,15 +53,15 @@ class MainActivity : ComponentActivity() {
                 MartinApp(
                     themeSettings = themeSettings,
                     activeWeek = activeWeek,
+                    manualDayOverride = manualDayOverride,
                     updateDownloadState = updateDownloadState,
                     timerState = timerState,
+                    onSelectDayFromPlan = mainViewModel::selectDayOverride,
+                    onResetDayToToday = mainViewModel::resetDayToToday,
                     onAdjustTimer = mainViewModel::adjustTimer,
                     onToggleTimerPause = mainViewModel::toggleTimerPause,
                     onDismissTimer = mainViewModel::dismissTimer,
                     onSelectWeek = mainViewModel::selectActiveWeek,
-                    onSelectUiStyle = mainViewModel::setUiStyle,
-                    onSelectDarkMode = mainViewModel::setDarkMode,
-                    onToggleAmoled = mainViewModel::setAmoledBlack,
                     onStartUpdateDownload = mainViewModel::startUpdateDownload,
                     onDismissUpdatePrompt = mainViewModel::dismissUpdatePrompt
                 )

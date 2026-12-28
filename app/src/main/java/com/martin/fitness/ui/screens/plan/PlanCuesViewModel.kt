@@ -1,42 +1,53 @@
 package com.martin.fitness.ui.screens.plan
 
-import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.martin.fitness.data.backup.BackupManager
 import com.martin.fitness.data.local.ExercisePlanEntity
 import com.martin.fitness.data.local.MesocycleEntity
 import com.martin.fitness.data.repository.FitnessRepository
-import com.martin.fitness.data.update.AppUpdater
-import com.martin.fitness.data.update.DownloadState
-import com.martin.fitness.ui.theme.DarkMode
-import com.martin.fitness.ui.theme.ThemePreferences
-import com.martin.fitness.ui.theme.ThemeSettings
-import com.martin.fitness.ui.theme.UiStyle
+import com.martin.fitness.domain.CardioSessionType
+import com.martin.fitness.domain.DefaultProgramSeed
+import com.martin.fitness.domain.TrainingCalculators
+import com.martin.fitness.domain.WorkoutSessionLifecycle
+import com.martin.fitness.domain.WorkoutSessionPhase
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 import javax.inject.Inject
 
-data class PlanCuesUiState(
-    val themeSettings: ThemeSettings = ThemeSettings(),
-    val mesocycle: MesocycleEntity? = null,
-    val exercises: List<ExercisePlanEntity> = emptyList(),
-    val statusMessage: String? = null,
-    val githubToken: String = "",
-    val downloadState: DownloadState = DownloadState.Idle
+data class PlanDayScheduleUi(
+    val dayOfWeek: Int,
+    val fullDayName: String,
+    val splitTitle: String,
+    val muscleFocusSummary: String,
+    val isRestDay: Boolean,
+    val isCalendarToday: Boolean,
+    val completedSets: Int,
+    val totalSets: Int,
+    val sessionPhase: WorkoutSessionPhase,
+    val zone2Completed: Boolean
 )
 
+data class PlanCuesUiState(
+    val mesocycle: MesocycleEntity? = null,
+    val activeWeek: Int = 1,
+    val weekSchedule: List<PlanDayScheduleUi> = emptyList(),
+    val exercises: List<ExercisePlanEntity> = emptyList(),
+    val statusMessage: String? = null
+)
+
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class PlanCuesViewModel @Inject constructor(
-    private val repository: FitnessRepository,
-    private val themePreferences: ThemePreferences,
-    private val backupManager: BackupManager,
-    private val appUpdater: AppUpdater
+    private val repository: FitnessRepository
 ) : ViewModel() {
 
     private val statusMessageFlow = MutableStateFlow<String?>(null)
@@ -47,48 +58,85 @@ class PlanCuesViewModel @Inject constructor(
         }
     }
 
-    private val corePlanFlow = combine(
-        themePreferences.themeSettingsFlow,
-        repository.observeActiveMesocycle(),
-        repository.observeAllExercises(),
-        statusMessageFlow
-    ) { theme, meso, exercises, msg ->
-        CorePlanTuple(theme, meso, exercises, msg)
-    }
+    val uiState: StateFlow<PlanCuesUiState> = repository.observeActiveMesocycle()
+        .flatMapLatest { meso ->
+            if (meso == null) {
+                flowOf(PlanCuesUiState())
+            } else {
+                val activeWeek = meso.activeWeek.coerceIn(1, 7)
+                combine(
+                    repository.observeAllExercises(),
+                    repository.observeCompletedSetsForWeek(meso.id, activeWeek),
+                    repository.observeWorkoutSessionsForWeek(meso.id, activeWeek),
+                    repository.observeCardioForWeek(meso.id, activeWeek),
+                    statusMessageFlow
+                ) { exercises, completedSets, sessions, cardioLogs, msg ->
+                    val todayDow = LocalDate.now().dayOfWeek.value.coerceIn(1, 7)
+                    val exercisesByDay = exercises.groupBy { it.dayOfWeek }
+                    val completedByDay = completedSets
+                        .filter { !it.isWarmup && it.setNumber > 0 }
+                        .groupBy { it.dayOfWeek }
+                    val sessionByDay = sessions.associateBy { it.dayOfWeek }
+                    val zone2ByDay = cardioLogs
+                        .filter { it.sessionType == CardioSessionType.ZONE2 }
+                        .associateBy { it.dayOfWeek }
 
-    val uiState: StateFlow<PlanCuesUiState> = combine(
-        corePlanFlow,
-        appUpdater.settingsFlow,
-        appUpdater.downloadState
-    ) { core, updateSettings, downloadState ->
-        PlanCuesUiState(
-            themeSettings = core.theme,
-            mesocycle = core.meso,
-            exercises = core.exercises,
-            statusMessage = core.msg,
-            githubToken = updateSettings.githubToken,
-            downloadState = downloadState
+                    val schedule = DefaultProgramSeed.daySchedules.map { meta ->
+                        val dayExercises = exercisesByDay[meta.dayOfWeek].orEmpty()
+                        val totalSets = dayExercises.sumOf { ex ->
+                            TrainingCalculators.effectiveSetsForWeek(ex.setsCount, activeWeek)
+                        }
+                        val doneSets = completedByDay[meta.dayOfWeek].orEmpty().size.coerceAtMost(totalSets)
+                        val session = sessionByDay[meta.dayOfWeek]
+                        val phase = WorkoutSessionLifecycle.resolvePhase(
+                            startedAtEpochMs = session?.startedAtEpochMs,
+                            completedAtEpochMs = session?.completedAtEpochMs
+                        )
+                        val focus = if (dayExercises.isEmpty()) {
+                            "Rest Day · Zone 2 Aerobic Recovery"
+                        } else {
+                            dayExercises
+                                .map { it.muscleGroup.displayName }
+                                .distinct()
+                                .take(4)
+                                .joinToString(" · ")
+                        }
+
+                        PlanDayScheduleUi(
+                            dayOfWeek = meta.dayOfWeek,
+                            fullDayName = meta.fullDayName,
+                            splitTitle = meta.splitTitle,
+                            muscleFocusSummary = focus,
+                            isRestDay = dayExercises.isEmpty(),
+                            isCalendarToday = meta.dayOfWeek == todayDow,
+                            completedSets = doneSets,
+                            totalSets = totalSets,
+                            sessionPhase = phase,
+                            zone2Completed = zone2ByDay[meta.dayOfWeek]?.isCompleted == true
+                        )
+                    }
+
+                    PlanCuesUiState(
+                        mesocycle = meso,
+                        activeWeek = activeWeek,
+                        weekSchedule = schedule,
+                        exercises = exercises,
+                        statusMessage = msg
+                    )
+                }
+            }
+        }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000L),
+            initialValue = PlanCuesUiState()
         )
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000L),
-        initialValue = PlanCuesUiState()
-    )
 
-    fun setUiStyle(uiStyle: UiStyle) {
-        viewModelScope.launch { themePreferences.setUiStyle(uiStyle) }
-    }
-
-    fun setDarkMode(darkMode: DarkMode) {
-        viewModelScope.launch { themePreferences.setDarkMode(darkMode) }
-    }
-
-    fun setAmoledBlack(enabled: Boolean) {
-        viewModelScope.launch { themePreferences.setAmoledBlack(enabled) }
-    }
-
-    fun setKeepScreenAwake(enabled: Boolean) {
-        viewModelScope.launch { themePreferences.setKeepScreenAwake(enabled) }
+    fun selectWeek(weekNumber: Int) {
+        val meso = uiState.value.mesocycle ?: return
+        viewModelScope.launch {
+            repository.setActiveWeek(meso.id, weekNumber)
+        }
     }
 
     fun updateExercise(updated: ExercisePlanEntity) {
@@ -98,83 +146,7 @@ class PlanCuesViewModel @Inject constructor(
         }
     }
 
-    fun startNewMesocycle() {
-        viewModelScope.launch {
-            repository.startNewMesocycle()
-            statusMessageFlow.value = "Started a fresh 7-week mesocycle at Week 1."
-        }
-    }
-
-    fun resetActiveMesocycle() {
-        val meso = uiState.value.mesocycle ?: return
-        viewModelScope.launch {
-            repository.resetActiveMesocycle(meso.id)
-            statusMessageFlow.value = "Reset ${meso.name} logs back to Week 1."
-        }
-    }
-
-    fun restoreDefaultSeedProgram() {
-        viewModelScope.launch {
-            repository.resetProgramToDefaultSeed()
-            statusMessageFlow.value = "Restored the default 99-set Martin 2.0 split."
-        }
-    }
-
-    fun exportBackup(uri: Uri) {
-        viewModelScope.launch {
-            val result = backupManager.exportToUri(uri)
-            statusMessageFlow.value = result.fold(
-                onSuccess = { it },
-                onFailure = { "Export failed: ${it.message}" }
-            )
-        }
-    }
-
-    fun exportCsv(uri: Uri) {
-        viewModelScope.launch {
-            val result = backupManager.exportCsvToUri(uri)
-            statusMessageFlow.value = result.fold(
-                onSuccess = { it },
-                onFailure = { "CSV export failed: ${it.message}" }
-            )
-        }
-    }
-
-    fun importBackup(uri: Uri) {
-        viewModelScope.launch {
-            val result = backupManager.importFromUri(uri)
-            statusMessageFlow.value = result.fold(
-                onSuccess = { it },
-                onFailure = { "Import failed: ${it.message}" }
-            )
-        }
-    }
-
     fun clearStatusMessage() {
         statusMessageFlow.value = null
     }
-
-    fun saveGithubToken(token: String) {
-        viewModelScope.launch {
-            appUpdater.setGithubToken(token)
-            statusMessageFlow.value = if (token.isBlank()) {
-                "Cleared GitHub token (public repo mode)."
-            } else {
-                "Saved GitHub Read-Only PAT locally."
-            }
-        }
-    }
-
-    fun checkForUpdates() {
-        viewModelScope.launch {
-            appUpdater.checkForUpdates(silent = false)
-        }
-    }
 }
-
-private data class CorePlanTuple(
-    val theme: ThemeSettings,
-    val meso: MesocycleEntity?,
-    val exercises: List<ExercisePlanEntity>,
-    val msg: String?
-)
