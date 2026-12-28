@@ -69,6 +69,17 @@ class RestTimerService : Service() {
                 return START_NOT_STICKY
             }
 
+            ACTION_TOGGLE_PAUSE -> {
+                restTimerController.togglePause()
+                val state = restTimerController.state.value
+                if (state.isActive && !state.finishedAlert) {
+                    promoteOrUpdateForeground(state)
+                } else {
+                    stopForegroundAndSelf()
+                }
+                return START_NOT_STICKY
+            }
+
             ACTION_SKIP -> {
                 restTimerController.dismiss()
                 stopForegroundAndSelf()
@@ -175,6 +186,13 @@ class RestTimerService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        val togglePausePendingIntent = PendingIntent.getService(
+            this,
+            REQUEST_TOGGLE_PAUSE,
+            Intent(this, RestTimerService::class.java).apply { action = ACTION_TOGGLE_PAUSE },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
         val skipPendingIntent = PendingIntent.getService(
             this,
             REQUEST_SKIP,
@@ -193,6 +211,7 @@ class RestTimerService : Service() {
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setContentIntent(contentPendingIntent)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+            .addAction(0, if (state.isPaused) "Resume" else "Pause", togglePausePendingIntent)
             .addAction(0, "+15s", add15PendingIntent)
             .addAction(0, "Skip", skipPendingIntent)
 
@@ -218,16 +237,20 @@ class RestTimerService : Service() {
 
     companion object {
         const val CHANNEL_ID = "martin_rest_timer_channel"
+        const val COMPLETE_CHANNEL_ID = "martin_rest_timer_complete_channel"
         const val NOTIFICATION_ID = 2001
+        const val COMPLETE_NOTIFICATION_ID = 2002
 
         const val ACTION_START_OR_UPDATE = "com.martin.fitness.timer.START_OR_UPDATE"
         const val ACTION_ADD_15S = "com.martin.fitness.timer.ADD_15S"
+        const val ACTION_TOGGLE_PAUSE = "com.martin.fitness.timer.TOGGLE_PAUSE"
         const val ACTION_SKIP = "com.martin.fitness.timer.SKIP"
         const val ACTION_STOP = "com.martin.fitness.timer.STOP"
 
         private const val REQUEST_OPEN_APP = 100
         private const val REQUEST_ADD_15S = 101
         private const val REQUEST_SKIP = 102
+        private const val REQUEST_TOGGLE_PAUSE = 103
 
         fun startOrUpdate(context: Context) {
             val intent = Intent(context, RestTimerService::class.java).apply {
@@ -242,6 +265,57 @@ class RestTimerService : Service() {
             runCatching {
                 context.stopService(Intent(context, RestTimerService::class.java))
                 NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
+            }
+        }
+
+        @SuppressLint("MissingPermission")
+        fun postCompletionAlert(context: Context, exerciseName: String) {
+            runCatching {
+                val manager = context.getSystemService(NotificationManager::class.java) ?: return
+                if (manager.getNotificationChannel(COMPLETE_CHANNEL_ID) == null) {
+                    val channel = NotificationChannel(
+                        COMPLETE_CHANNEL_ID,
+                        "Rest Complete Alert",
+                        NotificationManager.IMPORTANCE_HIGH
+                    ).apply {
+                        description = "Alert when your workout rest countdown reaches 0:00"
+                        lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+                        enableVibration(true)
+                        vibrationPattern = longArrayOf(0, 180, 120, 220)
+                    }
+                    manager.createNotificationChannel(channel)
+                }
+
+                val openAppIntent = Intent(context, MainActivity::class.java).apply {
+                    flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                }
+                val contentPendingIntent = PendingIntent.getActivity(
+                    context,
+                    REQUEST_OPEN_APP,
+                    openAppIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+
+                val label = exerciseName.ifBlank { "Next Set" }
+                val notification = NotificationCompat.Builder(context, COMPLETE_CHANNEL_ID)
+                    .setSmallIcon(R.drawable.ic_stat_timer)
+                    .setContentTitle("Rest Complete — $label")
+                    .setContentText("Ready for your next set")
+                    .setCategory(NotificationCompat.CATEGORY_ALARM)
+                    .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                    .setPriority(NotificationCompat.PRIORITY_HIGH)
+                    .setAutoCancel(true)
+                    .setTimeoutAfter(15_000L)
+                    .setContentIntent(contentPendingIntent)
+                    .build()
+
+                NotificationManagerCompat.from(context).notify(COMPLETE_NOTIFICATION_ID, notification)
+            }
+        }
+
+        fun clearCompletionAlert(context: Context) {
+            runCatching {
+                NotificationManagerCompat.from(context).cancel(COMPLETE_NOTIFICATION_ID)
             }
         }
     }

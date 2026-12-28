@@ -1,4 +1,5 @@
 import java.io.File
+import java.util.Properties
 
 plugins {
     id("com.android.application")
@@ -48,11 +49,34 @@ android {
         }
     }
 
+    val keystorePropertiesFile = rootProject.file("keystore.properties")
+    val releaseSigningConfig = if (keystorePropertiesFile.exists()) {
+        val props = Properties().apply {
+            keystorePropertiesFile.inputStream().use { load(it) }
+        }
+        val storeFilePath = props.getProperty("storeFile")?.trim().orEmpty()
+        val storePasswordVal = props.getProperty("storePassword")?.trim().orEmpty()
+        val keyAliasVal = props.getProperty("keyAlias")?.trim().orEmpty()
+        val keyPasswordVal = props.getProperty("keyPassword")?.trim().orEmpty()
+        if (storeFilePath.isNotEmpty() && keyAliasVal.isNotEmpty()) {
+            signingConfigs.create("release") {
+                storeFile = rootProject.file(storeFilePath)
+                storePassword = storePasswordVal
+                keyAlias = keyAliasVal
+                keyPassword = keyPasswordVal
+            }
+        } else {
+            signingConfigs.getByName("debug")
+        }
+    } else {
+        signingConfigs.getByName("debug")
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = releaseSigningConfig
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

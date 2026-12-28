@@ -62,3 +62,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Pre-seeded 7-day / 7-week hypertrophy & conditioning mesocycle (**99 weekly lifting sets**, 15 muscle groups all within optimal Min/Max bounds, 5 ★ Top-Set anchors with `-15%` nearest-`2.5 kg` back-off auto-calculator, 8 `[Partials W5–6]` isolations, and W7 deload scaling).
 - 4-tab gym UX (`Today`, `Cardio & Plyo`, `PRs & Volume`, `Plan & Cues`) featuring one-handed `-2.5/+2.5 kg` and `-1/+1 rep` quick-steppers, 1-tap **Fill Last Week**, Exercise History bottom sheet with 1RM trend sparkline, automatic Epley 1RM `PR` badges, Wed Plyo `ta-dam STOP` red alert gate, drift-free foreground chronometer `RestTimerService`, 5-Anchor Compose `Canvas` chart, 15-Muscle audit, 12-week skip-proof body log, `Keep Screen Awake` toggle, and SAF JSON Backup Export/Import.
 - Athletic obsidian/emerald Adaptive Icon (with monochrome themed layer), Android 12+ `core-splashscreen`, and R8-minified release packaging.
+
+[1.1.3]: https://github.com/martin233/martin2.0/compare/v1.1.2...v1.1.3
+[1.1.2]: https://github.com/martin233/martin2.0/compare/v1.1.1...v1.1.2
+[1.1.1]: https://github.com/martin233/martin2.0/compare/v1.1.0...v1.1.1
+[1.1.0]: https://github.com/martin233/martin2.0/compare/v1.0.0...v1.1.0
+[1.0.0]: https://github.com/martin233/martin2.0/releases/tag/v1.0.0

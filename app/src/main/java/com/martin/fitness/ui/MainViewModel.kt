@@ -10,6 +10,8 @@ import com.martin.fitness.ui.theme.DarkMode
 import com.martin.fitness.ui.theme.ThemePreferences
 import com.martin.fitness.ui.theme.ThemeSettings
 import com.martin.fitness.ui.theme.UiStyle
+import com.martin.fitness.ui.timer.RestTimerController
+import com.martin.fitness.ui.timer.RestTimerState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -23,7 +25,8 @@ import javax.inject.Inject
 class MainViewModel @Inject constructor(
     private val repository: FitnessRepository,
     private val themePreferences: ThemePreferences,
-    private val appUpdater: AppUpdater
+    private val appUpdater: AppUpdater,
+    private val restTimerController: RestTimerController
 ) : ViewModel() {
 
     init {
@@ -37,6 +40,11 @@ class MainViewModel @Inject constructor(
     }
 
     val downloadState: StateFlow<DownloadState> = appUpdater.downloadState
+    val timerState: StateFlow<RestTimerState> = restTimerController.state
+
+    fun adjustTimer(deltaSeconds: Int) = restTimerController.adjust(deltaSeconds)
+    fun toggleTimerPause() = restTimerController.togglePause()
+    fun dismissTimer() = restTimerController.dismiss()
 
     fun startUpdateDownload(release: AppUpdateRelease) {
         viewModelScope.launch {

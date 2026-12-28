@@ -41,6 +41,7 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Checkbox
@@ -162,6 +163,8 @@ fun TodayScreen(
         Modifier.fillMaxSize()
     }
 
+    val extraTimerPadding = if (state.timerState.isActive) 136.dp else 0.dp
+
     LazyColumn(
         state = listState,
         modifier = listModifier,
@@ -169,7 +172,7 @@ fun TodayScreen(
             start = 16.dp,
             end = 16.dp,
             top = adaptiveTopContentPadding(),
-            bottom = adaptiveBottomContentPadding()
+            bottom = adaptiveBottomContentPadding() + extraTimerPadding
         ),
         verticalArrangement = Arrangement.spacedBy(style.sectionSpacing)
     ) {
@@ -269,18 +272,6 @@ fun TodayScreen(
             }
         }
 
-        // Inline Rest Timer Banner
-        if (state.timerState.isActive) {
-            item(key = "rest_timer") {
-                InlineRestTimerCard(
-                    timer = state.timerState,
-                    onAdjust = viewModel::adjustTimer,
-                    onTogglePause = viewModel::toggleTimerPause,
-                    onDismiss = viewModel::dismissTimer
-                )
-            }
-        }
-
         // Day Header Summary for MATERIAL_YOU & STEALTH_GYM
         if (!style.isColorOsFluid) {
             item(key = "day_header") {
@@ -349,6 +340,8 @@ fun TodayScreen(
                 },
                 onApplyBackOff = { viewModel.applyBackOffToRemainingSets(item) },
                 onFillLastWeek = { viewModel.fillExerciseFromLastWeek(item) },
+                onFillDeload = { viewModel.fillExerciseForDeload(item) },
+                onSwapExercise = { alt -> viewModel.swapExercise(item.exercise, alt) },
                 onOpenHistory = { viewModel.openExerciseHistory(item.exercise) }
             )
         }
@@ -384,280 +377,14 @@ fun TodayScreen(
 }
 
 @Composable
-private fun InlineRestTimerCard(
-    timer: RestTimerState,
-    onAdjust: (Int) -> Unit,
-    onTogglePause: () -> Unit,
-    onDismiss: () -> Unit
-) {
-    val semantics = LocalSemanticColors.current
-    val style = LocalAppStyle.current
-    val mins = timer.remainingSeconds / 60
-    val secs = timer.remainingSeconds % 60
-    val formatted = String.format(java.util.Locale.US, "%d:%02d", mins, secs)
-
-    if (style.isColorOsFluid) {
-        // ColorOS 17 Live Alert-style dark glossy capsule with luminous progress glow
-        val capsuleShape = RoundedCornerShape(30.dp)
-        val glowAccent = if (timer.finishedAlert) semantics.optimalGreen else MaterialTheme.colorScheme.primary
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .shadow(
-                    elevation = 16.dp,
-                    shape = capsuleShape,
-                    ambientColor = glowAccent.copy(alpha = 0.25f),
-                    spotColor = glowAccent.copy(alpha = 0.35f)
-                )
-                .clip(capsuleShape)
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(Color(0xFF171A21), Color(0xFF0C0E12))
-                    )
-                )
-                .border(
-                    width = 1.dp,
-                    brush = contourGlowBrush(isDark = true, accentColor = glowAccent, intensity = 1.25f),
-                    shape = capsuleShape
-                )
-                .padding(horizontal = 18.dp, vertical = 14.dp)
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(CircleShape)
-                                .background(glowAccent.copy(alpha = 0.22f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = if (timer.finishedAlert) Icons.Rounded.CheckCircle else Icons.Rounded.Timer,
-                                contentDescription = "Rest timer",
-                                tint = glowAccent,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = if (timer.finishedAlert) "Rest Complete" else formatted,
-                                style = MaterialTheme.typography.titleLarge,
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = timer.exerciseName.ifBlank { "Live Rest Alert" },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Color(0xFFA6B0C0),
-                                maxLines = 1
-                            )
-                        }
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.10f))
-                            .colorOsElasticPress(glowColor = Color.White, onClick = onDismiss),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            Icons.Rounded.Close,
-                            contentDescription = "Dismiss timer",
-                            tint = Color.White,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                }
-
-                // Luminous progress glow bar
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(6.dp)
-                        .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.12f))
-                ) {
-                    val fraction = if (timer.finishedAlert) 1f else timer.progress
-                    if (fraction > 0.01f) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth(fraction)
-                                .height(6.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    Brush.horizontalGradient(
-                                        colors = listOf(glowAccent.copy(alpha = 0.7f), glowAccent, Color.White.copy(alpha = 0.9f))
-                                    )
-                                )
-                        )
-                    }
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    LiveAlertActionPill(
-                        label = "-15s",
-                        accent = glowAccent,
-                        onClick = { onAdjust(-15) },
-                        modifier = Modifier.weight(1f)
-                    )
-                    LiveAlertActionPill(
-                        label = if (timer.isPaused) "Resume" else "Pause",
-                        accent = glowAccent,
-                        filled = true,
-                        onClick = onTogglePause,
-                        modifier = Modifier.weight(1.2f)
-                    )
-                    LiveAlertActionPill(
-                        label = "+15s",
-                        accent = glowAccent,
-                        onClick = { onAdjust(15) },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
-        }
-        return
-    }
-
-    MartinCard(
-        containerColor = if (timer.finishedAlert) {
-            semantics.optimalGreenContainer
-        } else {
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
-        },
-        borderColor = if (timer.finishedAlert) semantics.optimalGreen else MaterialTheme.colorScheme.primary
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.weight(1f)
-            ) {
-                Icon(
-                    imageVector = if (timer.finishedAlert) Icons.Rounded.CheckCircle else Icons.Rounded.Timer,
-                    contentDescription = "Rest timer",
-                    tint = if (timer.finishedAlert) semantics.optimalGreen else MaterialTheme.colorScheme.primary
-                )
-                Column {
-                    Text(
-                        text = if (timer.finishedAlert) "Rest Complete — Next Set!" else "Rest Timer • $formatted",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = timer.exerciseName,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1
-                    )
-                }
-            }
-            IconButton(onClick = onDismiss) {
-                Icon(Icons.Rounded.Close, contentDescription = "Dismiss timer")
-            }
-        }
-
-        Spacer(Modifier.height(8.dp))
-        LinearProgressIndicator(
-            progress = { timer.progress },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(6.dp)
-                .clip(RoundedCornerShape(4.dp))
-        )
-        Spacer(Modifier.height(10.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            OutlinedButton(
-                onClick = { onAdjust(-15) },
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                modifier = Modifier.weight(1f)
-            ) {
-                Text("-15s")
-            }
-            FilledTonalButton(
-                onClick = onTogglePause,
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                modifier = Modifier.weight(1f)
-            ) {
-                Icon(
-                    imageVector = if (timer.isPaused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(Modifier.width(4.dp))
-                Text(if (timer.isPaused) "Resume" else "Pause")
-            }
-            OutlinedButton(
-                onClick = { onAdjust(15) },
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                modifier = Modifier.weight(1f)
-            ) {
-                Text("+15s")
-            }
-        }
-    }
-}
-
-@Composable
-private fun LiveAlertActionPill(
-    label: String,
-    accent: Color,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    filled: Boolean = false
-) {
-    Box(
-        modifier = modifier
-            .height(34.dp)
-            .clip(CircleShape)
-            .background(if (filled) accent.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.09f))
-            .border(
-                width = 0.8.dp,
-                brush = contourGlowBrush(isDark = true, accentColor = if (filled) accent else Color.Unspecified),
-                shape = CircleShape
-            )
-            .colorOsElasticPress(glowColor = accent, onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = Color.White,
-            fontWeight = FontWeight.SemiBold
-        )
-    }
-}
-
-@Composable
 private fun TodayExerciseCard(
     item: TodayExerciseUiItem,
     isDeloadWeek: Boolean,
     onUpdateSet: (Int, Double?, Int?, Double?, Boolean, Boolean) -> Unit,
     onApplyBackOff: () -> Unit,
     onFillLastWeek: () -> Unit,
+    onFillDeload: () -> Unit,
+    onSwapExercise: (String) -> Unit,
     onOpenHistory: () -> Unit
 ) {
     val exercise = item.exercise
@@ -749,7 +476,27 @@ private fun TodayExerciseCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                if (item.hasFillableLastWeekSets) {
+                if (isDeloadWeek && item.hasFillableDeloadSets) {
+                    TextButton(
+                        onClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onFillDeload()
+                        },
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Bolt,
+                            contentDescription = "Fill Deload -15%",
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Spacer(Modifier.width(3.dp))
+                        Text(
+                            text = if (style.isColorOsFluid) "-15%" else "Fill Deload",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                } else if (item.hasFillableLastWeekSets) {
                     TextButton(
                         onClick = {
                             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -857,21 +604,95 @@ private fun TodayExerciseCard(
             }
         }
 
-        // Collapsible setup cue
+        // Collapsible setup cue + 1-tap swap alternatives
+        val swapOptions = remember(exercise.swapAlternativesPipe) {
+            exercise.swapAlternativesPipe
+                .split("|")
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+        }
         AnimatedVisibility(visible = showCue) {
-            Box(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 10.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(if (style.isColorOsFluid) 14.dp else 10.dp))
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                    .padding(10.dp)
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
                     text = "Setup Cue: ${exercise.setupCue}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurface
                 )
+                if (swapOptions.isNotEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = "Machine busy? Tap to swap:",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontWeight = FontWeight.Medium
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            swapOptions.forEach { alt ->
+                                if (style.isColorOsFluid) {
+                                    Row(
+                                        modifier = Modifier
+                                            .clip(CircleShape)
+                                            .background(if (isDark) Color(0xFF191B1F) else Color.White)
+                                            .colorOsElasticPress(
+                                                glowColor = Color(0xFF007AFF),
+                                                onClick = {
+                                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                    onSwapExercise(alt)
+                                                }
+                                            )
+                                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.SwapHoriz,
+                                            contentDescription = "Swap to $alt",
+                                            tint = Color(0xFF007AFF),
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Text(
+                                            text = alt,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (isDark) Color.White else Color(0xFF191919),
+                                            fontWeight = FontWeight.Medium
+                                        )
+                                    }
+                                } else {
+                                    FilterChip(
+                                        selected = false,
+                                        onClick = {
+                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            onSwapExercise(alt)
+                                        },
+                                        leadingIcon = {
+                                            Icon(
+                                                imageVector = Icons.Rounded.SwapHoriz,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                        },
+                                        label = {
+                                            Text(alt, style = MaterialTheme.typography.labelSmall)
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
 

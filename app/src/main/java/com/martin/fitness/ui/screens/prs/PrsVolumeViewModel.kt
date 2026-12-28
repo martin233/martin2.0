@@ -41,8 +41,10 @@ data class BodyRecoveryWeekUi(
 data class PrsVolumeUiState(
     val isLoading: Boolean = true,
     val mesocycle: MesocycleEntity? = null,
+    val activeWeek: Int = 1,
     val anchors: List<AnchorProgressionUi> = emptyList(),
     val volumeAudit: VolumeAuditResult = TrainingCalculators.auditWeeklyVolume(emptyList()),
+    val completedVolumeAudit: VolumeAuditResult = TrainingCalculators.auditWeeklyVolume(emptyList()),
     val bodyLogs: List<BodyRecoveryWeekUi> = emptyList()
 )
 
@@ -63,13 +65,27 @@ class PrsVolumeViewModel @Inject constructor(
             if (meso == null) {
                 flowOf(PrsVolumeUiState(isLoading = true))
             } else {
-                combine(
+                val activeWeek = meso.activeWeek.coerceIn(1, 7)
+                val basePrsFlow = combine(
                     repository.observeAllExercises(),
                     repository.observeTopSetAnchors(),
                     repository.observeTopSetLogs(meso.id),
                     repository.observeBodyRecoveryLogs(meso.id),
                     repository.observeZone2Logs(meso.id)
                 ) { allExercises, anchorExercises, topSetLogs, bodyLogs, zone2Logs ->
+                    PrsBaseBundle(allExercises, anchorExercises, topSetLogs, bodyLogs, zone2Logs)
+                }
+
+                combine(
+                    basePrsFlow,
+                    repository.observeCompletedSetsForWeek(meso.id, activeWeek)
+                ) { bundle, completedSets ->
+                    val allExercises = bundle.allExercises
+                    val anchorExercises = bundle.anchorExercises
+                    val topSetLogs = bundle.topSetLogs
+                    val bodyLogs = bundle.bodyLogs
+                    val zone2Logs = bundle.zone2Logs
+
                     val logsByExercise = topSetLogs.groupBy { it.exerciseId }
 
                     val anchorUiList = anchorExercises.map { anchor ->
@@ -110,6 +126,12 @@ class PrsVolumeViewModel @Inject constructor(
                         allExercises.map { VolumeSetItem(it.muscleGroup, it.setsCount) }
                     )
 
+                    val exerciseById = allExercises.associateBy { it.id }
+                    val completedItems = completedSets.mapNotNull { log ->
+                        exerciseById[log.exerciseId]?.let { ex -> VolumeSetItem(ex.muscleGroup, 1) }
+                    }
+                    val completedAudit = TrainingCalculators.auditWeeklyVolume(completedItems)
+
                     val deltas = TrainingCalculators.calculateSkipProofWeightDeltas(
                         bodyLogs.map { WeeklyWeightPoint(it.weekNumber, it.fastedWeightKg) }
                     ).associateBy { it.weekNumber }
@@ -134,8 +156,10 @@ class PrsVolumeViewModel @Inject constructor(
                     PrsVolumeUiState(
                         isLoading = false,
                         mesocycle = meso,
+                        activeWeek = activeWeek,
                         anchors = anchorUiList,
                         volumeAudit = audit,
+                        completedVolumeAudit = completedAudit,
                         bodyLogs = bodyUi
                     )
                 }
@@ -162,3 +186,11 @@ class PrsVolumeViewModel @Inject constructor(
         else -> name.take(16)
     }
 }
+
+private data class PrsBaseBundle(
+    val allExercises: List<com.martin.fitness.data.local.ExercisePlanEntity>,
+    val anchorExercises: List<com.martin.fitness.data.local.ExercisePlanEntity>,
+    val topSetLogs: List<com.martin.fitness.data.local.WorkoutSetLogEntity>,
+    val bodyLogs: List<BodyRecoveryLogEntity>,
+    val zone2Logs: List<com.martin.fitness.data.local.CardioPlyoLogEntity>
+)

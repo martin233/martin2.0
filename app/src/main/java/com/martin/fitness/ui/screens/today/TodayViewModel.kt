@@ -8,6 +8,7 @@ import com.martin.fitness.data.local.MesocycleEntity
 import com.martin.fitness.data.local.PostLegFlushLogEntity
 import com.martin.fitness.data.local.WorkoutSetLogEntity
 import com.martin.fitness.data.repository.FitnessRepository
+import com.martin.fitness.data.repository.SetLogBatchUpdate
 import com.martin.fitness.domain.HistoricalSetPoint
 import com.martin.fitness.domain.TrainingCalculators
 import com.martin.fitness.ui.timer.RestTimerController
@@ -18,8 +19,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -48,6 +51,7 @@ data class TodayExerciseUiItem(
     val showLengthenedPartialsBadge: Boolean,
     val suggestedBackOffKg: Double?,
     val hasFillableLastWeekSets: Boolean,
+    val hasFillableDeloadSets: Boolean,
     val sets: List<TodaySetUiRow>
 )
 
@@ -130,8 +134,10 @@ class TodayViewModel @Inject constructor(
                 flowOf(emptyList())
             }
 
+            val exercisesForDayFlow = repository.observeExercisesForDay(day)
+
             val baseDayFlow = combine(
-                repository.observeExercisesForDay(day),
+                exercisesForDayFlow,
                 repository.observeSetLogsForDay(meso.id, activeWeek, day),
                 prevLogsFlow,
                 repository.observeCardioForDay(meso.id, activeWeek, day),
@@ -140,7 +146,12 @@ class TodayViewModel @Inject constructor(
                 DayBundle(exercises, currentLogs, prevLogs, cardioEntries, flush)
             }
 
-            combine(baseDayFlow, repository.observeAllLoggedSets()) { bundle, allLoggedSets ->
+            val dayHistoryFlow = exercisesForDayFlow
+                .map { list -> list.map { it.id } }
+                .distinctUntilChanged()
+                .flatMapLatest { ids -> repository.observeHistoryForExercises(ids) }
+
+            combine(baseDayFlow, dayHistoryFlow) { bundle, allLoggedSets ->
                 val exercises = bundle.exercises
                 val currentLogs = bundle.currentLogs
                 val prevLogs = bundle.prevLogs
@@ -247,6 +258,9 @@ class TodayViewModel @Inject constructor(
                     val hasFillableLastWeek = setRows.any { row ->
                         !row.isCompleted && (row.previousWeekWeightKg != null || row.previousWeekReps != null)
                     }
+                    val hasFillableDeload = spec.isDeload && setRows.any { row ->
+                        !row.isCompleted && row.suggestedDeloadKg != null
+                    }
 
                     TodayExerciseUiItem(
                         exercise = exercise,
@@ -254,6 +268,7 @@ class TodayViewModel @Inject constructor(
                         showLengthenedPartialsBadge = spec.partialsActive && exercise.isLengthenedPartialsEligible,
                         suggestedBackOffKg = backOffSuggestion,
                         hasFillableLastWeekSets = hasFillableLastWeek,
+                        hasFillableDeloadSets = hasFillableDeload,
                         sets = setRows
                     )
                 }
@@ -422,42 +437,73 @@ class TodayViewModel @Inject constructor(
         val backOffKg = item.suggestedBackOffKg ?: return
         val state = uiState.value
         val meso = state.mesocycle ?: return
+        val updates = item.sets.filter { it.isBackOffSet }.map { setRow ->
+            SetLogBatchUpdate(
+                mesocycleId = meso.id,
+                weekNumber = state.activeWeek,
+                dayOfWeek = state.selectedDayOfWeek,
+                exerciseId = item.exercise.id,
+                setNumber = setRow.setNumber,
+                weightKg = backOffKg,
+                reps = setRow.reps,
+                rir = setRow.rir,
+                isCompleted = setRow.isCompleted
+            )
+        }
         viewModelScope.launch {
-            item.sets.filter { it.isBackOffSet }.forEach { setRow ->
-                repository.upsertSetLog(
-                    mesocycleId = meso.id,
-                    weekNumber = state.activeWeek,
-                    dayOfWeek = state.selectedDayOfWeek,
-                    exerciseId = item.exercise.id,
-                    setNumber = setRow.setNumber,
-                    weightKg = backOffKg,
-                    reps = setRow.reps,
-                    rir = setRow.rir,
-                    isCompleted = setRow.isCompleted
-                )
-            }
+            repository.upsertSetLogsBatch(updates)
         }
     }
 
     fun fillExerciseFromLastWeek(item: TodayExerciseUiItem) {
         val state = uiState.value
         val meso = state.mesocycle ?: return
+        val updates = item.sets
+            .filter { !it.isCompleted && (it.previousWeekWeightKg != null || it.previousWeekReps != null) }
+            .map { setRow ->
+                SetLogBatchUpdate(
+                    mesocycleId = meso.id,
+                    weekNumber = state.activeWeek,
+                    dayOfWeek = state.selectedDayOfWeek,
+                    exerciseId = item.exercise.id,
+                    setNumber = setRow.setNumber,
+                    weightKg = setRow.previousWeekWeightKg ?: setRow.weightKg,
+                    reps = setRow.previousWeekReps ?: setRow.reps,
+                    rir = setRow.rir,
+                    isCompleted = false
+                )
+            }
         viewModelScope.launch {
-            item.sets
-                .filter { !it.isCompleted && (it.previousWeekWeightKg != null || it.previousWeekReps != null) }
-                .forEach { setRow ->
-                    repository.upsertSetLog(
-                        mesocycleId = meso.id,
-                        weekNumber = state.activeWeek,
-                        dayOfWeek = state.selectedDayOfWeek,
-                        exerciseId = item.exercise.id,
-                        setNumber = setRow.setNumber,
-                        weightKg = setRow.previousWeekWeightKg ?: setRow.weightKg,
-                        reps = setRow.previousWeekReps ?: setRow.reps,
-                        rir = setRow.rir,
-                        isCompleted = false
-                    )
-                }
+            repository.upsertSetLogsBatch(updates)
+        }
+    }
+
+    fun fillExerciseForDeload(item: TodayExerciseUiItem) {
+        val state = uiState.value
+        val meso = state.mesocycle ?: return
+        val updates = item.sets
+            .filter { !it.isCompleted && it.suggestedDeloadKg != null }
+            .map { setRow ->
+                SetLogBatchUpdate(
+                    mesocycleId = meso.id,
+                    weekNumber = state.activeWeek,
+                    dayOfWeek = state.selectedDayOfWeek,
+                    exerciseId = item.exercise.id,
+                    setNumber = setRow.setNumber,
+                    weightKg = setRow.suggestedDeloadKg,
+                    reps = setRow.previousWeekReps ?: setRow.reps,
+                    rir = setRow.rir,
+                    isCompleted = false
+                )
+            }
+        viewModelScope.launch {
+            repository.upsertSetLogsBatch(updates)
+        }
+    }
+
+    fun swapExercise(exercise: ExercisePlanEntity, alternativeName: String) {
+        viewModelScope.launch {
+            repository.swapExerciseWithAlternative(exercise, alternativeName)
         }
     }
 

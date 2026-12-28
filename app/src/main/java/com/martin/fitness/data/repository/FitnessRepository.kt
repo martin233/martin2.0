@@ -14,10 +14,23 @@ import com.martin.fitness.domain.LandingSymmetry
 import com.martin.fitness.domain.TendonStatus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
+
+data class SetLogBatchUpdate(
+    val mesocycleId: Long,
+    val weekNumber: Int,
+    val dayOfWeek: Int,
+    val exerciseId: Long,
+    val setNumber: Int,
+    val weightKg: Double?,
+    val reps: Int?,
+    val rir: Double?,
+    val isCompleted: Boolean
+)
 
 class FitnessRepository(
     private val database: MartinDatabase
@@ -140,6 +153,16 @@ class FitnessRepository(
     fun observeAllLoggedSets(): Flow<List<WorkoutSetLogEntity>> =
         workoutSetLogDao.observeAllLoggedSets()
 
+    fun observeHistoryForExercises(exerciseIds: List<Long>): Flow<List<WorkoutSetLogEntity>> =
+        if (exerciseIds.isEmpty()) flowOf(emptyList())
+        else workoutSetLogDao.observeHistoryForExercises(exerciseIds)
+
+    fun observeCompletedSetsForWeek(
+        mesocycleId: Long,
+        weekNumber: Int
+    ): Flow<List<WorkoutSetLogEntity>> =
+        workoutSetLogDao.observeCompletedForWeek(mesocycleId, weekNumber)
+
     fun observeHistoryForExercise(exerciseId: Long): Flow<List<WorkoutSetLogEntity>> =
         workoutSetLogDao.observeHistoryForExercise(exerciseId)
 
@@ -196,6 +219,61 @@ class FitnessRepository(
             completedAtMillis = if (isCompleted) System.currentTimeMillis() else null
         )
         workoutSetLogDao.upsert(updated)
+    }
+
+    suspend fun upsertSetLogsBatch(updates: List<SetLogBatchUpdate>) = withContext(Dispatchers.IO) {
+        if (updates.isEmpty()) return@withContext
+        database.withTransaction {
+            val now = System.currentTimeMillis()
+            updates.forEach { item ->
+                val existing = workoutSetLogDao.findSet(
+                    item.mesocycleId,
+                    item.weekNumber,
+                    item.exerciseId,
+                    item.setNumber
+                )
+                val updated = (existing ?: WorkoutSetLogEntity(
+                    mesocycleId = item.mesocycleId,
+                    weekNumber = item.weekNumber,
+                    dayOfWeek = item.dayOfWeek,
+                    exerciseId = item.exerciseId,
+                    setNumber = item.setNumber
+                )).copy(
+                    weightKg = item.weightKg,
+                    reps = item.reps,
+                    rir = item.rir,
+                    isCompleted = item.isCompleted,
+                    completedAtMillis = if (item.isCompleted) (existing?.completedAtMillis ?: now) else null
+                )
+                workoutSetLogDao.upsert(updated)
+            }
+        }
+    }
+
+    suspend fun swapExerciseWithAlternative(
+        exercise: ExercisePlanEntity,
+        alternativeName: String
+    ) = withContext(Dispatchers.IO) {
+        val cleanedAlt = alternativeName.trim()
+        if (cleanedAlt.isEmpty() || cleanedAlt.equals(exercise.name, ignoreCase = true)) return@withContext
+        val currentAlts = exercise.swapAlternativesPipe
+            .split("|")
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+        val updatedAlts = buildList {
+            add(exercise.name)
+            currentAlts.forEach { alt ->
+                if (!alt.equals(cleanedAlt, ignoreCase = true) && !alt.equals(exercise.name, ignoreCase = true)) {
+                    add(alt)
+                }
+            }
+        }
+        exercisePlanDao.update(
+            exercise.copy(
+                name = cleanedAlt,
+                swapAlternativesPipe = updatedAlts.joinToString("|")
+            )
+        )
     }
 
     suspend fun updateCardioPlyoLog(entity: CardioPlyoLogEntity) = withContext(Dispatchers.IO) {

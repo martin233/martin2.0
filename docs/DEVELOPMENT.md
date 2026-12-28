@@ -8,9 +8,12 @@ This guide is designed so you (or a coding agent) can clone `martin233/martin2.0
 
 ### Prerequisites
 - **Git** (`git --version`)
-- **JDK 17** (Eclipse Temurin 17 recommended; `JAVA_HOME` pointing to JDK 17)
-- **Android SDK** (`platforms;android-35`, `build-tools;35.0.0`, `platform-tools`)
-  - Installed automatically if you open the project in **Android Studio**, or headlessly via `sdkmanager`.
+- **JDK 17 or 21** (Eclipse Temurin 17/21 recommended; `JAVA_HOME` pointing to JDK 17 or 21).
+  - *Warning:* Gradle `8.10.2` does **not** support JDK 24/25 (for example, newer Android Studio bundled JBRs will fail with `What went wrong: 25.0.3`). If needed, override `JAVA_HOME` per shell:
+    - **Windows PowerShell:** `$env:JAVA_HOME = 'C:\path\to\jdk-17-or-21'`
+    - **Linux / macOS:** `export JAVA_HOME=/path/to/jdk-17-or-21`
+- **Android SDK** (`platforms;android-35`, `build-tools;34.0.0`, `platform-tools`)
+  - Installed automatically by Gradle / **Android Studio**, or headlessly via `sdkmanager`.
 - **Optional:** GitHub CLI (`gh`) authenticated with `gh auth login` for publishing releases.
 
 ### Clone & Configure
@@ -36,6 +39,16 @@ Create `local.properties` at the repo root (git-ignored, machine-specific):
 ./gradlew assembleRelease
 ```
 On Windows PowerShell, replace `./gradlew` with `.\gradlew.bat`.
+
+### Push & Launch via ADB (USB Debugging)
+On Windows, `adb.exe` is typically located at `%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe`.
+```bash
+adb devices -l
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb shell am start -n com.martin.fitness/.MainActivity
+```
+- If `adb devices -l` shows `unauthorized`, unlock the phone and tap **Allow** on the **Allow USB debugging?** prompt.
+- **Signing key mismatch across PCs (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`):** `app/build.gradle.kts` currently signs both `debug` and `release` builds with the machine-local `~/.android/debug.keystore`. Installing or auto-updating an APK built on a different PC will fail unless both PCs share the same keystore. To switch signing keys without losing workout history: export a JSON backup in **Plan & Cues → Export Backup**, run `adb uninstall com.martin.fitness`, install the new APK, and import your backup.
 
 ---
 
@@ -112,6 +125,10 @@ com.martin.fitness
         └── plan/                    # PlanCuesViewModel + PlanCuesScreen (Appearance, App Updates, Mesocycle/Backup, Setup Cues & Exercise Editor)
 ```
 
+### Persistence, Schema & Backup Notes
+- **Room Schema (`MartinDatabase`):** Currently `version = 1` with `exportSchema = false` and no destructive fallback. Before modifying any `@Entity` table, increment `version`, add an explicit Room `Migration`, and evaluate whether `MartinBackupSnapshot.schemaVersion` needs a corresponding migration path.
+- **Backup & Restore (`BackupManager`):** `exportToUri` serializes all 6 Room tables + `ThemeSettings` (intentionally excluding the GitHub PAT). `importFromUri` performs a **full transactional destructive replace** (`deleteAll()` then `insertAll()` across all 6 tables) and overwrites `ThemeSettings`.
+
 ---
 
 ## 4. Unit Test Suite (`app/src/test/java/com/martin/fitness/`)
@@ -132,9 +149,10 @@ All tests run on the pure JVM (no emulator needed):
    ```bash
    ./gradlew testDebugUnitTest assembleRelease
    ```
-4. Commit, tag, and push:
+4. Review staged changes, commit, tag, and push (avoid `git add -A` if you have untracked scratch files or local keystores in the workspace):
    ```bash
-   git add -A
+   git status
+   git add app/build.gradle.kts CHANGELOG.md <other changed files>
    git commit -m "Release v1.2.0: <summary>"
    git tag -a v1.2.0 -m "Martin 2.0 v1.2.0"
    git push origin main --tags
@@ -145,4 +163,5 @@ All tests run on the pure JVM (no emulator needed):
      --title "Martin 2.0 v1.2.0" \
      --notes "Your Markdown release notes here"
    ```
-   Installed phones running an older version will detect `v1.2.0` automatically (or via **Plan & Cues → App Updates → Check for Updates**), render the Markdown notes, download `app-release.apk`, and launch Android's package installer.
+   - `AppUpdater` queries GitHub's `/releases/latest` endpoint (so **drafts** and **pre-releases** are ignored), compares `tag_name` numerically against `BuildConfig.VERSION_NAME`, and downloads the first `.apk` asset.
+   - Make sure `app-release.apk` is signed with the **same keystore** as the APK installed on your phone, or Android's package installer will reject the in-place update with a signature conflict.

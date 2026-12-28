@@ -109,6 +109,23 @@ interface WorkoutSetLogDao {
 
     @Query(
         "SELECT * FROM workout_set_logs " +
+            "WHERE exerciseId IN (:exerciseIds) AND weightKg IS NOT NULL AND reps IS NOT NULL " +
+            "ORDER BY mesocycleId ASC, weekNumber ASC, setNumber ASC"
+    )
+    fun observeHistoryForExercises(exerciseIds: List<Long>): Flow<List<WorkoutSetLogEntity>>
+
+    @Query(
+        "SELECT * FROM workout_set_logs " +
+            "WHERE mesocycleId = :mesocycleId AND weekNumber = :weekNumber AND isCompleted = 1 " +
+            "ORDER BY exerciseId ASC, setNumber ASC"
+    )
+    fun observeCompletedForWeek(
+        mesocycleId: Long,
+        weekNumber: Int
+    ): Flow<List<WorkoutSetLogEntity>>
+
+    @Query(
+        "SELECT * FROM workout_set_logs " +
             "WHERE exerciseId = :exerciseId AND weightKg IS NOT NULL AND reps IS NOT NULL " +
             "ORDER BY mesocycleId DESC, weekNumber DESC, setNumber ASC"
     )

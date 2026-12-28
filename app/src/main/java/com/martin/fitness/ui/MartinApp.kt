@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -54,6 +55,7 @@ import com.martin.fitness.data.update.AppUpdateRelease
 import com.martin.fitness.data.update.DownloadState
 import com.martin.fitness.domain.TrainingCalculators
 import com.martin.fitness.ui.components.AdaptiveBottomBar
+import com.martin.fitness.ui.components.FloatingRestTimerOverlay
 import com.martin.fitness.ui.components.LocalTopOverlayPadding
 import com.martin.fitness.ui.components.MainTab
 import com.martin.fitness.ui.components.SemanticBadge
@@ -72,6 +74,7 @@ import com.martin.fitness.ui.theme.LocalIsDarkTheme
 import com.martin.fitness.ui.theme.NavBarStyle
 import com.martin.fitness.ui.theme.ThemeSettings
 import com.martin.fitness.ui.theme.UiStyle
+import com.martin.fitness.ui.timer.RestTimerState
 import dev.chrisbanes.haze.HazeProgressive
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeEffect
@@ -105,6 +108,10 @@ fun MartinApp(
     themeSettings: ThemeSettings,
     activeWeek: Int,
     updateDownloadState: DownloadState,
+    timerState: RestTimerState,
+    onAdjustTimer: (Int) -> Unit,
+    onToggleTimerPause: () -> Unit,
+    onDismissTimer: () -> Unit,
     onSelectWeek: (Int) -> Unit,
     onSelectUiStyle: (UiStyle) -> Unit,
     onSelectDarkMode: (DarkMode) -> Unit,
@@ -274,6 +281,18 @@ fun MartinApp(
                     }
                 }
 
+                // Sticky ColorOS 17 Live Alert Rest Timer docked cleanly above the floating bottom dock
+                FloatingRestTimerOverlay(
+                    timer = timerState,
+                    onAdjust = onAdjustTimer,
+                    onTogglePause = onToggleTimerPause,
+                    onDismiss = onDismissTimer,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(start = 16.dp, end = 16.dp, bottom = 86.dp)
+                )
+
                 // Native ColorOS Floating Bottom Dock + Progressive Scrim
                 AdaptiveBottomBar(
                     currentTab = currentTab,
@@ -364,6 +383,20 @@ fun MartinApp(
                             )
                         }
                     }
+
+                    FloatingRestTimerOverlay(
+                        timer = timerState,
+                        onAdjust = onAdjustTimer,
+                        onTogglePause = onToggleTimerPause,
+                        onDismiss = onDismissTimer,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(
+                                start = 16.dp,
+                                end = 16.dp,
+                                bottom = if (isFloatingBar) 86.dp else innerPadding.calculateBottomPadding() + 10.dp
+                            )
+                    )
 
                     if (isFloatingBar) {
                         AdaptiveBottomBar(

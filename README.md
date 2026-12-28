@@ -41,31 +41,24 @@ All presets support **System / Dark / Light** brightness mode and an **AMOLED Pu
 
 ---
 
-## Working on a Second PC (Quick Start)
+## Build, Second-PC Setup & Sideload Guide
 
 See **[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)** for the full architecture map, pinned dependency versions, and release publishing checklist.
 
+### Prerequisites
+- **JDK 17 or 21** (e.g., Eclipse Temurin 17/21). *Note: Gradle `8.10.2` does not support JDK 24/25 (such as newer Android Studio bundled JBRs); point `JAVA_HOME` to JDK 17 or 21.*
+- **Android SDK** with `platforms;android-35`, `build-tools;34.0.0`, and `platform-tools`
+
+### Clone & Configure
 ```bash
 git clone https://github.com/martin233/martin2.0.git
 cd martin2.0
 ```
 
-Create `local.properties` at the repo root pointing to your Android SDK (`platforms;android-35`, `build-tools;35.0.0`, `platform-tools`):
+Create `local.properties` at the repo root (git-ignored, machine-specific):
 - **Linux:** `sdk.dir=/home/<user>/Android/Sdk`
 - **macOS:** `sdk.dir=/Users/<user>/Library/Android/sdk`
 - **Windows:** `sdk.dir=C\:\\Users\\<user>\\AppData\\Local\\Android\\Sdk`
-
----
-
-## Build & Sideload Guide
-
-### Prerequisites
-- **JDK 17** (e.g., Eclipse Temurin 17)
-- **Android SDK** with `platforms;android-35`, `build-tools;35.0.0`, and `platform-tools`
-- Configure `local.properties` at the repository root:
-  ```properties
-  sdk.dir=/path/to/Android/Sdk
-  ```
 
 ### Headless Verification & Build
 ```bash
@@ -78,8 +71,23 @@ Create `local.properties` at the repo root pointing to your Android SDK (`platfo
 # Assemble R8-minified, resource-shrunk release APK (debug-keystore signed for personal sideloading)
 ./gradlew assembleRelease
 ```
+On Windows PowerShell, use `.\gradlew.bat`.
 - **Minified Release APK:** `app/build/outputs/apk/release/app-release.apk`
 - **Debug APK:** `app/build/outputs/apk/debug/app-debug.apk`
+
+### Push Directly via ADB (USB Debugging)
+With **USB debugging** enabled on your phone (on Windows, `adb.exe` is in `%LOCALAPPDATA%\Android\Sdk\platform-tools\`):
+```bash
+# 1. Verify connection (tap "Allow USB debugging" on your phone if it shows "unauthorized")
+adb devices -l
+
+# 2. Install or update the APK
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+
+# 3. Launch the app
+adb shell am start -n com.martin.fitness/.MainActivity
+```
+> **Switching PCs / `INSTALL_FAILED_UPDATE_INCOMPATIBLE`:** Because both debug and personal release builds currently sign with your machine's local `~/.android/debug.keystore`, installing from a different PC fails with a signature mismatch. Either copy the same keystore to both PCs, or export a backup in **Plan & Cues → Export Backup**, run `adb uninstall com.martin.fitness`, install the new APK, and re-import your backup.
 
 ### OPPO / ColorOS & Android 15 Sideload Notes
 1. **Allow Sideloading:** Enable **Install unknown apps** for your file manager/browser (and for **Martin 2.0** if using the built-in GitHub Releases Auto-Updater).

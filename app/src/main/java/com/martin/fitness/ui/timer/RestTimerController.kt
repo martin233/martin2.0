@@ -100,6 +100,7 @@ class RestTimerController(
             notificationVersion = _state.value.notificationVersion + 1L
         )
         launchTicker()
+        RestTimerService.clearCompletionAlert(context)
         syncForegroundService()
     }
 
@@ -214,6 +215,7 @@ class RestTimerController(
         pausedRemainingMs = 0L
         _state.value = RestTimerState()
         RestTimerService.stop(context)
+        RestTimerService.clearCompletionAlert(context)
     }
 
     fun currentChronometerTargetWallClockMs(): Long {
@@ -270,8 +272,12 @@ class RestTimerController(
     }
 
     private fun onTimerCompleted() {
+        val exerciseName = _state.value.exerciseName
         _state.update { it.copy(isPaused = false, remainingSeconds = 0, finishedAlert = true) }
         RestTimerService.stop(context)
+        if (canPostNotifications()) {
+            RestTimerService.postCompletionAlert(context, exerciseName)
+        }
         triggerVibration()
     }
 

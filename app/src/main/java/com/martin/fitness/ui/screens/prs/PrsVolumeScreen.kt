@@ -206,9 +206,10 @@ fun PrsVolumeScreen(
             }
         }
 
-        // Section 2: 15-Muscle Weekly Set Audit
+        // Section 2: 15-Muscle Weekly Set Audit (Planned vs Completed W-X toggle)
         item(key = "volume_audit") {
-            val audit = state.volumeAudit
+            var showCompletedVolume by remember { mutableStateOf(false) }
+            val audit = if (showCompletedVolume) state.completedVolumeAudit else state.volumeAudit
             val optimalCount = audit.perMuscle.count { it.status == VolumeStatus.OPTIMAL }
             MartinCard {
                 Row(
@@ -222,7 +223,11 @@ fun PrsVolumeScreen(
                             style = MaterialTheme.typography.titleLarge
                         )
                         Text(
-                            text = "Live sum from your active split vs optimal Min/Max bounds",
+                            text = if (showCompletedVolume) {
+                                "Actual completed sets logged in Week ${state.activeWeek} vs optimal bounds"
+                            } else {
+                                "Live sum from your active split vs optimal Min/Max bounds"
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -232,6 +237,55 @@ fun PrsVolumeScreen(
                         containerColor = if (audit.allOptimal) semantics.optimalGreenContainer else semantics.topSetAmberContainer,
                         contentColor = if (audit.allOptimal) semantics.optimalGreenOnContainer else semantics.topSetAmberOnContainer
                     )
+                }
+
+                Spacer(Modifier.height(10.dp))
+                // ColorOS 17 segmented pill toggle
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .padding(3.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    listOf(false to "Planned Split", true to "Completed (W${state.activeWeek})").forEach { (isCompletedTab, label) ->
+                        val selected = showCompletedVolume == isCompletedTab
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(CircleShape)
+                                .background(
+                                    if (selected) {
+                                        if (style.isColorOsFluid) {
+                                            if (isDark) Color(0xFF252830) else Color.White
+                                        } else {
+                                            MaterialTheme.colorScheme.primaryContainer
+                                        }
+                                    } else {
+                                        Color.Transparent
+                                    }
+                                )
+                                .clickable { showCompletedVolume = isCompletedTab }
+                                .padding(vertical = 7.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                color = if (selected) {
+                                    if (style.isColorOsFluid) {
+                                        if (isDark) Color.White else Color(0xFF191919)
+                                    } else {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    }
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                            )
+                        }
+                    }
                 }
 
                 Spacer(Modifier.height(12.dp))
