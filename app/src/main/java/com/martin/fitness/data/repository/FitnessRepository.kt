@@ -10,11 +10,16 @@ import com.martin.fitness.data.local.MartinDatabase
 import com.martin.fitness.data.local.MesocycleEntity
 import com.martin.fitness.data.local.PostLegFlushLogEntity
 import com.martin.fitness.data.local.SessionExerciseSwapEntity
+import com.martin.fitness.data.local.SupplementItemEntity
+import com.martin.fitness.data.local.SupplementLogEntity
 import com.martin.fitness.data.local.WorkoutSessionEntity
 import com.martin.fitness.data.local.WorkoutSetLogEntity
 import com.martin.fitness.domain.CardioSessionType
 import com.martin.fitness.domain.DefaultProgramSeed
+import com.martin.fitness.domain.DefaultSupplementSeed
 import com.martin.fitness.domain.LandingSymmetry
+import com.martin.fitness.domain.SupplementAdherenceCalculator
+import com.martin.fitness.domain.SupplementSlot
 import com.martin.fitness.domain.TendonStatus
 import com.martin.fitness.domain.TrainingCalculators
 import com.martin.fitness.widget.MartinWidgetUpdater
@@ -46,6 +51,12 @@ data class ActiveWorkoutReminderContext(
     val totalWorkingSets: Int
 )
 
+data class SupplementSlotReminderSnapshot(
+    val untakenDueItems: List<SupplementItemEntity>,
+    val isTrainingDay: Boolean,
+    val isDeloadWeek: Boolean
+)
+
 class FitnessRepository(
     private val context: Context,
     private val database: MartinDatabase
@@ -60,6 +71,8 @@ class FitnessRepository(
     private val sessionExerciseSwapDao = database.sessionExerciseSwapDao()
     private val workoutSessionDao = database.workoutSessionDao()
     private val bodyweightLogDao = database.bodyweightLogDao()
+    private val supplementItemDao = database.supplementItemDao()
+    private val supplementLogDao = database.supplementLogDao()
 
     suspend fun ensureSeeded() = withContext(Dispatchers.IO) {
         seedMutex.withLock {
@@ -623,6 +636,136 @@ class FitnessRepository(
             dayTitle = "${dayMeta.fullDayName} · ${dayMeta.splitTitle}",
             completedWorkingSets = completedWorkingSets,
             totalWorkingSets = totalWorkingSets
+        )
+    }
+
+    // --------------------------------------------------------------------------
+    // Supplement Stack Manager
+    // --------------------------------------------------------------------------
+
+    suspend fun seedSupplementsIfNeeded(alreadySeededFlag: Boolean): Boolean = withContext(Dispatchers.IO) {
+        if (alreadySeededFlag) return@withContext false
+        seedMutex.withLock {
+            if (supplementItemDao.count() == 0) {
+                supplementItemDao.insertAll(DefaultSupplementSeed.starterStack())
+                true
+            } else {
+                true
+            }
+        }
+    }
+
+    fun observeSupplements(): Flow<List<SupplementItemEntity>> = supplementItemDao.observeAll()
+
+    fun observeSupplementLogs(startDateIso: String, endDateIso: String): Flow<List<SupplementLogEntity>> =
+        supplementLogDao.observeForDateRange(startDateIso, endDateIso)
+
+    suspend fun upsertSupplement(item: SupplementItemEntity): Long = withContext(Dispatchers.IO) {
+        supplementItemDao.upsert(item)
+    }
+
+    suspend fun deleteSupplement(supplementId: Long) = withContext(Dispatchers.IO) {
+        database.withTransaction {
+            supplementLogDao.deleteForSupplement(supplementId)
+            supplementItemDao.deleteById(supplementId)
+        }
+    }
+
+    /**
+     * Toggles a single supplement log for [dateIso], adjusting `servingsRemaining` safely
+     * (-1 clamped >= 0 on check; +1 on uncheck; untouched when null). Returns `true` if now taken.
+     */
+    suspend fun toggleSupplementTaken(
+        dateIso: String,
+        supplementId: Long,
+        nowMs: Long = System.currentTimeMillis()
+    ): Boolean = withContext(Dispatchers.IO) {
+        database.withTransaction {
+            val existingLog = supplementLogDao.find(dateIso, supplementId)
+            val item = supplementItemDao.findById(supplementId)
+            val nowTaken = existingLog == null
+            if (nowTaken) {
+                supplementLogDao.upsert(
+                    SupplementLogEntity(
+                        dateIso = dateIso,
+                        supplementId = supplementId,
+                        takenAtEpochMs = nowMs
+                    )
+                )
+            } else {
+                supplementLogDao.delete(dateIso, supplementId)
+            }
+            if (item != null && item.servingsRemaining != null) {
+                val updatedServings = SupplementAdherenceCalculator.adjustServingsOnToggle(
+                    currentServings = item.servingsRemaining,
+                    nowTaken = nowTaken
+                )
+                supplementItemDao.upsert(item.copy(servingsRemaining = updatedServings))
+            }
+            nowTaken
+        }
+    }
+
+    /**
+     * Idempotently marks all [supplementIds] as taken on [dateIso], decrementing `servingsRemaining`
+     * only for items that were not already logged on [dateIso].
+     */
+    suspend fun markSupplementsTaken(
+        dateIso: String,
+        supplementIds: List<Long>,
+        nowMs: Long = System.currentTimeMillis()
+    ) = withContext(Dispatchers.IO) {
+        if (supplementIds.isEmpty()) return@withContext
+        database.withTransaction {
+            supplementIds.distinct().forEach { id ->
+                val existing = supplementLogDao.find(dateIso, id)
+                if (existing == null) {
+                    supplementLogDao.upsert(
+                        SupplementLogEntity(
+                            dateIso = dateIso,
+                            supplementId = id,
+                            takenAtEpochMs = nowMs
+                        )
+                    )
+                    val item = supplementItemDao.findById(id)
+                    if (item != null && item.servingsRemaining != null) {
+                        val updatedServings = SupplementAdherenceCalculator.adjustServingsOnToggle(
+                            currentServings = item.servingsRemaining,
+                            nowTaken = true
+                        )
+                        supplementItemDao.upsert(item.copy(servingsRemaining = updatedServings))
+                    }
+                }
+            }
+        }
+    }
+
+    suspend fun findSupplementSlotReminderSnapshot(
+        slot: SupplementSlot,
+        date: LocalDate = LocalDate.now()
+    ): SupplementSlotReminderSnapshot = withContext(Dispatchers.IO) {
+        val allItems = supplementItemDao.getAll()
+        val takenIds = supplementLogDao.getForDate(date.toString()).map { it.supplementId }.toSet()
+        val activeMeso = mesocycleDao.getActiveMesocycle()
+        val activeWeek = activeMeso?.activeWeek ?: 1
+        val isDeloadWeek = TrainingCalculators.weekWaveSpec(activeWeek).isDeload
+        val trainingDays = exercisePlanDao.getAll()
+            .filter { it.isActive }
+            .map { it.dayOfWeek }
+            .toSet()
+        val isTrainingDay = date.dayOfWeek.value in trainingDays
+        val untakenDue = SupplementAdherenceCalculator.untakenDueItemsForSlot(
+            items = allItems,
+            takenIdsForDate = takenIds,
+            slot = slot,
+            date = date,
+            isTrainingDay = isTrainingDay,
+            isDeloadWeek = isDeloadWeek
+        )
+        SupplementSlotReminderSnapshot(
+            untakenDueItems = untakenDue,
+            isTrainingDay = isTrainingDay,
+            isDeloadWeek = isDeloadWeek
         )
     }
 

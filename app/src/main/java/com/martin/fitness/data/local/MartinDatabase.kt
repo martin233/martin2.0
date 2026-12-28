@@ -16,9 +16,11 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         PostLegFlushLogEntity::class,
         SessionExerciseSwapEntity::class,
         WorkoutSessionEntity::class,
-        BodyweightLogEntity::class
+        BodyweightLogEntity::class,
+        SupplementItemEntity::class,
+        SupplementLogEntity::class
     ],
-    version = 6,
+    version = 7,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -32,6 +34,8 @@ abstract class MartinDatabase : RoomDatabase() {
     abstract fun sessionExerciseSwapDao(): SessionExerciseSwapDao
     abstract fun workoutSessionDao(): WorkoutSessionDao
     abstract fun bodyweightLogDao(): BodyweightLogDao
+    abstract fun supplementItemDao(): SupplementItemDao
+    abstract fun supplementLogDao(): SupplementLogDao
 
     companion object {
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -132,6 +136,44 @@ abstract class MartinDatabase : RoomDatabase() {
                         "weightKg REAL NOT NULL, " +
                         "recordedAtEpochMs INTEGER NOT NULL" +
                         ")"
+                )
+            }
+        }
+
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS supplement_items (" +
+                        "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "name TEXT NOT NULL, " +
+                        "dosage TEXT NOT NULL, " +
+                        "slot TEXT NOT NULL, " +
+                        "schedule TEXT NOT NULL, " +
+                        "customDaysCsv TEXT NOT NULL, " +
+                        "contextTag TEXT NOT NULL, " +
+                        "pauseOnDeload INTEGER NOT NULL DEFAULT 0, " +
+                        "notes TEXT NOT NULL, " +
+                        "servingsRemaining INTEGER, " +
+                        "lowStockThreshold INTEGER NOT NULL, " +
+                        "isEnabled INTEGER NOT NULL DEFAULT 1, " +
+                        "sortOrder INTEGER NOT NULL" +
+                        ")"
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS supplement_logs (" +
+                        "dateIso TEXT NOT NULL, " +
+                        "supplementId INTEGER NOT NULL, " +
+                        "takenAtEpochMs INTEGER NOT NULL, " +
+                        "PRIMARY KEY(dateIso, supplementId)" +
+                        ")"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS index_supplement_logs_supplementId " +
+                        "ON supplement_logs (supplementId)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS index_supplement_logs_dateIso " +
+                        "ON supplement_logs (dateIso)"
                 )
             }
         }

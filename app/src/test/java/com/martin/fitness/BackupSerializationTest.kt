@@ -8,6 +8,8 @@ import com.martin.fitness.data.local.ExercisePlanEntity
 import com.martin.fitness.data.local.MesocycleEntity
 import com.martin.fitness.data.local.PostLegFlushLogEntity
 import com.martin.fitness.data.local.SessionExerciseSwapEntity
+import com.martin.fitness.data.local.SupplementItemEntity
+import com.martin.fitness.data.local.SupplementLogEntity
 import com.martin.fitness.data.local.WorkoutSessionEntity
 import com.martin.fitness.data.local.WorkoutSetLogEntity
 import com.martin.fitness.domain.CardioSessionType
@@ -33,7 +35,7 @@ class BackupSerializationTest {
     @Test
     fun backupSnapshot_roundTripsAllEntitiesAndThemeSettings() {
         val original = MartinBackupSnapshot(
-            schemaVersion = 4,
+            schemaVersion = 5,
             exportedAtMillis = 1_750_000_000_000L,
             themeSettings = ThemeSettings(
                 uiStyle = UiStyle.STEALTH_GYM,
@@ -168,6 +170,29 @@ class BackupSerializationTest {
                     weightKg = 82.5,
                     recordedAtEpochMs = 1_750_000_000_000L
                 )
+            ),
+            supplementItems = listOf(
+                SupplementItemEntity(
+                    id = 1L,
+                    name = "Creatine Monohydrate",
+                    dosage = "5 g",
+                    slot = "MORNING",
+                    schedule = "DAILY",
+                    contextTag = "WITH_FOOD",
+                    pauseOnDeload = false,
+                    notes = "Mix in water",
+                    servingsRemaining = 42,
+                    lowStockThreshold = 7,
+                    isEnabled = true,
+                    sortOrder = 1
+                )
+            ),
+            supplementLogs = listOf(
+                SupplementLogEntity(
+                    dateIso = "2026-12-28",
+                    supplementId = 1L,
+                    takenAtEpochMs = 1_750_000_000_000L
+                )
             )
         )
 
@@ -240,5 +265,7 @@ class BackupSerializationTest {
         assertEquals(emptyList<SessionExerciseSwapEntity>(), decoded.sessionExerciseSwaps)
         assertEquals(emptyList<WorkoutSessionEntity>(), decoded.workoutSessions)
         assertEquals(emptyList<BodyweightLogEntity>(), decoded.bodyweightLogs)
+        assertEquals(emptyList<SupplementItemEntity>(), decoded.supplementItems)
+        assertEquals(emptyList<SupplementLogEntity>(), decoded.supplementLogs)
     }
 }

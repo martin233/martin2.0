@@ -3,6 +3,18 @@
 All notable changes to **Martin 2.0** (`com.martin.fitness`) are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.9.0] - 2026-12-28
+
+### Added
+- **Supplement Stack Manager, Refill & 7-Day Streak Tracking (`SupplementsScreen`, Room `MIGRATION_6_7`):**
+  - Added non-destructive Room **`v6 → v7`** migration (`supplement_items` + `supplement_logs` with composite PK `(dateIso, supplementId)` and exact indices) preserving all existing workout, cardio, bodyweight, and mesocycle logs, seeded with a customizable 7-item starter stack (Morning, Lunch, Pre-Workout, Post-Workout, Night).
+  - Added monochrome capsule glass button (`[ 💊 ]`) next to `[ W1 ]` and `[ ⚙️ ]` across all 4 tabs (leaving the 4-tab Iris bottom dock untouched) with a `7.dp` ambient status dot (Blue when due today, Amber on low stock/overdue, hidden once complete) and tightened top-bar action spacing (`8.dp`) to protect collapsed titles.
+  - Built full-screen ColorOS 17 `SupplementsScreen` with `Yesterday | Today` backfill switcher, compact adherence & 7-day streak card (`M T W T F S S` strip + low-stock pills), grouped time-slot cards (hiding empty slots) with 1-tap `Take All`, automatic servings decrement/restore on toggle, Rest-Day & Week 7 Deload awareness, collapsible `Paused (N)` section, and native Iris Add/Edit Supplement (`+30 / +60 / +90` quick refills, `Custom Days` M–S chips, `Pause on Deload`) & Slot Reminder Time sheets.
+- **Reliable `AlarmManager` Stack Reminders & Smart Post-Workout Trigger (`SupplementAlarmScheduler`, Receivers):**
+  - Dedicated `martin_supplement_reminder_channel` (`IMPORTANCE_HIGH`, isolated from Live Pill and Workout Inactivity Reminder channels) using exact-or-fallback `AlarmManager` daily alarms, silent skip when already taken or off-schedule, zero-open **`Take All`** and **`Snooze 30m`** notification actions, optional one-shot 45m quiet follow-up nudge, smart immediate `POST_WORKOUT` stack trigger on `Save & End Workout`, auto-arming when adding an item to an empty slot, and boot/update re-arming (`SupplementBootReceiver`).
+- **Backward-Compatible JSON Backups (`schemaVersion = 5`):** Exports and restores `supplementItems` + `supplementLogs` while importing legacy `v1.2.x`–`v1.8.x` backups with zero errors.
+- Bumped version metadata to `versionCode = 23` and `versionName = "1.9.0"`.
+
 ## [1.8.1] - 2026-12-28
 
 ### Improved & Polished

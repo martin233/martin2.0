@@ -21,6 +21,7 @@ import com.martin.fitness.domain.SessionStatsCalculator
 import com.martin.fitness.domain.TrainingCalculators
 import com.martin.fitness.ui.notifications.ActiveWorkoutLiveState
 import com.martin.fitness.ui.notifications.UnfinishedWorkoutReminderScheduler
+import com.martin.fitness.ui.supplements.SupplementAlarmScheduler
 import com.martin.fitness.ui.timer.RestTimerController
 import com.martin.fitness.ui.timer.RestTimerState
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -139,7 +140,8 @@ data class TodayUiState(
 class TodayViewModel @Inject constructor(
     private val repository: FitnessRepository,
     private val restTimerController: RestTimerController,
-    private val reminderScheduler: UnfinishedWorkoutReminderScheduler
+    private val reminderScheduler: UnfinishedWorkoutReminderScheduler,
+    private val supplementAlarmScheduler: SupplementAlarmScheduler
 ) : ViewModel() {
 
     private val selectedDayFlow = MutableStateFlow(LocalDate.now().dayOfWeek.value.coerceIn(1, 7))
@@ -872,6 +874,8 @@ class TodayViewModel @Inject constructor(
                 editedDurationMinutes = editedDurationMinutes,
                 totalTonnageKg = totalTonnage
             )
+            // Smart Post-Workout Supplement Trigger
+            supplementAlarmScheduler.triggerPostWorkoutStackIfDue()
         }
     }
 

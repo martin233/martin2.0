@@ -31,7 +31,7 @@ class BackupManager(
     suspend fun exportToUri(uri: Uri): Result<String> = withContext(Dispatchers.IO) {
         runCatching {
             val snapshot = MartinBackupSnapshot(
-                schemaVersion = 4,
+                schemaVersion = 5,
                 exportedAtMillis = System.currentTimeMillis(),
                 themeSettings = themePreferences.themeSettingsFlow.first(),
                 mesocycles = database.mesocycleDao().getAll(),
@@ -42,7 +42,9 @@ class BackupManager(
                 postLegFlushLogs = database.postLegFlushLogDao().getAll(),
                 sessionExerciseSwaps = database.sessionExerciseSwapDao().getAll(),
                 workoutSessions = database.workoutSessionDao().getAll(),
-                bodyweightLogs = database.bodyweightLogDao().getAll()
+                bodyweightLogs = database.bodyweightLogDao().getAll(),
+                supplementItems = database.supplementItemDao().getAll(),
+                supplementLogs = database.supplementLogDao().getAll()
             )
             val encoded = json.encodeToString(snapshot)
             context.contentResolver.openOutputStream(uri)?.use { stream ->
@@ -65,6 +67,8 @@ class BackupManager(
             }
 
             database.withTransaction {
+                database.supplementLogDao().deleteAll()
+                database.supplementItemDao().deleteAll()
                 database.bodyweightLogDao().deleteAll()
                 database.workoutSessionDao().deleteAll()
                 database.sessionExerciseSwapDao().deleteAll()
@@ -84,6 +88,12 @@ class BackupManager(
                 database.sessionExerciseSwapDao().insertAll(snapshot.sessionExerciseSwaps)
                 database.workoutSessionDao().insertAll(snapshot.workoutSessions)
                 database.bodyweightLogDao().insertAll(snapshot.bodyweightLogs)
+                if (snapshot.supplementItems.isNotEmpty()) {
+                    database.supplementItemDao().insertAll(snapshot.supplementItems)
+                }
+                if (snapshot.supplementLogs.isNotEmpty()) {
+                    database.supplementLogDao().insertAll(snapshot.supplementLogs)
+                }
             }
 
             themePreferences.applySettings(snapshot.themeSettings)

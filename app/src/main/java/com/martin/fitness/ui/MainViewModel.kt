@@ -6,8 +6,14 @@ import com.martin.fitness.data.repository.FitnessRepository
 import com.martin.fitness.data.update.AppUpdateRelease
 import com.martin.fitness.data.update.AppUpdater
 import com.martin.fitness.data.update.DownloadState
+import com.martin.fitness.domain.SupplementAdherenceCalculator
+import com.martin.fitness.domain.SupplementSlot
+import com.martin.fitness.domain.SupplementTopBarDot
+import com.martin.fitness.domain.TrainingCalculators
 import com.martin.fitness.domain.WorkoutSessionLifecycle
 import com.martin.fitness.ui.notifications.UnfinishedWorkoutReminderScheduler
+import com.martin.fitness.ui.supplements.SupplementAlarmScheduler
+import com.martin.fitness.ui.supplements.SupplementReminderPreferences
 import com.martin.fitness.ui.theme.DarkMode
 import com.martin.fitness.ui.theme.ThemePreferences
 import com.martin.fitness.ui.theme.ThemeSettings
@@ -19,11 +25,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import java.time.LocalTime
 import javax.inject.Inject
 
 data class PendingFinishReviewRequest(
@@ -39,12 +47,19 @@ class MainViewModel @Inject constructor(
     private val themePreferences: ThemePreferences,
     private val appUpdater: AppUpdater,
     private val restTimerController: RestTimerController,
-    private val reminderScheduler: UnfinishedWorkoutReminderScheduler
+    private val reminderScheduler: UnfinishedWorkoutReminderScheduler,
+    private val supplementReminderPreferences: SupplementReminderPreferences,
+    private val supplementAlarmScheduler: SupplementAlarmScheduler
 ) : ViewModel() {
 
     init {
         viewModelScope.launch {
             repository.ensureSeeded()
+            val alreadySeeded = supplementReminderPreferences.isInitialSeedCompleted()
+            if (repository.seedSupplementsIfNeeded(alreadySeeded)) {
+                supplementReminderPreferences.markInitialSeedCompleted()
+            }
+            supplementAlarmScheduler.rescheduleAllSlots()
         }
         // Silent, 12-hour-throttled update check on launch (never blocks offline gym use)
         viewModelScope.launch {
@@ -60,6 +75,66 @@ class MainViewModel @Inject constructor(
 
     private val _pendingFinishReview = MutableStateFlow<PendingFinishReviewRequest?>(null)
     val pendingFinishReview: StateFlow<PendingFinishReviewRequest?> = _pendingFinishReview.asStateFlow()
+
+    private val _pendingOpenSupplements = MutableStateFlow(false)
+    val pendingOpenSupplements: StateFlow<Boolean> = _pendingOpenSupplements.asStateFlow()
+
+    fun handleOpenSupplementsIntent() {
+        _pendingOpenSupplements.value = true
+    }
+
+    fun consumePendingOpenSupplements() {
+        _pendingOpenSupplements.value = false
+    }
+
+    val supplementTopBarDot: StateFlow<SupplementTopBarDot> = combine(
+        repository.observeSupplements(),
+        repository.observeSupplementLogs(
+            startDateIso = LocalDate.now().minusDays(1).toString(),
+            endDateIso = LocalDate.now().plusDays(1).toString()
+        ),
+        repository.observeActiveMesocycle(),
+        repository.observeAllExercises(),
+        supplementReminderPreferences.settingsFlow
+    ) { items, logs, meso, exercises, reminderSettings ->
+        val today = LocalDate.now()
+        val todayIso = today.toString()
+        val takenToday = logs.filter { it.dateIso == todayIso }.map { it.supplementId }.toSet()
+        val activeWeek = meso?.activeWeek ?: 1
+        val isDeload = TrainingCalculators.weekWaveSpec(activeWeek).isDeload
+        val trainingDays = exercises.filter { it.isActive }.map { it.dayOfWeek }.toSet()
+        val isTrainingDay = today.dayOfWeek.value in trainingDays
+
+        val summary = SupplementAdherenceCalculator.computeDailySummary(
+            items = items,
+            takenIdsForDate = takenToday,
+            date = today,
+            isTrainingDay = isTrainingDay,
+            isDeloadWeek = isDeload
+        )
+        val nowTime = LocalTime.now()
+        val hasOverdue = SupplementSlot.entries.any { slot ->
+            val cfg = reminderSettings.configFor(slot)
+            val scheduledTime = LocalTime.of(cfg.hour, cfg.minute)
+            cfg.enabled && nowTime.isAfter(scheduledTime) &&
+                SupplementAdherenceCalculator.shouldPostSlotReminder(
+                    items = items,
+                    takenIdsForDate = takenToday,
+                    slot = slot,
+                    date = today,
+                    isTrainingDay = isTrainingDay,
+                    isDeloadWeek = isDeload
+                )
+        }
+        SupplementAdherenceCalculator.computeTopBarDot(
+            summary = summary,
+            hasOverdueUntakenSlot = hasOverdue
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000L),
+        initialValue = SupplementTopBarDot.NONE
+    )
 
     fun handleReminderFinishIntent(
         weekNumber: Int,

@@ -203,3 +203,37 @@ data class BodyweightLogEntity(
     val weightKg: Double,
     val recordedAtEpochMs: Long
 )
+
+@Serializable
+@Entity(tableName = "supplement_items")
+data class SupplementItemEntity(
+    @PrimaryKey(autoGenerate = true)
+    val id: Long = 0L,
+    val name: String,
+    val dosage: String,
+    val slot: String, // MORNING, LUNCH, PRE_WORKOUT, POST_WORKOUT, EVENING, NIGHT
+    val schedule: String, // DAILY, TRAINING_DAYS, EVERY_OTHER_DAY, CUSTOM_DAYS
+    val customDaysCsv: String = "",
+    val contextTag: String = "", // "", WITH_FOOD, EMPTY_STOMACH, HALF_DOSE_LATE
+    val pauseOnDeload: Boolean = false,
+    val notes: String = "",
+    val servingsRemaining: Int? = null,
+    val lowStockThreshold: Int = 7,
+    val isEnabled: Boolean = true,
+    val sortOrder: Int = 0
+)
+
+@Serializable
+@Entity(
+    tableName = "supplement_logs",
+    primaryKeys = ["dateIso", "supplementId"],
+    indices = [
+        Index(value = ["supplementId"]),
+        Index(value = ["dateIso"])
+    ]
+)
+data class SupplementLogEntity(
+    val dateIso: String, // "yyyy-MM-dd"
+    val supplementId: Long,
+    val takenAtEpochMs: Long
+)

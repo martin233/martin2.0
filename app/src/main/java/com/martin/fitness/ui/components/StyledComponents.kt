@@ -59,6 +59,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.martin.fitness.domain.SupplementTopBarDot
 import com.martin.fitness.domain.TrainingCalculators
 import com.martin.fitness.ui.theme.DarkMode
 import com.martin.fitness.ui.theme.LocalAppStyle
@@ -117,7 +118,9 @@ enum class MainTab(
 data class IrisTabChrome(
     val activeWeek: Int,
     val currentTab: MainTab,
+    val supplementTopBarDot: SupplementTopBarDot = SupplementTopBarDot.NONE,
     val onSelectTab: (MainTab) -> Unit,
+    val onOpenSupplements: () -> Unit,
     val onOpenWeekPicker: () -> Unit,
     val onOpenSettings: () -> Unit,
     val timerState: RestTimerState,
@@ -164,6 +167,10 @@ fun AdaptiveTabScaffold(
             subtitle = subtitle,
             scrollOffset = listState.titleScrollOffset(),
             actions = {
+                IrisGlassSupplementsButton(
+                    dotState = chrome.supplementTopBarDot,
+                    onClick = chrome.onOpenSupplements
+                )
                 IrisGlassWeekButton(
                     activeWeek = chrome.activeWeek,
                     onClick = chrome.onOpenWeekPicker

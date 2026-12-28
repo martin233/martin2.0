@@ -9,6 +9,8 @@ import com.martin.fitness.data.update.AppUpdater
 import com.martin.fitness.data.update.UpdatePreferences
 import com.martin.fitness.ui.notifications.NotificationPreferences
 import com.martin.fitness.ui.notifications.UnfinishedWorkoutReminderScheduler
+import com.martin.fitness.ui.supplements.SupplementAlarmScheduler
+import com.martin.fitness.ui.supplements.SupplementReminderPreferences
 import com.martin.fitness.ui.theme.ThemePreferences
 import com.martin.fitness.ui.timer.RestTimerController
 import dagger.Module
@@ -34,7 +36,8 @@ object AppModule {
             MartinDatabase.MIGRATION_2_3,
             MartinDatabase.MIGRATION_3_4,
             MartinDatabase.MIGRATION_4_5,
-            MartinDatabase.MIGRATION_5_6
+            MartinDatabase.MIGRATION_5_6,
+            MartinDatabase.MIGRATION_6_7
         )
             .fallbackToDestructiveMigration()
             .build()
@@ -85,6 +88,19 @@ object AppModule {
     @Singleton
     fun provideUpdatePreferences(@ApplicationContext context: Context): UpdatePreferences =
         UpdatePreferences(context)
+
+    @Provides
+    @Singleton
+    fun provideSupplementReminderPreferences(@ApplicationContext context: Context): SupplementReminderPreferences =
+        SupplementReminderPreferences(context)
+
+    @Provides
+    @Singleton
+    fun provideSupplementAlarmScheduler(
+        @ApplicationContext context: Context,
+        preferences: SupplementReminderPreferences,
+        repository: FitnessRepository
+    ): SupplementAlarmScheduler = SupplementAlarmScheduler(context, preferences, repository)
 
     @Provides
     @Singleton

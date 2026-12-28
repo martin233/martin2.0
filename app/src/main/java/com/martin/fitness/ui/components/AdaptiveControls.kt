@@ -14,15 +14,18 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -48,6 +51,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -55,6 +59,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import com.martin.fitness.R
+import com.martin.fitness.domain.SupplementTopBarDot
 import com.martin.fitness.ui.theme.LocalAppStyle
 import com.martin.fitness.ui.theme.LocalIsDarkTheme
 import com.martin.fitness.ui.theme.LocalSemanticColors
@@ -655,6 +661,74 @@ fun IrisGlassWeekButton(
             color = IrisTheme.colors.content
         )
     }
+}
+
+/**
+ * Unified ColorOS 17 circular glass Supplements capsule button with a subtle ambient status dot
+ * (Blue when supplements are due today, Amber when low stock or overdue, hidden when complete).
+ */
+@Composable
+fun IrisGlassSupplementsButton(
+    dotState: SupplementTopBarDot,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    size: Dp = 40.dp
+) {
+    val shape = IrisTheme.shapes.pill
+    Box(
+        modifier = modifier.size(size),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .size(size)
+                .touchMotion(shape = shape, highlightAlpha = 0f)
+                .glass(shape, GlassDefaults.toolbarButton())
+                .clip(shape)
+                .touchGlow(strength = 0.135f, radius = 140.dp)
+                .irisClickable(onClick = onClick, haptic = IrisHaptic.Tap),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                painter = painterResource(id = R.drawable.ic_pill),
+                contentDescription = "Supplements",
+                tint = IrisTheme.colors.content,
+                modifier = Modifier.size(19.dp)
+            )
+        }
+        if (dotState != SupplementTopBarDot.NONE) {
+            val dotColor = if (dotState == SupplementTopBarDot.AMBER_ALERT) {
+                Color(0xFFFFB800)
+            } else {
+                Color(0xFF0A84FF)
+            }
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 3.dp, end = 3.dp)
+                    .size(7.dp)
+                    .clip(CircleShape)
+                    .background(dotColor)
+            )
+        }
+    }
+}
+
+/**
+ * Unified ColorOS 17 circular glass Add (`+`) button for `SupplementsScreen` top bar.
+ */
+@Composable
+fun IrisGlassAddButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    IrisIconButton(
+        icon = Icons.Rounded.Add,
+        onClick = onClick,
+        modifier = modifier,
+        contentDescription = "Add supplement",
+        style = IconButtonStyle.Glass
+    )
 }
 
 /**

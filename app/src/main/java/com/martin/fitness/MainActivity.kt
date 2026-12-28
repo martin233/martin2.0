@@ -17,6 +17,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.martin.fitness.ui.MainViewModel
 import com.martin.fitness.ui.MartinApp
 import com.martin.fitness.ui.notifications.UnfinishedWorkoutReminderScheduler
+import com.martin.fitness.ui.supplements.SupplementAlarmScheduler
 import com.martin.fitness.ui.theme.MartinTheme
 import com.martin.fitness.ui.timer.RestTimerController
 import dagger.hilt.android.AndroidEntryPoint
@@ -50,6 +51,8 @@ class MainActivity : ComponentActivity() {
             val activeWeek by mainViewModel.activeWeek.collectAsStateWithLifecycle()
             val manualDayOverride by mainViewModel.manualDayOverride.collectAsStateWithLifecycle()
             val pendingFinishReview by mainViewModel.pendingFinishReview.collectAsStateWithLifecycle()
+            val pendingOpenSupplements by mainViewModel.pendingOpenSupplements.collectAsStateWithLifecycle()
+            val supplementTopBarDot by mainViewModel.supplementTopBarDot.collectAsStateWithLifecycle()
             val updateDownloadState by mainViewModel.downloadState.collectAsStateWithLifecycle()
             val timerState by mainViewModel.timerState.collectAsStateWithLifecycle()
 
@@ -58,12 +61,15 @@ class MainActivity : ComponentActivity() {
                     themeSettings = themeSettings,
                     activeWeek = activeWeek,
                     manualDayOverride = manualDayOverride,
+                    supplementTopBarDot = supplementTopBarDot,
                     pendingFinishReview = pendingFinishReview,
+                    pendingOpenSupplements = pendingOpenSupplements,
                     updateDownloadState = updateDownloadState,
                     timerState = timerState,
                     onSelectDayFromPlan = mainViewModel::selectDayOverride,
                     onResetDayToToday = mainViewModel::resetDayToToday,
                     onConsumePendingFinishReview = mainViewModel::consumePendingFinishReview,
+                    onConsumePendingOpenSupplements = mainViewModel::consumePendingOpenSupplements,
                     onAdjustTimer = mainViewModel::adjustTimer,
                     onToggleTimerPause = mainViewModel::toggleTimerPause,
                     onDismissTimer = mainViewModel::dismissTimer,
@@ -83,6 +89,11 @@ class MainActivity : ComponentActivity() {
 
     private fun handleLaunchIntent(intent: Intent?) {
         if (intent == null) return
+        if (intent.getBooleanExtra(SupplementAlarmScheduler.EXTRA_OPEN_SUPPLEMENTS, false)) {
+            intent.removeExtra(SupplementAlarmScheduler.EXTRA_OPEN_SUPPLEMENTS)
+            mainViewModel.handleOpenSupplementsIntent()
+            return
+        }
         if (!intent.getBooleanExtra(UnfinishedWorkoutReminderScheduler.EXTRA_OPEN_FINISH_REVIEW, false)) return
         val fromReminder = intent.getBooleanExtra(
             UnfinishedWorkoutReminderScheduler.EXTRA_FROM_INACTIVITY_REMINDER,

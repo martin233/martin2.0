@@ -411,3 +411,63 @@ interface BodyweightLogDao {
     @Query("DELETE FROM bodyweight_logs")
     suspend fun deleteAll()
 }
+
+@Dao
+interface SupplementItemDao {
+    @Query("SELECT * FROM supplement_items ORDER BY sortOrder ASC, id ASC")
+    fun observeAll(): Flow<List<SupplementItemEntity>>
+
+    @Query("SELECT * FROM supplement_items ORDER BY sortOrder ASC, id ASC")
+    suspend fun getAll(): List<SupplementItemEntity>
+
+    @Query("SELECT COUNT(*) FROM supplement_items")
+    suspend fun count(): Int
+
+    @Query("SELECT * FROM supplement_items WHERE id = :id LIMIT 1")
+    suspend fun findById(id: Long): SupplementItemEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entity: SupplementItemEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(entities: List<SupplementItemEntity>)
+
+    @Query("DELETE FROM supplement_items WHERE id = :id")
+    suspend fun deleteById(id: Long)
+
+    @Query("DELETE FROM supplement_items")
+    suspend fun deleteAll()
+}
+
+@Dao
+interface SupplementLogDao {
+    @Query("SELECT * FROM supplement_logs WHERE dateIso >= :startDateIso AND dateIso <= :endDateIso")
+    fun observeForDateRange(startDateIso: String, endDateIso: String): Flow<List<SupplementLogEntity>>
+
+    @Query("SELECT * FROM supplement_logs ORDER BY dateIso DESC, supplementId ASC")
+    fun observeAll(): Flow<List<SupplementLogEntity>>
+
+    @Query("SELECT * FROM supplement_logs ORDER BY dateIso ASC, supplementId ASC")
+    suspend fun getAll(): List<SupplementLogEntity>
+
+    @Query("SELECT * FROM supplement_logs WHERE dateIso = :dateIso")
+    suspend fun getForDate(dateIso: String): List<SupplementLogEntity>
+
+    @Query("SELECT * FROM supplement_logs WHERE dateIso = :dateIso AND supplementId = :supplementId LIMIT 1")
+    suspend fun find(dateIso: String, supplementId: Long): SupplementLogEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entity: SupplementLogEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(entities: List<SupplementLogEntity>)
+
+    @Query("DELETE FROM supplement_logs WHERE dateIso = :dateIso AND supplementId = :supplementId")
+    suspend fun delete(dateIso: String, supplementId: Long)
+
+    @Query("DELETE FROM supplement_logs WHERE supplementId = :supplementId")
+    suspend fun deleteForSupplement(supplementId: Long)
+
+    @Query("DELETE FROM supplement_logs")
+    suspend fun deleteAll()
+}

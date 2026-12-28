@@ -1,11 +1,14 @@
 package com.martin.fitness.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Settings
@@ -26,6 +29,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -33,8 +39,10 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.martin.fitness.R
 import com.martin.fitness.data.update.AppUpdateRelease
 import com.martin.fitness.data.update.DownloadState
+import com.martin.fitness.domain.SupplementTopBarDot
 import com.martin.fitness.domain.TrainingCalculators
 import com.martin.fitness.domain.WorkoutSessionLifecycle
 import com.martin.fitness.ui.components.AdaptiveBottomBar
@@ -50,12 +58,14 @@ import com.martin.fitness.ui.screens.plan.PlanCuesScreen
 import com.martin.fitness.ui.screens.prs.PrsVolumeScreen
 import com.martin.fitness.ui.screens.settings.SettingsScreen
 import com.martin.fitness.ui.screens.today.TodayScreen
+import com.martin.fitness.ui.supplements.SupplementsScreen
 import com.martin.fitness.ui.theme.LocalAppStyle
 import com.martin.fitness.ui.theme.ThemeSettings
 import com.martin.fitness.ui.timer.RestTimerState
 import java.time.LocalDate
 
 private const val ROUTE_SETTINGS = "settings"
+private const val ROUTE_SUPPLEMENTS = "supplements"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -63,12 +73,15 @@ fun MartinApp(
     themeSettings: ThemeSettings,
     activeWeek: Int,
     manualDayOverride: Int?,
+    supplementTopBarDot: SupplementTopBarDot = SupplementTopBarDot.NONE,
     pendingFinishReview: PendingFinishReviewRequest? = null,
+    pendingOpenSupplements: Boolean = false,
     updateDownloadState: DownloadState,
     timerState: RestTimerState,
     onSelectDayFromPlan: (Int) -> Unit,
     onResetDayToToday: () -> Unit,
     onConsumePendingFinishReview: () -> Unit = {},
+    onConsumePendingOpenSupplements: () -> Unit = {},
     onAdjustTimer: (Int) -> Unit,
     onToggleTimerPause: () -> Unit,
     onDismissTimer: () -> Unit,
@@ -80,6 +93,8 @@ fun MartinApp(
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: MainTab.TODAY.route
     val isSettingsOpen = currentRoute == ROUTE_SETTINGS
+    val isSupplementsOpen = currentRoute == ROUTE_SUPPLEMENTS
+    val isSubScreenOpen = isSettingsOpen || isSupplementsOpen
     val currentTab = MainTab.entries.firstOrNull { it.route == currentRoute } ?: MainTab.TODAY
     val style = LocalAppStyle.current
     val waveSpec = TrainingCalculators.weekWaveSpec(activeWeek)
@@ -108,6 +123,12 @@ fun MartinApp(
         }
     }
 
+    val openSupplements: () -> Unit = {
+        navController.navigate(ROUTE_SUPPLEMENTS) {
+            launchSingleTop = true
+        }
+    }
+
     val selectDayAndOpenToday: (Int) -> Unit = { day ->
         onSelectDayFromPlan(day)
         navigateToTab(MainTab.TODAY)
@@ -119,10 +140,19 @@ fun MartinApp(
         }
     }
 
+    LaunchedEffect(pendingOpenSupplements) {
+        if (pendingOpenSupplements) {
+            openSupplements()
+            onConsumePendingOpenSupplements()
+        }
+    }
+
     val tabChrome = IrisTabChrome(
         activeWeek = activeWeek,
         currentTab = currentTab,
+        supplementTopBarDot = supplementTopBarDot,
         onSelectTab = navigateToTab,
+        onOpenSupplements = openSupplements,
         onOpenWeekPicker = { showWeekSheet = true },
         onOpenSettings = openSettings,
         timerState = timerState,
@@ -174,6 +204,9 @@ fun MartinApp(
                 composable(ROUTE_SETTINGS) {
                     SettingsScreen(onBack = { navController.popBackStack() })
                 }
+                composable(ROUTE_SUPPLEMENTS) {
+                    SupplementsScreen(onBack = { navController.popBackStack() })
+                }
             }
         } else {
             Scaffold(
@@ -185,7 +218,7 @@ fun MartinApp(
                             titleContentColor = MaterialTheme.colorScheme.onBackground
                         ),
                         navigationIcon = {
-                            if (isSettingsOpen) {
+                            if (isSubScreenOpen) {
                                 IconButton(onClick = { navController.popBackStack() }) {
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
@@ -198,6 +231,12 @@ fun MartinApp(
                             if (isSettingsOpen) {
                                 Text(
                                     text = "Settings",
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            } else if (isSupplementsOpen) {
+                                Text(
+                                    text = "Supplements",
                                     style = MaterialTheme.typography.titleLarge,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -218,7 +257,32 @@ fun MartinApp(
                             }
                         },
                         actions = {
-                            if (!isSettingsOpen) {
+                            if (!isSubScreenOpen) {
+                                IconButton(onClick = openSupplements) {
+                                    Box {
+                                        Icon(
+                                            painter = painterResource(id = R.drawable.ic_pill),
+                                            contentDescription = "Supplements",
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                        if (supplementTopBarDot != SupplementTopBarDot.NONE) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .align(Alignment.TopEnd)
+                                                    .size(7.dp)
+                                                    .clip(CircleShape)
+                                                    .background(
+                                                        if (supplementTopBarDot == SupplementTopBarDot.AMBER_ALERT) {
+                                                            Color(0xFFFFB800)
+                                                        } else {
+                                                            Color(0xFF0A84FF)
+                                                        }
+                                                    )
+                                            )
+                                        }
+                                    }
+                                }
                                 IconButton(onClick = openSettings) {
                                     Icon(
                                         imageVector = Icons.Rounded.Settings,
@@ -231,7 +295,7 @@ fun MartinApp(
                     )
                 },
                 bottomBar = {
-                    if (!isSettingsOpen) {
+                    if (!isSubScreenOpen) {
                         AdaptiveBottomBar(
                             currentTab = currentTab,
                             onSelectTab = navigateToTab
@@ -287,9 +351,12 @@ fun MartinApp(
                         composable(ROUTE_SETTINGS) {
                             SettingsScreen(onBack = { navController.popBackStack() })
                         }
+                        composable(ROUTE_SUPPLEMENTS) {
+                            SupplementsScreen(onBack = { navController.popBackStack() })
+                        }
                     }
 
-                    if (!isSettingsOpen) {
+                    if (!isSubScreenOpen) {
                         FloatingRestTimerOverlay(
                             timer = timerState,
                             onAdjust = onAdjustTimer,
