@@ -3,6 +3,22 @@
 All notable changes to **Martin 2.0** (`com.martin.fitness`) are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.8.1] - 2026-12-28
+
+### Improved & Polished
+- **Smooth, Synced Live Pill Countdown Bar (`RestTimerController.kt`, `RestTimerService.kt`, `LiveNotificationContentCalculator.kt`):**
+  - Switched rest & test countdown bars to high-resolution `NotificationCompat.ProgressStyle` (`Segment(1000)`, `setStyledByProgress(true)`) on API 36+ (with `builder.setProgress` fallback strictly for API `< 36`) updated every **1 second while the screen is awake** (`PowerManager.isInteractive`) and paused when the screen sleeps, re-syncing immediately on `ACTION_SCREEN_ON` (dynamically registered only while resting, safely guarded against duplicate unregister) with spec deduplication to skip redundant `notify()` calls.
+  - Stored a fixed `endWallClockMs` on start/resume/`-15s`/`+15s` so periodic progress ticks never stutter Android's native chronometer, and recalibrated `totalDurationMs` whenever `+15s` pushes remaining time above total so the bar never pins at `100%`.
+- **Dynamic Promotion-Safe Accent Colors & Distinct Mode Icons (`ic_stat_workout.xml`, `LiveNotificationContentCalculator.kt`):**
+  - Active Workout (count-up) uses ColorOS Blue (`#0A84FF`) + monochrome dumbbell icon (`ic_stat_workout`); Rest Countdown & 15s Test Live Pill use monochrome stopwatch icon (`ic_stat_timer`) with smooth Green (`>50%`) → Amber (`20%–50%`) → Red (`<=20%` or `<=10s` on real rests) and Paused Slate (`#8E8E93`), keeping `setColorized(false)` for 100% Android 16 promotion compliance.
+- **Actionable Expanded Live Pill Content & Actions (`TodayViewModel.kt`, `RestTimerService.kt`):**
+  - Rest opened card displays `<ExerciseName>` cleanly as title, `Rest · Next: Set X/Y` as `subText`, and `Next: Set X/Y · <kg> × <reps>` target as `contentText` alongside `-15s / +15s / Skip` (all 3 preview actions also wired directly to `TestLivePillState` when previewing).
+  - Active Workout opened card displays `<DayTitle>`, `Live · X/18 sets` as `subText`, `Next: <Exercise> (Set X/Y)` (or `All X/X sets logged · Tap Finish`), and **`Open`** + **`Finish`** (unique `PendingIntent` `requestCode` opening `SessionWrapUpSheet` directly with live duration).
+- **`SettingsScreen` ColorOS 17 Layout & Inset Fixes (`SettingsScreen.kt`):**
+  - Added `WindowInsets.navigationBars` + `36.dp` bottom clearance & gesture-bar fade scrim so `Typography: OPPO Sans` clears the gesture pill, added a collapsed top-bar clearance scrim strictly behind `← Settings`, renamed `Advanced: GitHub Token (Optional)` → `GitHub Token` (`Optional · private repo updates`), removed duplicate version prefix from `App Version` subtitle, and standardized `0.6.dp` indented hairlines (`start = 68.dp`) with balanced `14.dp` vertical row padding.
+- Zero Room database schema changes (stays on Room `v6`).
+- Bumped version metadata to `versionCode = 22` and `versionName = "1.8.1"`.
+
 ## [1.8.0] - 2026-12-28
 
 ### Added

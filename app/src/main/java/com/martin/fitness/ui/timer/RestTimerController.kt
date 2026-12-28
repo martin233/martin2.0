@@ -2,6 +2,7 @@ package com.martin.fitness.ui.timer
 
 import android.content.Context
 import android.os.Build
+import android.os.PowerManager
 import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
@@ -10,7 +11,6 @@ import com.martin.fitness.ui.notifications.ActiveWorkoutLiveState
 import com.martin.fitness.ui.notifications.LiveNotificationContentCalculator
 import com.martin.fitness.ui.notifications.LiveNotificationPermissionHelper
 import com.martin.fitness.ui.notifications.LiveNotificationSpec
-import com.martin.fitness.ui.notifications.LivePillMode
 import com.martin.fitness.ui.notifications.NotificationPreferences
 import com.martin.fitness.ui.notifications.NotificationSettings
 import com.martin.fitness.ui.notifications.TestLivePillState
@@ -32,14 +32,19 @@ data class RestTimerState(
     val isPaused: Boolean = false,
     val remainingSeconds: Int = 0,
     val totalSeconds: Int = 0,
+    val remainingMs: Long = 0L,
+    val totalDurationMs: Long = 0L,
     val exerciseName: String = "",
     val nextSetLabel: String = "",
+    val nextSetTargetText: String = "",
     val dayTitle: String = "",
     val finishedAlert: Boolean = false,
     val notificationVersion: Long = 0L
 ) {
     val progress: Float
-        get() = if (totalSeconds > 0) {
+        get() = if (totalDurationMs > 0L) {
+            (remainingMs.toFloat() / totalDurationMs.toFloat()).coerceIn(0f, 1f)
+        } else if (totalSeconds > 0) {
             (remainingSeconds.toFloat() / totalSeconds.toFloat()).coerceIn(0f, 1f)
         } else {
             0f
@@ -91,8 +96,13 @@ class RestTimerController(
     private var testPillJob: Job? = null
 
     private var endElapsedRealtimeMs: Long = 0L
+    // Fixed wall-clock end timestamp set ONLY on start/resume/-15s/+15s so periodic 1s progress bar
+    // updates NEVER jitter or stutter Android's native chronometer.
+    private var fixedEndWallClockMs: Long = 0L
     private var pausedRemainingMs: Long = 0L
-    private var lastRestProgressBucket: Int = -1
+
+    private var testEndElapsedRealtimeMs: Long = 0L
+    private var lastRestPhaseColor: Int = 0
 
     private var notificationSettings: NotificationSettings = NotificationSettings()
     private var activeWorkoutState: ActiveWorkoutLiveState = ActiveWorkoutLiveState()
@@ -123,23 +133,34 @@ class RestTimerController(
         seconds: Int,
         exerciseName: String,
         nextSetLabel: String = "",
+        nextSetTargetText: String = "",
         dayTitle: String = ""
     ) {
         if (seconds <= 0) return
         timerJob?.cancel()
         autoDismissJob?.cancel()
         userDismissedCurrentNotification = false
-        val now = elapsedRealtimeProvider()
-        endElapsedRealtimeMs = now + seconds * 1_000L
+        val nowElapsed = elapsedRealtimeProvider()
+        val nowWall = wallClockProvider()
+        val durationMs = seconds * 1_000L
+        endElapsedRealtimeMs = nowElapsed + durationMs
+        fixedEndWallClockMs = nowWall + durationMs
         pausedRemainingMs = 0L
-        lastRestProgressBucket = LiveNotificationContentCalculator.coarseProgressBucket(seconds)
+        lastRestPhaseColor = LiveNotificationContentCalculator.resolveRestPhaseColor(
+            remainingMs = durationMs,
+            totalDurationMs = durationMs,
+            isPaused = false
+        )
         _state.value = RestTimerState(
             isActive = true,
             isPaused = false,
             remainingSeconds = seconds,
             totalSeconds = seconds,
+            remainingMs = durationMs,
+            totalDurationMs = durationMs,
             exerciseName = exerciseName,
             nextSetLabel = nextSetLabel,
+            nextSetTargetText = nextSetTargetText,
             dayTitle = dayTitle,
             finishedAlert = false,
             notificationVersion = _state.value.notificationVersion + 1L
@@ -153,45 +174,66 @@ class RestTimerController(
     }
 
     fun adjust(deltaSeconds: Int) {
+        // Safeguard: when Test Live Pill is active, route -15s/+15s directly to the test pill
+        // without touching any real rest timer!
+        if (testPillState.isActive) {
+            adjustTestLivePill(deltaSeconds)
+            return
+        }
+
         val current = _state.value
         if (!current.isActive) return
         autoDismissJob?.cancel()
         userDismissedCurrentNotification = false
 
-        val now = elapsedRealtimeProvider()
+        val nowElapsed = elapsedRealtimeProvider()
+        val nowWall = wallClockProvider()
         val deltaMs = deltaSeconds * 1_000L
 
         if (current.isPaused) {
             pausedRemainingMs = (pausedRemainingMs + deltaMs).coerceAtLeast(0L)
-            val updatedRemaining = RestTimerClockMath.remainingSecondsFromEnd(pausedRemainingMs, 0L)
-            lastRestProgressBucket = LiveNotificationContentCalculator.coarseProgressBucket(updatedRemaining)
+            val updatedRemainingSec = RestTimerClockMath.remainingSecondsFromEnd(pausedRemainingMs, 0L)
+            val expandedTotalMs = maxOf(current.totalDurationMs, pausedRemainingMs)
+            val expandedTotalSec = maxOf(current.totalSeconds, updatedRemainingSec)
             _state.update {
                 it.copy(
-                    remainingSeconds = updatedRemaining,
-                    totalSeconds = maxOf(it.totalSeconds, updatedRemaining),
+                    remainingSeconds = updatedRemainingSec,
+                    totalSeconds = expandedTotalSec,
+                    remainingMs = pausedRemainingMs,
+                    totalDurationMs = expandedTotalMs,
                     finishedAlert = false,
                     notificationVersion = it.notificationVersion + 1L
                 )
             }
-            if (updatedRemaining == 0) {
+            if (updatedRemainingSec == 0) {
                 onTimerCompleted()
             } else {
                 refreshLiveNotification()
             }
         } else {
-            val baseEnd = maxOf(now, endElapsedRealtimeMs)
-            endElapsedRealtimeMs = maxOf(now, baseEnd + deltaMs)
-            val updatedRemaining = RestTimerClockMath.remainingSecondsFromEnd(endElapsedRealtimeMs, now)
-            lastRestProgressBucket = LiveNotificationContentCalculator.coarseProgressBucket(updatedRemaining)
+            val baseEnd = maxOf(nowElapsed, endElapsedRealtimeMs)
+            endElapsedRealtimeMs = maxOf(nowElapsed, baseEnd + deltaMs)
+            val remainingMs = (endElapsedRealtimeMs - nowElapsed).coerceAtLeast(0L)
+            fixedEndWallClockMs = nowWall + remainingMs
+            val updatedRemainingSec = RestTimerClockMath.remainingSecondsFromEnd(endElapsedRealtimeMs, nowElapsed)
+            val expandedTotalMs = maxOf(current.totalDurationMs, remainingMs)
+            val expandedTotalSec = maxOf(current.totalSeconds, updatedRemainingSec)
+            lastRestPhaseColor = LiveNotificationContentCalculator.resolveRestPhaseColor(
+                remainingMs = remainingMs,
+                totalDurationMs = expandedTotalMs,
+                isPaused = false
+            )
             _state.update {
                 it.copy(
-                    remainingSeconds = updatedRemaining,
-                    totalSeconds = maxOf(it.totalSeconds, updatedRemaining),
+                    remainingSeconds = updatedRemainingSec,
+                    totalSeconds = expandedTotalSec,
+                    remainingMs = remainingMs,
+                    totalDurationMs = expandedTotalMs,
                     finishedAlert = false,
                     notificationVersion = it.notificationVersion + 1L
                 )
             }
-            if (updatedRemaining == 0) {
+            if (updatedRemainingSec == 0) {
                 timerJob?.cancel()
                 onTimerCompleted()
             } else {
@@ -209,17 +251,18 @@ class RestTimerController(
         if (!current.isActive) return
         autoDismissJob?.cancel()
         userDismissedCurrentNotification = false
-        val now = elapsedRealtimeProvider()
+        val nowElapsed = elapsedRealtimeProvider()
+        val nowWall = wallClockProvider()
 
         if (!current.isPaused) {
-            pausedRemainingMs = (endElapsedRealtimeMs - now).coerceAtLeast(0L)
+            pausedRemainingMs = (endElapsedRealtimeMs - nowElapsed).coerceAtLeast(0L)
             timerJob?.cancel()
-            val remaining = RestTimerClockMath.remainingSecondsFromEnd(pausedRemainingMs, 0L)
-            lastRestProgressBucket = LiveNotificationContentCalculator.coarseProgressBucket(remaining)
+            val remainingSec = RestTimerClockMath.remainingSecondsFromEnd(pausedRemainingMs, 0L)
             _state.update {
                 it.copy(
                     isPaused = true,
-                    remainingSeconds = remaining,
+                    remainingSeconds = remainingSec,
+                    remainingMs = pausedRemainingMs,
                     notificationVersion = it.notificationVersion + 1L
                 )
             }
@@ -229,13 +272,19 @@ class RestTimerController(
                 onTimerCompleted()
                 return
             }
-            endElapsedRealtimeMs = now + pausedRemainingMs
-            val remaining = RestTimerClockMath.remainingSecondsFromEnd(endElapsedRealtimeMs, now)
-            lastRestProgressBucket = LiveNotificationContentCalculator.coarseProgressBucket(remaining)
+            endElapsedRealtimeMs = nowElapsed + pausedRemainingMs
+            fixedEndWallClockMs = nowWall + pausedRemainingMs
+            val remainingSec = RestTimerClockMath.remainingSecondsFromEnd(endElapsedRealtimeMs, nowElapsed)
+            lastRestPhaseColor = LiveNotificationContentCalculator.resolveRestPhaseColor(
+                remainingMs = pausedRemainingMs,
+                totalDurationMs = current.totalDurationMs.coerceAtLeast(pausedRemainingMs),
+                isPaused = false
+            )
             _state.update {
                 it.copy(
                     isPaused = false,
-                    remainingSeconds = remaining,
+                    remainingSeconds = remainingSec,
+                    remainingMs = pausedRemainingMs,
                     finishedAlert = false,
                     notificationVersion = it.notificationVersion + 1L
                 )
@@ -248,15 +297,37 @@ class RestTimerController(
     fun syncWithClock() {
         val current = _state.value
         if (!current.isActive || current.isPaused) return
-        val now = elapsedRealtimeProvider()
-        val remaining = RestTimerClockMath.remainingSecondsFromEnd(endElapsedRealtimeMs, now)
-        if (remaining != current.remainingSeconds) {
-            _state.update { it.copy(remainingSeconds = remaining) }
+        val nowElapsed = elapsedRealtimeProvider()
+        val remainingMs = (endElapsedRealtimeMs - nowElapsed).coerceAtLeast(0L)
+        val remainingSec = RestTimerClockMath.remainingSecondsFromEnd(endElapsedRealtimeMs, nowElapsed)
+        if (remainingSec != current.remainingSeconds || remainingMs != current.remainingMs) {
+            _state.update { it.copy(remainingSeconds = remainingSec, remainingMs = remainingMs) }
         }
-        if (remaining == 0 && !current.finishedAlert) {
+        if (remainingSec == 0 && !current.finishedAlert) {
             timerJob?.cancel()
             onTimerCompleted()
+        } else if (remainingSec > 0) {
+            refreshLiveNotification()
         }
+    }
+
+    /**
+     * Immediately re-syncs the ProgressStyle bar when the user wakes the screen (`ACTION_SCREEN_ON`)
+     * after pocket sleep, keeping the drained bar locked to the chronometer without burning pocket battery.
+     */
+    fun onScreenTurnedOn() {
+        if (testPillState.isActive) {
+            val nowElapsed = elapsedRealtimeProvider()
+            val remMs = (testEndElapsedRealtimeMs - nowElapsed).coerceAtLeast(0L)
+            if (remMs <= 0L) {
+                cancelTestLivePill()
+            } else {
+                testPillState = testPillState.copy(remainingMs = remMs)
+                refreshLiveNotification()
+            }
+            return
+        }
+        syncWithClock()
     }
 
     fun syncActiveWorkoutSession(
@@ -308,8 +379,9 @@ class RestTimerController(
         timerJob?.cancel()
         autoDismissJob?.cancel()
         endElapsedRealtimeMs = 0L
+        fixedEndWallClockMs = 0L
         pausedRemainingMs = 0L
-        lastRestProgressBucket = -1
+        lastRestPhaseColor = 0
         _state.value = RestTimerState()
         RestTimerService.clearCompletionAlert(context)
         refreshLiveNotification()
@@ -322,36 +394,84 @@ class RestTimerController(
         }
         testPillJob?.cancel()
         val safeDuration = durationSeconds.coerceIn(5, 60)
-        val endWallMs = wallClockProvider() + safeDuration * 1_000L
+        val durationMs = safeDuration * 1_000L
+        val nowElapsed = elapsedRealtimeProvider()
+        val nowWall = wallClockProvider()
+        testEndElapsedRealtimeMs = nowElapsed + durationMs
         testPillState = TestLivePillState(
             isActive = true,
-            endWallClockMs = endWallMs,
-            remainingSeconds = safeDuration,
-            totalSeconds = safeDuration
+            fixedEndWallClockMs = nowWall + durationMs,
+            remainingMs = durationMs,
+            totalDurationMs = durationMs
         )
         refreshLiveNotification(isTestPillPost = true)
+        launchTestPillTicker()
+    }
 
-        testPillJob = scope.launch {
-            var remaining = safeDuration
-            var lastBucket = LiveNotificationContentCalculator.coarseProgressBucket(remaining)
-            while (remaining > 0) {
-                delay(1_000L)
-                remaining -= 1
-                if (remaining <= 0) break
-                testPillState = testPillState.copy(remainingSeconds = remaining)
-                val bucket = LiveNotificationContentCalculator.coarseProgressBucket(remaining)
-                if (bucket != lastBucket) {
-                    lastBucket = bucket
-                    refreshLiveNotification()
-                }
-            }
+    private fun adjustTestLivePill(deltaSeconds: Int) {
+        if (!testPillState.isActive) return
+        val nowElapsed = elapsedRealtimeProvider()
+        val nowWall = wallClockProvider()
+        val deltaMs = deltaSeconds * 1_000L
+        val newEndElapsed = maxOf(nowElapsed, testEndElapsedRealtimeMs + deltaMs)
+        val newRemainingMs = (newEndElapsed - nowElapsed).coerceAtLeast(0L)
+        if (newRemainingMs <= 0L) {
             cancelTestLivePill()
+            return
+        }
+        testEndElapsedRealtimeMs = newEndElapsed
+        val newTotalMs = maxOf(testPillState.totalDurationMs, newRemainingMs)
+        testPillState = testPillState.copy(
+            fixedEndWallClockMs = nowWall + newRemainingMs,
+            remainingMs = newRemainingMs,
+            totalDurationMs = newTotalMs
+        )
+        refreshLiveNotification()
+        if (testPillJob?.isActive != true) {
+            launchTestPillTicker()
+        }
+    }
+
+    private fun launchTestPillTicker() {
+        testPillJob?.cancel()
+        testPillJob = scope.launch {
+            var lastSec = ((testPillState.remainingMs + 999L) / 1_000L).toInt()
+            var lastColor = LiveNotificationContentCalculator.resolveRestPhaseColor(
+                remainingMs = testPillState.remainingMs,
+                totalDurationMs = testPillState.totalDurationMs,
+                isPaused = false
+            )
+            while (testPillState.isActive) {
+                val nowElapsed = elapsedRealtimeProvider()
+                val remMs = (testEndElapsedRealtimeMs - nowElapsed).coerceAtLeast(0L)
+                if (remMs <= 0L) {
+                    cancelTestLivePill()
+                    break
+                }
+                val remSec = ((remMs + 999L) / 1_000L).toInt()
+                if (remSec != lastSec) {
+                    lastSec = remSec
+                    testPillState = testPillState.copy(remainingMs = remMs)
+                    val newColor = LiveNotificationContentCalculator.resolveRestPhaseColor(
+                        remainingMs = remMs,
+                        totalDurationMs = testPillState.totalDurationMs,
+                        isPaused = false
+                    )
+                    val colorCrossed = newColor != lastColor
+                    lastColor = newColor
+                    if (isScreenInteractive() || colorCrossed) {
+                        refreshLiveNotification()
+                    }
+                }
+                delay(200L)
+            }
         }
     }
 
     fun cancelTestLivePill() {
         testPillJob?.cancel()
         testPillJob = null
+        testEndElapsedRealtimeMs = 0L
         if (testPillState.isActive) {
             testPillState = TestLivePillState()
             refreshLiveNotification()
@@ -382,22 +502,17 @@ class RestTimerController(
         }
     }
 
-    fun currentChronometerTargetWallClockMs(): Long {
-        val nowElapsed = elapsedRealtimeProvider()
-        val nowWall = wallClockProvider()
-        return RestTimerClockMath.computeChronometerTargetWallClockMs(
-            endElapsedRealtimeMs = endElapsedRealtimeMs,
-            nowElapsedRealtimeMs = nowElapsed,
-            nowWallClockMs = nowWall
-        )
-    }
+    fun isScreenInteractive(): Boolean = runCatching {
+        val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+        pm?.isInteractive ?: true
+    }.getOrDefault(true)
 
     fun canPostNotifications(): Boolean = LiveNotificationPermissionHelper.canPostNotifications(context)
 
     fun currentLiveSpec(): LiveNotificationSpec? = LiveNotificationContentCalculator.compute(
         settings = notificationSettings,
         restTimer = _state.value,
-        restEndWallClockMs = currentChronometerTargetWallClockMs(),
+        restEndWallClockMs = fixedEndWallClockMs,
         activeWorkout = activeWorkoutState,
         testPill = testPillState,
         userDismissedCurrent = userDismissedCurrentNotification
@@ -411,11 +526,7 @@ class RestTimerController(
             return
         }
         if (canPostNotifications()) {
-            if (isTestPillPost) {
-                RestTimerService.startOrUpdate(context, reportTestDiagnostics = true)
-            } else {
-                RestTimerService.startOrUpdate(context, reportTestDiagnostics = false)
-            }
+            RestTimerService.startOrUpdate(context, reportTestDiagnostics = isTestPillPost)
         } else {
             RestTimerService.stop(context)
         }
@@ -425,25 +536,32 @@ class RestTimerController(
         timerJob?.cancel()
         timerJob = scope.launch {
             while (_state.value.isActive && !_state.value.isPaused) {
-                val now = elapsedRealtimeProvider()
-                val remaining = RestTimerClockMath.remainingSecondsFromEnd(endElapsedRealtimeMs, now)
-                if (remaining != _state.value.remainingSeconds) {
-                    _state.update { it.copy(remainingSeconds = remaining) }
-                    // Avoid 1-second notify() spam: rely on native chronometer and only re-post
-                    // on coarse ~5s ProgressStyle bucket transitions during rest countdown.
-                    if (remaining > 0) {
-                        val bucket = LiveNotificationContentCalculator.coarseProgressBucket(remaining)
-                        if (bucket != lastRestProgressBucket) {
-                            lastRestProgressBucket = bucket
+                val nowElapsed = elapsedRealtimeProvider()
+                val remainingMs = (endElapsedRealtimeMs - nowElapsed).coerceAtLeast(0L)
+                val remainingSec = RestTimerClockMath.remainingSecondsFromEnd(endElapsedRealtimeMs, nowElapsed)
+                val prevSec = _state.value.remainingSeconds
+                if (remainingSec != prevSec) {
+                    val totalMs = _state.value.totalDurationMs.coerceAtLeast(remainingMs)
+                    _state.update { it.copy(remainingSeconds = remainingSec, remainingMs = remainingMs) }
+                    if (remainingSec > 0) {
+                        val newPhaseColor = LiveNotificationContentCalculator.resolveRestPhaseColor(
+                            remainingMs = remainingMs,
+                            totalDurationMs = totalMs,
+                            isPaused = false
+                        )
+                        val colorCrossed = newPhaseColor != lastRestPhaseColor
+                        lastRestPhaseColor = newPhaseColor
+                        // Smooth 1-second ProgressStyle drain while screen is awake (or on color threshold crossing);
+                        // pause periodic posts while screen is asleep and re-sync on ACTION_SCREEN_ON.
+                        if (isScreenInteractive() || colorCrossed) {
                             refreshLiveNotification()
                         }
                     }
                 }
-                if (remaining <= 0) {
+                if (remainingSec <= 0) {
                     onTimerCompleted()
                     break
                 }
-                val remainingMs = (endElapsedRealtimeMs - now).coerceAtLeast(0L)
                 val nextTickDelay = minOf(250L, remainingMs).coerceAtLeast(50L)
                 delay(nextTickDelay)
             }
@@ -452,8 +570,15 @@ class RestTimerController(
 
     private fun onTimerCompleted() {
         val exerciseName = _state.value.exerciseName
-        lastRestProgressBucket = -1
-        _state.update { it.copy(isPaused = false, remainingSeconds = 0, finishedAlert = true) }
+        lastRestPhaseColor = 0
+        _state.update {
+            it.copy(
+                isPaused = false,
+                remainingSeconds = 0,
+                remainingMs = 0L,
+                finishedAlert = true
+            )
+        }
         // Seamless transition: if an active workout session is live, fall back to Active Workout Live Pill;
         // otherwise tear down the ongoing live pill completely.
         refreshLiveNotification()

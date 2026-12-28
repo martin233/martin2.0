@@ -4,6 +4,7 @@ import androidx.core.app.NotificationCompat
 import com.martin.fitness.ui.notifications.ActiveWorkoutLiveState
 import com.martin.fitness.ui.notifications.LiveNotificationAction
 import com.martin.fitness.ui.notifications.LiveNotificationContentCalculator
+import com.martin.fitness.ui.notifications.LiveNotificationIcon
 import com.martin.fitness.ui.notifications.LivePillMode
 import com.martin.fitness.ui.notifications.NotificationSettings
 import com.martin.fitness.ui.notifications.TestLivePillState
@@ -18,14 +19,17 @@ import org.junit.Test
 class LiveNotificationContentCalculatorTest {
 
     @Test
-    fun restingMode_takesPriorityOverActiveWorkout_andOmitsShortCriticalTextWhileTicking() {
+    fun restingMode_usesExerciseTitleWithoutPrefix_subText_targetText_andHighResProgress() {
         val rest = RestTimerState(
             isActive = true,
             isPaused = false,
-            remainingSeconds = 75,
-            totalSeconds = 150,
-            exerciseName = "Incline Chest Press",
-            nextSetLabel = "Set 2",
+            remainingSeconds = 90,
+            totalSeconds = 120,
+            remainingMs = 90_000L,
+            totalDurationMs = 120_000L,
+            exerciseName = "Incline Converging Chest Press 30°",
+            nextSetLabel = "Set 2/3",
+            nextSetTargetText = "Next: Set 2/3 · 80 kg × 8–10",
             dayTitle = "Monday · Push"
         )
         val workout = ActiveWorkoutLiveState(
@@ -34,7 +38,8 @@ class LiveNotificationContentCalculatorTest {
             startedAtEpochMs = 1_000_000L,
             completedWorkingSets = 4,
             totalWorkingSets = 18,
-            nextExerciseName = "Incline Chest Press"
+            nextExerciseName = "Incline Converging Chest Press 30°",
+            nextExerciseSetSummary = "Set 2/3"
         )
 
         val spec = LiveNotificationContentCalculator.compute(
@@ -47,14 +52,21 @@ class LiveNotificationContentCalculatorTest {
         assertNotNull(spec)
         spec!!
         assertEquals(LivePillMode.RESTING, spec.mode)
-        assertEquals("Rest · Incline Chest Press", spec.title)
-        assertEquals("Next: Set 2 · Monday · Push", spec.contentText)
-        assertEquals(50, spec.progressPercent)
+        assertEquals(LiveNotificationIcon.REST_STOPWATCH, spec.icon)
+        // > 50% remaining -> Emerald Green
+        assertEquals(LiveNotificationContentCalculator.COLOR_REST_GREEN, spec.accentColorArgb)
+        // Clean title without "Rest · " prefix
+        assertEquals("Incline Converging Chest Press 30°", spec.title)
+        assertEquals("Rest · Next: Set 2/3", spec.subText)
+        assertEquals("Next: Set 2/3 · 80 kg × 8–10", spec.contentText)
+        // High-resolution 0..1000 progress
+        assertEquals(1000, spec.progressMax)
+        assertEquals(750, spec.progressValue)
         assertTrue(spec.usesChronometer)
         assertTrue(spec.chronometerCountDown)
         assertTrue(spec.showWhen)
         assertEquals(2_000_000L, spec.whenEpochMs)
-        // Must omit shortCriticalText while chronometer is ticking so pill shows live countdown
+        // Omit shortCriticalText while chronometer ticks
         assertNull(spec.shortCriticalText)
         assertEquals(NotificationCompat.VISIBILITY_PUBLIC, spec.visibility)
         assertTrue(spec.ongoing)
@@ -67,14 +79,79 @@ class LiveNotificationContentCalculatorTest {
     }
 
     @Test
-    fun restingMode_whenPaused_disablesChronometerAndSetsPausedShortCriticalText() {
+    fun highResProgress_andPlus15sExpansionRecalibration() {
+        assertEquals(1000, LiveNotificationContentCalculator.computeHighResProgress(90_000L, 90_000L))
+        assertEquals(500, LiveNotificationContentCalculator.computeHighResProgress(45_000L, 90_000L))
+        assertEquals(11, LiveNotificationContentCalculator.computeHighResProgress(1_000L, 90_000L))
+        assertEquals(0, LiveNotificationContentCalculator.computeHighResProgress(0L, 90_000L))
+
+        // Simulating +15s when 85s remaining of a 90s rest -> new remaining = 100s, expanded total = 100s -> 1000,
+        // then 10s later (90s remaining of 100s) drains smoothly to 900 instead of pinning at 1000!
+        val expandedTotalMs = maxOf(90_000L, 100_000L)
+        assertEquals(1000, LiveNotificationContentCalculator.computeHighResProgress(100_000L, expandedTotalMs))
+        assertEquals(900, LiveNotificationContentCalculator.computeHighResProgress(90_000L, expandedTotalMs))
+    }
+
+    @Test
+    fun restPhaseColors_transitionGreenAmberRedAndPausedSlate() {
+        // Real 120s gym rest:
+        // > 50% (70s / 120s = 58%) -> Green
+        assertEquals(
+            LiveNotificationContentCalculator.COLOR_REST_GREEN,
+            LiveNotificationContentCalculator.resolveRestPhaseColor(70_000L, 120_000L, isPaused = false)
+        )
+        // 20%..50% (40s / 120s = 33%) -> Amber
+        assertEquals(
+            LiveNotificationContentCalculator.COLOR_REST_AMBER,
+            LiveNotificationContentCalculator.resolveRestPhaseColor(40_000L, 120_000L, isPaused = false)
+        )
+        // <= 20% (20s / 120s = 16.7%) -> Red
+        assertEquals(
+            LiveNotificationContentCalculator.COLOR_REST_RED,
+            LiveNotificationContentCalculator.resolveRestPhaseColor(20_000L, 120_000L, isPaused = false)
+        )
+        // <= 10s urgent rule on a 30s rest (9s / 30s = 30%, still <= 10s) -> Red
+        assertEquals(
+            LiveNotificationContentCalculator.COLOR_REST_RED,
+            LiveNotificationContentCalculator.resolveRestPhaseColor(9_000L, 30_000L, isPaused = false)
+        )
+        // Paused -> Muted Slate
+        assertEquals(
+            LiveNotificationContentCalculator.COLOR_REST_PAUSED_SLATE,
+            LiveNotificationContentCalculator.resolveRestPhaseColor(70_000L, 120_000L, isPaused = true)
+        )
+
+        // 15s Test Live Pill traffic-light demo: 15-8s Green, 7-4s Amber, 3-0s Red
+        assertEquals(
+            LiveNotificationContentCalculator.COLOR_REST_GREEN,
+            LiveNotificationContentCalculator.resolveRestPhaseColor(8_000L, 15_000L, isPaused = false)
+        )
+        assertEquals(
+            LiveNotificationContentCalculator.COLOR_REST_AMBER,
+            LiveNotificationContentCalculator.resolveRestPhaseColor(7_000L, 15_000L, isPaused = false)
+        )
+        assertEquals(
+            LiveNotificationContentCalculator.COLOR_REST_AMBER,
+            LiveNotificationContentCalculator.resolveRestPhaseColor(4_000L, 15_000L, isPaused = false)
+        )
+        assertEquals(
+            LiveNotificationContentCalculator.COLOR_REST_RED,
+            LiveNotificationContentCalculator.resolveRestPhaseColor(3_000L, 15_000L, isPaused = false)
+        )
+    }
+
+    @Test
+    fun restingMode_whenPaused_disablesChronometerAndSetsPausedSlateAndShortCriticalText() {
         val rest = RestTimerState(
             isActive = true,
             isPaused = true,
             remainingSeconds = 45,
             totalSeconds = 90,
+            remainingMs = 45_000L,
+            totalDurationMs = 90_000L,
             exerciseName = "Dual-Cable Fly",
-            nextSetLabel = "Set 3",
+            nextSetLabel = "Set 3/3",
+            nextSetTargetText = "Next: Set 3/3 · 25 kg × 10–12",
             dayTitle = "Monday · Push"
         )
 
@@ -88,24 +165,30 @@ class LiveNotificationContentCalculatorTest {
         assertNotNull(spec)
         spec!!
         assertEquals(LivePillMode.RESTING, spec.mode)
-        assertEquals("Rest Paused · Dual-Cable Fly", spec.title)
+        assertEquals(LiveNotificationIcon.REST_STOPWATCH, spec.icon)
+        assertEquals(LiveNotificationContentCalculator.COLOR_REST_PAUSED_SLATE, spec.accentColorArgb)
+        assertEquals("Dual-Cable Fly", spec.title)
+        assertEquals("Rest Paused · Next: Set 3/3", spec.subText)
         assertFalse(spec.usesChronometer)
         assertFalse(spec.showWhen)
         assertEquals("Paused", spec.shortCriticalText)
         assertEquals(NotificationCompat.VISIBILITY_PRIVATE, spec.visibility)
-        assertEquals(50, spec.progressPercent)
+        assertEquals(500, spec.progressValue)
         assertFalse(spec.colorized)
     }
 
     @Test
-    fun activeWorkoutMode_showsElapsedChronometerWithoutShortCriticalText_andTracksSetProgress() {
+    fun activeWorkoutMode_usesBlueDumbbell_subText_nextSet_andOpenFinishActions() {
         val workout = ActiveWorkoutLiveState(
             isActive = true,
             dayTitle = "Wednesday · Legs A",
+            weekNumber = 2,
+            dayOfWeek = 3,
             startedAtEpochMs = 5_000_000L,
             completedWorkingSets = 9,
             totalWorkingSets = 18,
-            nextExerciseName = "Hack Squat"
+            nextExerciseName = "Hack Squat",
+            nextExerciseSetSummary = "Set 2/3"
         )
 
         val spec = LiveNotificationContentCalculator.compute(
@@ -118,19 +201,50 @@ class LiveNotificationContentCalculatorTest {
         assertNotNull(spec)
         spec!!
         assertEquals(LivePillMode.ACTIVE_WORKOUT, spec.mode)
+        assertEquals(LiveNotificationIcon.WORKOUT_DUMBBELL, spec.icon)
+        assertEquals(LiveNotificationContentCalculator.COLOR_ACTIVE_WORKOUT_BLUE, spec.accentColorArgb)
         assertEquals("Wednesday · Legs A", spec.title)
-        assertEquals("9/18 sets · Next: Hack Squat", spec.contentText)
-        assertEquals(50, spec.progressPercent)
+        assertEquals("Live · 9/18 sets", spec.subText)
+        assertEquals("Next: Hack Squat (Set 2/3)", spec.contentText)
+        assertEquals(500, spec.progressValue)
         assertTrue(spec.usesChronometer)
         assertFalse(spec.chronometerCountDown)
         assertEquals(5_000_000L, spec.whenEpochMs)
         assertNull(spec.shortCriticalText)
-        assertEquals(listOf(LiveNotificationAction.OPEN), spec.actions)
+        assertEquals(2, spec.weekNumber)
+        assertEquals(3, spec.dayOfWeek)
+        assertEquals(listOf(LiveNotificationAction.OPEN, LiveNotificationAction.FINISH), spec.actions)
         assertFalse(spec.colorized)
     }
 
     @Test
-    fun testPillMode_takesHighestPriority_andUsesLiveCountdownWithoutShortCriticalText() {
+    fun activeWorkoutMode_whenAllSetsLogged_promptsTapFinish() {
+        val workout = ActiveWorkoutLiveState(
+            isActive = true,
+            dayTitle = "Monday · Push",
+            startedAtEpochMs = 5_000_000L,
+            completedWorkingSets = 18,
+            totalWorkingSets = 18,
+            nextExerciseName = null,
+            nextExerciseSetSummary = null
+        )
+
+        val spec = LiveNotificationContentCalculator.compute(
+            settings = NotificationSettings(),
+            restTimer = RestTimerState(),
+            restEndWallClockMs = 0L,
+            activeWorkout = workout
+        )
+
+        assertNotNull(spec)
+        spec!!
+        assertEquals("Live · 18/18 sets", spec.subText)
+        assertEquals("All 18/18 sets logged · Tap Finish", spec.contentText)
+        assertEquals(1000, spec.progressValue)
+    }
+
+    @Test
+    fun testPillMode_populatesRealisticPreviewAndTrafficLightColors() {
         val spec = LiveNotificationContentCalculator.compute(
             settings = NotificationSettings(liveWorkoutPillEnabled = false, liveRestTimerPillEnabled = false),
             restTimer = RestTimerState(),
@@ -138,9 +252,9 @@ class LiveNotificationContentCalculatorTest {
             activeWorkout = ActiveWorkoutLiveState(),
             testPill = TestLivePillState(
                 isActive = true,
-                endWallClockMs = 9_000_000L,
-                remainingSeconds = 12,
-                totalSeconds = 15
+                fixedEndWallClockMs = 9_000_000L,
+                remainingMs = 6_000L,
+                totalDurationMs = 15_000L
             ),
             userDismissedCurrent = true
         )
@@ -148,12 +262,19 @@ class LiveNotificationContentCalculatorTest {
         assertNotNull(spec)
         spec!!
         assertEquals(LivePillMode.TEST_PILL, spec.mode)
-        assertEquals("Test Live Pill · 15s", spec.title)
-        assertEquals(80, spec.progressPercent)
+        assertEquals(LiveNotificationIcon.REST_STOPWATCH, spec.icon)
+        assertEquals(LiveNotificationContentCalculator.COLOR_REST_AMBER, spec.accentColorArgb)
+        assertEquals("Incline Chest Press 30°", spec.title)
+        assertEquals("Rest · Preview", spec.subText)
+        assertEquals("Next: Set 2/3 · 80 kg × 8–10", spec.contentText)
+        assertEquals(400, spec.progressValue)
         assertTrue(spec.usesChronometer)
         assertTrue(spec.chronometerCountDown)
         assertNull(spec.shortCriticalText)
-        assertTrue(spec.requestPromotedOngoing)
+        assertEquals(
+            listOf(LiveNotificationAction.SUB_15S, LiveNotificationAction.ADD_15S, LiveNotificationAction.SKIP),
+            spec.actions
+        )
         assertFalse(spec.colorized)
     }
 
@@ -167,7 +288,6 @@ class LiveNotificationContentCalculatorTest {
             totalWorkingSets = 18
         )
 
-        // User dismissed -> suppressed
         assertNull(
             LiveNotificationContentCalculator.compute(
                 settings = NotificationSettings(),
@@ -178,7 +298,6 @@ class LiveNotificationContentCalculatorTest {
             )
         )
 
-        // Toggle disabled -> null
         assertNull(
             LiveNotificationContentCalculator.compute(
                 settings = NotificationSettings(liveWorkoutPillEnabled = false),
@@ -188,7 +307,6 @@ class LiveNotificationContentCalculatorTest {
             )
         )
 
-        // Neither rest nor workout active -> clean teardown
         assertNull(
             LiveNotificationContentCalculator.compute(
                 settings = NotificationSettings(),
@@ -197,15 +315,5 @@ class LiveNotificationContentCalculatorTest {
                 activeWorkout = ActiveWorkoutLiveState(isActive = false)
             )
         )
-    }
-
-    @Test
-    fun coarseProgressBucket_groupsFiveSecondIntervalsToAvoidOneSecondNotifySpam() {
-        assertEquals(0, LiveNotificationContentCalculator.coarseProgressBucket(0))
-        assertEquals(1, LiveNotificationContentCalculator.coarseProgressBucket(1))
-        assertEquals(1, LiveNotificationContentCalculator.coarseProgressBucket(5))
-        assertEquals(2, LiveNotificationContentCalculator.coarseProgressBucket(6))
-        assertEquals(2, LiveNotificationContentCalculator.coarseProgressBucket(10))
-        assertEquals(3, LiveNotificationContentCalculator.coarseProgressBucket(15))
     }
 }

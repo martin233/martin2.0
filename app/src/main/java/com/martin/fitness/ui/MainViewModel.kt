@@ -29,7 +29,7 @@ import javax.inject.Inject
 data class PendingFinishReviewRequest(
     val targetWeek: Int,
     val targetDayOfWeek: Int,
-    val suggestedDurationMinutes: Int,
+    val suggestedDurationMinutes: Int? = null,
     val fromInactivityReminder: Boolean = true
 )
 
@@ -64,12 +64,13 @@ class MainViewModel @Inject constructor(
     fun handleReminderFinishIntent(
         weekNumber: Int,
         dayOfWeek: Int,
-        suggestedDurationMinutes: Int
+        suggestedDurationMinutes: Int?,
+        fromInactivityReminder: Boolean = true
     ) {
         reminderScheduler.dismissReminderNotification()
         val safeWeek = weekNumber.coerceIn(1, 7)
         val safeDay = dayOfWeek.coerceIn(1, 7)
-        val safeSuggested = suggestedDurationMinutes.coerceIn(1, 240)
+        val safeSuggested = suggestedDurationMinutes?.coerceIn(1, 240)
         selectDayOverride(safeDay)
         viewModelScope.launch {
             val activeMeso = repository.observeActiveMesocycle().firstOrNull()
@@ -80,7 +81,7 @@ class MainViewModel @Inject constructor(
                 targetWeek = safeWeek,
                 targetDayOfWeek = safeDay,
                 suggestedDurationMinutes = safeSuggested,
-                fromInactivityReminder = true
+                fromInactivityReminder = fromInactivityReminder
             )
         }
     }

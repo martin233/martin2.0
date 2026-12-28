@@ -567,14 +567,21 @@ class TodayViewModel @Inject constructor(
                     } else {
                         val dayMeta = DefaultProgramSeed.dayMeta(state.selectedDayOfWeek)
                         val completedSets = state.exercises.sumOf { ex -> ex.sets.count { it.isCompleted } }
-                        val nextEx = state.exercises.firstOrNull { !it.isAllCompleted }?.displayName
+                        val nextExItem = state.exercises.firstOrNull { !it.isAllCompleted }
+                        val nextSetSummary = nextExItem?.let { ex ->
+                            val nextSetNum = ex.sets.firstOrNull { !it.isCompleted }?.setNumber
+                            if (nextSetNum != null) "Set $nextSetNum/${ex.effectiveSetCount}" else null
+                        }
                         ActiveWorkoutLiveState(
                             isActive = true,
                             dayTitle = "${dayMeta.fullDayName} · ${dayMeta.splitTitle}",
+                            weekNumber = state.activeWeek,
+                            dayOfWeek = state.selectedDayOfWeek,
                             startedAtEpochMs = session.startedAtEpochMs!!,
                             completedWorkingSets = completedSets,
                             totalWorkingSets = totalSets,
-                            nextExerciseName = nextEx
+                            nextExerciseName = nextExItem?.displayName,
+                            nextExerciseSetSummary = nextSetSummary
                         )
                     }
                 }
@@ -750,21 +757,46 @@ class TodayViewModel @Inject constructor(
                 if (restDuration > 0) {
                     val dayMeta = DefaultProgramSeed.dayMeta(state.selectedDayOfWeek)
                     val exUi = state.exercises.firstOrNull { it.exercise.id == exercise.id }
-                    val nextSetNum = exUi?.sets
+                    val nextRowSameEx = exUi?.sets
                         ?.firstOrNull { !it.isCompleted && it.setNumber != setNumber }
-                        ?.setNumber
-                    val nextSetLabel = if (nextSetNum != null) {
-                        "Set $nextSetNum"
+                    val targetExItem = if (nextRowSameEx != null) {
+                        exUi
                     } else {
-                        val nextExName = state.exercises
-                            .firstOrNull { it.exercise.id != exercise.id && !it.isAllCompleted }
-                            ?.displayName
-                        nextExName ?: "Next Exercise"
+                        state.exercises.firstOrNull { it.exercise.id != exercise.id && !it.isAllCompleted }
+                    }
+                    val targetRow = nextRowSameEx ?: targetExItem?.sets?.firstOrNull { !it.isCompleted }
+                    val targetTotalSets = targetExItem?.effectiveSetCount ?: exUi?.effectiveSetCount ?: exercise.setsCount
+                    val nextSetPos = if (targetRow != null && targetTotalSets > 0) {
+                        "Set ${targetRow.setNumber}/$targetTotalSets"
+                    } else {
+                        targetExItem?.displayName ?: "Next Set"
+                    }
+                    val targetWeight = targetRow?.weightKg?.takeIf { it > 0.0 }
+                        ?: targetRow?.ghostWeightKg?.takeIf { it > 0.0 }
+                        ?: (if (nextRowSameEx != null) weightKg?.takeIf { it > 0.0 } else null)
+                    val repTarget = targetRow?.targetRepRange
+                        ?.substringBefore(" ")
+                        ?.takeIf { it.isNotBlank() }
+                        ?: exercise.repRangeLabel.substringBefore(" ")
+                    val nextSetTargetText = buildString {
+                        append("Next: ")
+                        append(nextSetPos)
+                        if (targetWeight != null) {
+                            append(" · ")
+                            append(TrainingCalculators.formatWeight(targetWeight))
+                            append(" kg × ")
+                            append(repTarget)
+                        } else if (repTarget.isNotBlank()) {
+                            append(" · ")
+                            append(repTarget)
+                            append(" reps")
+                        }
                     }
                     restTimerController.start(
                         seconds = restDuration,
-                        exerciseName = exUi?.displayName ?: exercise.name,
-                        nextSetLabel = nextSetLabel,
+                        exerciseName = targetExItem?.displayName ?: exUi?.displayName ?: exercise.name,
+                        nextSetLabel = nextSetPos,
+                        nextSetTargetText = nextSetTargetText,
                         dayTitle = "${dayMeta.fullDayName} · ${dayMeta.splitTitle}"
                     )
                 }

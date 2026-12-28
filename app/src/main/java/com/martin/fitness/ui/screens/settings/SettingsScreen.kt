@@ -14,12 +14,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -69,6 +73,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -104,11 +109,11 @@ import com.martin.fitness.ui.theme.LocalAppStyle
 import com.martin.fitness.ui.theme.LocalIsDarkTheme
 import com.martin.fitness.ui.theme.LocalSemanticColors
 import com.martin.fitness.ui.theme.UiStyle
-import dev.irisui.content.IrisDivider
 import dev.irisui.core.IrisTheme
 import dev.irisui.effects.IrisHaptic
 import dev.irisui.navigation.IrisBackButton
 import dev.irisui.navigation.IrisLargeTitleScaffold
+import dev.irisui.navigation.IrisTopBarDefaults
 import dev.irisui.navigation.titleScrollOffset
 import java.time.LocalDate
 
@@ -654,7 +659,7 @@ fun SettingsScreen(
                             icon = Icons.Rounded.AutoAwesome,
                             iconTint = accent,
                             title = "App Version",
-                            subtitle = "v${BuildConfig.VERSION_NAME} · ${BuildConfig.GITHUB_REPO_OWNER}/${BuildConfig.GITHUB_REPO_NAME}",
+                            subtitle = "${BuildConfig.GITHUB_REPO_OWNER}/${BuildConfig.GITHUB_REPO_NAME}",
                             trailingBadgeText = statusText,
                             trailingBadgeBg = statusBg,
                             trailingBadgeFg = statusFg,
@@ -710,7 +715,7 @@ fun SettingsScreen(
 
                         SettingsGroupDivider()
 
-                        // Row 3: Expandable Advanced GitHub Token
+                        // Row 3: Expandable GitHub Token
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -723,14 +728,14 @@ fun SettingsScreen(
                                     withGlow = true,
                                     onClick = { tokenExpanded = !tokenExpanded }
                                 )
-                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            horizontalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
                             SettingsRowIcon(icon = Icons.Rounded.Key, tint = secondaryInk)
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Advanced: GitHub Token (Optional)",
+                                    text = "GitHub Token",
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.SemiBold,
                                     color = primaryInk,
@@ -739,7 +744,7 @@ fun SettingsScreen(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = if (state.githubToken.isNotBlank()) "PAT saved locally" else "Only required for private repositories",
+                                    text = if (state.githubToken.isNotBlank()) "PAT saved locally" else "Optional · private repo updates",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = secondaryInk,
                                     maxLines = 1,
@@ -921,7 +926,11 @@ fun SettingsScreen(
         }
     }
 
+    val navBottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val statusTopInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+
     if (style.isColorOsFluid) {
+        val pageBg = IrisTheme.colors.background
         IrisLargeTitleScaffold(
             title = "Settings",
             subtitle = "Live Alerts, Display & Mesocycle Data",
@@ -934,11 +943,46 @@ fun SettingsScreen(
             val merged = PaddingValues(
                 start = 16.dp,
                 end = 16.dp,
-                top = scaffoldPadding.calculateTopPadding(),
-                bottom = scaffoldPadding.calculateBottomPadding() + 24.dp
+                top = scaffoldPadding.calculateTopPadding() + 8.dp,
+                bottom = maxOf(scaffoldPadding.calculateBottomPadding(), navBottomInset) + 36.dp
             )
-            settingsListContent(merged) {
-                LargeTitle(horizontalPadding = 0.dp)
+            Box(modifier = Modifier.fillMaxSize()) {
+                settingsListContent(merged) {
+                    LargeTitle(horizontalPadding = 0.dp)
+                }
+
+                // Soft collapsed top-bar clearance scrim rendered strictly BEHIND IrisScaffold's
+                // topBar overlay so `← Settings` stays 100% responsive while scrolled rows fade cleanly.
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .height(statusTopInset + IrisTopBarDefaults.Height + 16.dp)
+                        .background(
+                            Brush.verticalGradient(
+                                0.0f to pageBg,
+                                0.72f to pageBg.copy(alpha = 0.92f),
+                                1.0f to Color.Transparent
+                            )
+                        )
+                )
+
+                // Soft bottom gesture-bar scrim so `Typography: OPPO Sans` never overlaps the pill
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(navBottomInset + 28.dp)
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    Color.Transparent,
+                                    pageBg.copy(alpha = 0.85f),
+                                    pageBg
+                                )
+                            )
+                        )
+                )
             }
         }
     } else {
@@ -949,7 +993,7 @@ fun SettingsScreen(
                 .navigationBarsPadding()
         ) {
             settingsListContent(
-                PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+                PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 36.dp),
                 null
             )
         }
@@ -1026,14 +1070,17 @@ private fun SettingsSectionHeader(
 
 @Composable
 private fun SettingsGroupDivider() {
-    if (LocalAppStyle.current.isColorOsFluid) {
-        IrisDivider(modifier = Modifier.padding(start = 60.dp, end = 14.dp))
+    val isDark = LocalIsDarkTheme.current
+    val hairlineColor = if (LocalAppStyle.current.isColorOsFluid) {
+        if (isDark) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.06f)
     } else {
-        HorizontalDivider(
-            modifier = Modifier.padding(start = 60.dp, end = 14.dp),
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
-        )
+        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
     }
+    HorizontalDivider(
+        modifier = Modifier.padding(start = 68.dp, end = 16.dp),
+        thickness = 0.6.dp,
+        color = hairlineColor
+    )
 }
 
 @Composable
@@ -1043,7 +1090,7 @@ private fun SettingsRowIcon(
 ) {
     Box(
         modifier = Modifier
-            .size(34.dp)
+            .size(36.dp)
             .clip(RoundedCornerShape(10.dp))
             .background(tint.copy(alpha = 0.14f)),
         contentAlignment = Alignment.Center
@@ -1100,9 +1147,9 @@ private fun SettingsActionRow(
                     Modifier
                 }
             )
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         SettingsRowIcon(icon = icon, tint = iconTint)
         Column(modifier = Modifier.weight(1f)) {
@@ -1157,9 +1204,9 @@ private fun SettingsToggleRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 11.dp),
+            .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         SettingsRowIcon(icon = icon, tint = iconTint)
         Column(modifier = Modifier.weight(1f)) {

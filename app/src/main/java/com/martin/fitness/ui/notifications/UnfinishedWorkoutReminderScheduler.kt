@@ -136,6 +136,7 @@ class UnfinishedWorkoutReminderScheduler(
         val finishIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
             putExtra(EXTRA_OPEN_FINISH_REVIEW, true)
+            putExtra(EXTRA_FROM_INACTIVITY_REMINDER, true)
             putExtra(EXTRA_SUGGESTED_DURATION_MIN, suggestedDurationMinutes)
             putExtra(EXTRA_REMINDER_DAY_OF_WEEK, dayOfWeek)
             putExtra(EXTRA_REMINDER_WEEK, weekNumber)
@@ -195,6 +196,7 @@ class UnfinishedWorkoutReminderScheduler(
 
         const val ACTION_STILL_TRAINING = "com.martin.fitness.reminder.STILL_TRAINING"
         const val EXTRA_OPEN_FINISH_REVIEW = "extra_open_finish_review"
+        const val EXTRA_FROM_INACTIVITY_REMINDER = "extra_from_inactivity_reminder"
         const val EXTRA_SUGGESTED_DURATION_MIN = "extra_suggested_duration_min"
         const val EXTRA_REMINDER_DAY_OF_WEEK = "extra_reminder_day_of_week"
         const val EXTRA_REMINDER_WEEK = "extra_reminder_week"

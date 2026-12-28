@@ -84,7 +84,15 @@ class MainActivity : ComponentActivity() {
     private fun handleLaunchIntent(intent: Intent?) {
         if (intent == null) return
         if (!intent.getBooleanExtra(UnfinishedWorkoutReminderScheduler.EXTRA_OPEN_FINISH_REVIEW, false)) return
-        val suggestedMin = intent.getIntExtra(UnfinishedWorkoutReminderScheduler.EXTRA_SUGGESTED_DURATION_MIN, 30)
+        val fromReminder = intent.getBooleanExtra(
+            UnfinishedWorkoutReminderScheduler.EXTRA_FROM_INACTIVITY_REMINDER,
+            true
+        )
+        val suggestedMin = if (fromReminder && intent.hasExtra(UnfinishedWorkoutReminderScheduler.EXTRA_SUGGESTED_DURATION_MIN)) {
+            intent.getIntExtra(UnfinishedWorkoutReminderScheduler.EXTRA_SUGGESTED_DURATION_MIN, 30)
+        } else {
+            null
+        }
         val day = intent.getIntExtra(
             UnfinishedWorkoutReminderScheduler.EXTRA_REMINDER_DAY_OF_WEEK,
             java.time.LocalDate.now().dayOfWeek.value
@@ -95,7 +103,8 @@ class MainActivity : ComponentActivity() {
         mainViewModel.handleReminderFinishIntent(
             weekNumber = week,
             dayOfWeek = day,
-            suggestedDurationMinutes = suggestedMin
+            suggestedDurationMinutes = suggestedMin,
+            fromInactivityReminder = fromReminder
         )
     }
 

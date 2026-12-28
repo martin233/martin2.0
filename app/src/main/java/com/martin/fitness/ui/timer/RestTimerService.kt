@@ -7,8 +7,10 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.Bundle
@@ -20,9 +22,11 @@ import androidx.core.content.ContextCompat
 import com.martin.fitness.MainActivity
 import com.martin.fitness.R
 import com.martin.fitness.ui.notifications.LiveNotificationAction
+import com.martin.fitness.ui.notifications.LiveNotificationIcon
 import com.martin.fitness.ui.notifications.LiveNotificationPermissionHelper
 import com.martin.fitness.ui.notifications.LiveNotificationSpec
 import com.martin.fitness.ui.notifications.LivePillMode
+import com.martin.fitness.ui.notifications.UnfinishedWorkoutReminderScheduler
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -39,6 +43,16 @@ class RestTimerService : Service() {
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var isInForeground = false
+    private var lastPostedSpec: LiveNotificationSpec? = null
+    private var isScreenOnReceiverRegistered = false
+
+    private val screenOnReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == Intent.ACTION_SCREEN_ON) {
+                restTimerController.onScreenTurnedOn()
+            }
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -46,10 +60,11 @@ class RestTimerService : Service() {
 
         serviceScope.launch {
             restTimerController.liveSpec.collect { spec ->
+                syncScreenOnReceiver(spec)
                 if (spec == null) {
                     stopForegroundAndSelf()
                 } else if (isInForeground) {
-                    updateOngoingNotification(spec)
+                    updateOngoingNotificationIfChanged(spec)
                 }
             }
         }
@@ -62,6 +77,7 @@ class RestTimerService : Service() {
             ACTION_SUB_15S -> {
                 restTimerController.adjust(-15)
                 val spec = restTimerController.currentLiveSpec()
+                syncScreenOnReceiver(spec)
                 if (spec != null) promoteOrUpdateForeground(spec) else stopForegroundAndSelf()
                 return START_NOT_STICKY
             }
@@ -69,6 +85,7 @@ class RestTimerService : Service() {
             ACTION_ADD_15S -> {
                 restTimerController.adjust(15)
                 val spec = restTimerController.currentLiveSpec()
+                syncScreenOnReceiver(spec)
                 if (spec != null) promoteOrUpdateForeground(spec) else stopForegroundAndSelf()
                 return START_NOT_STICKY
             }
@@ -76,6 +93,7 @@ class RestTimerService : Service() {
             ACTION_TOGGLE_PAUSE -> {
                 restTimerController.togglePause()
                 val spec = restTimerController.currentLiveSpec()
+                syncScreenOnReceiver(spec)
                 if (spec != null) promoteOrUpdateForeground(spec) else stopForegroundAndSelf()
                 return START_NOT_STICKY
             }
@@ -83,6 +101,7 @@ class RestTimerService : Service() {
             ACTION_SKIP -> {
                 restTimerController.onSkipActionFromNotification()
                 val spec = restTimerController.currentLiveSpec()
+                syncScreenOnReceiver(spec)
                 if (spec != null) promoteOrUpdateForeground(spec) else stopForegroundAndSelf()
                 return START_NOT_STICKY
             }
@@ -101,8 +120,9 @@ class RestTimerService : Service() {
             else -> {
                 val spec = restTimerController.currentLiveSpec()
                 val reportDiag = intent?.getBooleanExtra(EXTRA_REPORT_TEST_DIAGNOSTICS, false) == true
+                syncScreenOnReceiver(spec)
                 if (spec != null) {
-                    val notification = promoteOrUpdateForeground(spec)
+                    val notification = promoteOrUpdateForeground(spec, forcePost = reportDiag)
                     if (reportDiag && spec.mode == LivePillMode.TEST_PILL) {
                         val promotable = notification?.let {
                             LiveNotificationPermissionHelper.hasPromotableCharacteristics(it)
@@ -120,13 +140,55 @@ class RestTimerService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
+        unregisterScreenOnReceiverSafely()
         serviceScope.cancel()
         clearNotification()
         super.onDestroy()
     }
 
+    private fun syncScreenOnReceiver(spec: LiveNotificationSpec?) {
+        val needsScreenOnSync = spec != null &&
+            (spec.mode == LivePillMode.RESTING || spec.mode == LivePillMode.TEST_PILL) &&
+            spec.usesChronometer
+        if (needsScreenOnSync) {
+            registerScreenOnReceiverIfNeeded()
+        } else {
+            unregisterScreenOnReceiverSafely()
+        }
+    }
+
+    private fun registerScreenOnReceiverIfNeeded() {
+        if (isScreenOnReceiverRegistered) return
+        runCatching {
+            ContextCompat.registerReceiver(
+                this,
+                screenOnReceiver,
+                IntentFilter(Intent.ACTION_SCREEN_ON),
+                ContextCompat.RECEIVER_NOT_EXPORTED
+            )
+            isScreenOnReceiverRegistered = true
+        }
+    }
+
+    private fun unregisterScreenOnReceiverSafely() {
+        if (!isScreenOnReceiverRegistered) return
+        try {
+            unregisterReceiver(screenOnReceiver)
+        } catch (_: IllegalArgumentException) {
+            // Receiver was already unregistered by the system
+        } finally {
+            isScreenOnReceiverRegistered = false
+        }
+    }
+
     @SuppressLint("MissingPermission")
-    private fun promoteOrUpdateForeground(spec: LiveNotificationSpec): Notification? {
+    private fun promoteOrUpdateForeground(
+        spec: LiveNotificationSpec,
+        forcePost: Boolean = false
+    ): Notification? {
+        if (isInForeground && !forcePost && spec == lastPostedSpec) {
+            return null
+        }
         val notification = buildLiveNotification(this, spec)
         val foregroundType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
@@ -136,6 +198,7 @@ class RestTimerService : Service() {
         try {
             ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, foregroundType)
             isInForeground = true
+            lastPostedSpec = spec
         } catch (e: Throwable) {
             // Gracefully guard against ForegroundServiceStartNotAllowedException on Android 12+/16
             // and fall back directly to NotificationManagerCompat.notify() so the live pill still posts.
@@ -146,6 +209,7 @@ class RestTimerService : Service() {
                 if (restTimerController.canPostNotifications()) {
                     runCatching {
                         NotificationManagerCompat.from(this).notify(NOTIFICATION_ID, notification)
+                        lastPostedSpec = spec
                     }
                 }
             } else {
@@ -157,16 +221,20 @@ class RestTimerService : Service() {
     }
 
     @SuppressLint("MissingPermission")
-    private fun updateOngoingNotification(spec: LiveNotificationSpec) {
+    private fun updateOngoingNotificationIfChanged(spec: LiveNotificationSpec) {
         if (!restTimerController.canPostNotifications()) return
+        if (spec == lastPostedSpec) return
         val notification = buildLiveNotification(this, spec)
         runCatching {
             NotificationManagerCompat.from(this).notify(NOTIFICATION_ID, notification)
+            lastPostedSpec = spec
         }
     }
 
     private fun stopForegroundAndSelf() {
+        unregisterScreenOnReceiverSafely()
         isInForeground = false
+        lastPostedSpec = null
         runCatching {
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         }
@@ -209,6 +277,8 @@ class RestTimerService : Service() {
         private const val REQUEST_TOGGLE_PAUSE = 103
         private const val REQUEST_SUB_15S = 104
         private const val REQUEST_DISMISSED = 105
+        // Distinct requestCode so Android never reuses Open/contentIntent extras when tapping Finish
+        private const val REQUEST_FINISH_WORKOUT = 106
 
         fun ensureLiveChannel(context: Context) {
             val manager = context.getSystemService(NotificationManager::class.java) ?: return
@@ -246,12 +316,15 @@ class RestTimerService : Service() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
 
-            val progressStyle = NotificationCompat.ProgressStyle()
-                .setProgressSegments(listOf(NotificationCompat.ProgressStyle.Segment(spec.progressMax)))
-                .setProgress(spec.progressPercent.coerceIn(0, spec.progressMax))
+            val smallIconRes = when (spec.icon) {
+                LiveNotificationIcon.WORKOUT_DUMBBELL -> R.drawable.ic_stat_workout
+                LiveNotificationIcon.REST_STOPWATCH -> R.drawable.ic_stat_timer
+            }
 
             val builder = NotificationCompat.Builder(context, LIVE_CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_stat_timer)
+                .setSmallIcon(smallIconRes)
+                .setColor(spec.accentColorArgb)
+                // Never call setColorized(true): Android 16 promotion requires colorized = false
                 .setContentTitle(spec.title)
                 .setContentText(spec.contentText)
                 .setOngoing(spec.ongoing)
@@ -266,10 +339,28 @@ class RestTimerService : Service() {
                 .setCategory(NotificationCompat.CATEGORY_STOPWATCH)
                 .setVisibility(spec.visibility)
                 .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-                .setStyle(progressStyle)
                 .setContentIntent(contentPendingIntent)
                 .setDeleteIntent(deletePendingIntent)
                 .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+
+            if (!spec.subText.isNullOrBlank()) {
+                builder.setSubText(spec.subText)
+            }
+
+            // On API 36+, use ProgressStyle exclusively (do NOT also call builder.setProgress);
+            // fall back to standard builder.setProgress on API < 36.
+            val clampedProgress = spec.progressValue.coerceIn(0, spec.progressMax)
+            if (Build.VERSION.SDK_INT >= 36) {
+                val segment = NotificationCompat.ProgressStyle.Segment(spec.progressMax)
+                    .setColor(spec.accentColorArgb)
+                val progressStyle = NotificationCompat.ProgressStyle()
+                    .setProgressSegments(listOf(segment))
+                    .setProgress(clampedProgress)
+                    .setStyledByProgress(true)
+                builder.setStyle(progressStyle)
+            } else {
+                builder.setProgress(spec.progressMax, clampedProgress, false)
+            }
 
             if (spec.showWhen && spec.whenEpochMs > 0L) {
                 builder
@@ -321,6 +412,22 @@ class RestTimerService : Service() {
                     LiveNotificationAction.OPEN -> {
                         builder.addAction(0, "Open", contentPendingIntent)
                     }
+                    LiveNotificationAction.FINISH -> {
+                        val finishIntent = Intent(context, MainActivity::class.java).apply {
+                            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                            putExtra(UnfinishedWorkoutReminderScheduler.EXTRA_OPEN_FINISH_REVIEW, true)
+                            putExtra(UnfinishedWorkoutReminderScheduler.EXTRA_FROM_INACTIVITY_REMINDER, false)
+                            putExtra(UnfinishedWorkoutReminderScheduler.EXTRA_REMINDER_DAY_OF_WEEK, spec.dayOfWeek)
+                            putExtra(UnfinishedWorkoutReminderScheduler.EXTRA_REMINDER_WEEK, spec.weekNumber)
+                        }
+                        val finishPi = PendingIntent.getActivity(
+                            context,
+                            REQUEST_FINISH_WORKOUT,
+                            finishIntent,
+                            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                        )
+                        builder.addAction(0, "Finish", finishPi)
+                    }
                 }
             }
 
@@ -336,8 +443,6 @@ class RestTimerService : Service() {
             try {
                 ContextCompat.startForegroundService(context, intent)
             } catch (_: Throwable) {
-                // Fallback for background FGS restrictions (ForegroundServiceStartNotAllowedException):
-                // startService will fail in background too, so handle gracefully without crashing.
                 runCatching { context.startService(intent) }
             }
         }
