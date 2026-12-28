@@ -176,7 +176,19 @@ fun UpdateAvailableSheet(
                 }
             }
 
-            // Release Notes
+            // Release Notes (formatted Markdown -> AnnotatedString)
+            val rawNotes = release.changelog.ifBlank {
+                "Bug fixes, refinements, and performance improvements."
+            }
+            val headingColor = MaterialTheme.colorScheme.onSurface
+            val codeColor = MaterialTheme.colorScheme.primary
+            val formattedNotes = remember(rawNotes, headingColor, codeColor) {
+                formatReleaseNotesMarkdown(
+                    markdown = rawNotes,
+                    headingColor = headingColor,
+                    codeColor = codeColor
+                )
+            }
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -187,7 +199,7 @@ fun UpdateAvailableSheet(
                     .verticalScroll(rememberScrollState())
             ) {
                 Text(
-                    text = release.changelog.ifBlank { "Bug fixes, refinements, and performance improvements." },
+                    text = formattedNotes,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurface
                 )

@@ -1,7 +1,9 @@
 package com.martin.fitness
 
+import androidx.compose.ui.text.font.FontWeight
 import com.martin.fitness.data.update.GitHubReleaseParser
 import com.martin.fitness.data.update.VersionComparator
+import com.martin.fitness.ui.components.formatReleaseNotesMarkdown
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -99,5 +101,29 @@ class VersionComparatorTest {
         """.trimIndent()
 
         assertNull(GitHubReleaseParser.parseLatestApkRelease(noApkJson))
+    }
+
+    @Test
+    fun releaseNotesMarkdown_formatsHeadingsBulletsBoldAndStripsBackticks() {
+        val md = """
+            ## What's New
+            ### ColorOS Polish
+            - Fixed **collapsing header** gap in `TodayScreen`
+            - Updated [README.md](https://github.com/martin233/martin2.0)
+        """.trimIndent()
+
+        val formatted = formatReleaseNotesMarkdown(md)
+        val plain = formatted.text
+
+        assertTrue(plain.contains("What's New"))
+        assertTrue(plain.contains("ColorOS Polish"))
+        assertTrue(plain.contains("•  Fixed collapsing header gap in TodayScreen"))
+        assertTrue(plain.contains("•  Updated README.md"))
+        assertFalse(plain.contains("##"))
+        assertFalse(plain.contains("###"))
+        assertFalse(plain.contains("**"))
+        assertFalse(plain.contains("`"))
+        assertFalse(plain.contains("https://github.com"))
+        assertTrue(formatted.spanStyles.any { it.item.fontWeight == FontWeight.Bold })
     }
 }

@@ -3,6 +3,14 @@
 All notable changes to **Martin 2.0** (`com.martin.fitness`) are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.2] - 2026-12-28
+
+### Fixed & Polished
+- **Zero-Gap Collapsing Header (`COLOR_OS_FLUID`):** Switched the ColorOS shell in `MartinApp` to `Scaffold` live top-bar inset tracking (and reset header collapse offset cleanly on tab switches) so scrolling down collapses the large title smoothly in lockstep with zero blank whitespace gap above `Monday — Push`.
+- **Formatted Markdown Release Notes (`UpdateAvailableSheet`):** Added `formatReleaseNotesMarkdown(...)` (`AnnotatedString`) to render `##`/`###` subheadings in bold, `- ` lists as clean `•` bullets, `**bold**` spans, simplified Markdown links, and stripped inline backticks inside the in-app updater modal.
+- **Unified Top-Bar Buttons Across All 4 Tabs:** Standardized the circular white shadowed `W1` and monochrome palette buttons across `Today`, `Cardio & Plyo`, `PRs & Volume`, and `Plan & Cues` in `COLOR_OS_FLUID`, and removed the redundant inline `WeekWaveBanner` on `Cardio & Plyo` in `COLOR_OS_FLUID`.
+- Bumped version metadata to `versionCode = 4` and `versionName = "1.1.2"`.
+
 ## [1.1.1] - 2026-12-28
 
 ### Changed

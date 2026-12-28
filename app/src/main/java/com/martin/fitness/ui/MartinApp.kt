@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -27,6 +28,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,8 +38,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -113,141 +113,144 @@ fun MartinApp(
     val isFloatingBar = style.navBarStyle == NavBarStyle.FLOATING_PILL
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
 
+    LaunchedEffect(currentTab) {
+        scrollBehavior.state.heightOffset = 0f
+    }
+
     CompositionLocalProvider(LocalHazeState provides hazeState) {
         if (isColorOs) {
-            val density = LocalDensity.current
-            var headerHeightDp by remember { mutableStateOf(148.dp) }
             val collapsedFraction = scrollBehavior.state.collapsedFraction
             val headerBg = MaterialTheme.colorScheme.background
 
-            Box(
+            // Scaffold dynamically updates innerPadding.calculateTopPadding() on every scroll frame
+            // as LargeTopAppBar collapses -> zero blank whitespace gap, while full-bleed content
+            // still scrolls seamlessly behind both the frosted progressive-blur top bar and bottom dock.
+            Scaffold(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(headerBg)
-                    .nestedScroll(scrollBehavior.nestedScrollConnection)
-            ) {
-                // Full-bleed scrolling screens behind both minimal header and floating dock
-                CompositionLocalProvider(LocalTopOverlayPadding provides (headerHeightDp + 2.dp)) {
-                    NavHost(
-                        navController = navController,
-                        startDestination = MainTab.TODAY.route,
-                        modifier = Modifier.fillMaxSize()
-                    ) {
-                        composable(MainTab.TODAY.route) {
-                            TodayScreen(
-                                keepScreenAwake = themeSettings.keepScreenAwake,
-                                onOpenCardioTab = { navigateToTab(MainTab.CARDIO_PLYO) },
-                                onOpenWeekPicker = { showWeekSheet = true }
+                    .nestedScroll(scrollBehavior.nestedScrollConnection),
+                containerColor = headerBg,
+                contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                topBar = {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .hazeEffect(
+                                state = hazeState,
+                                style = HazeMaterials.ultraThin(headerBg)
+                            ) {
+                                progressive = HazeProgressive.verticalGradient(
+                                    startIntensity = 1f,
+                                    endIntensity = 0f
+                                )
+                            }
+                            .background(
+                                Brush.verticalGradient(
+                                    colors = listOf(
+                                        headerBg.copy(alpha = if (isDark) 0.78f else 0.86f),
+                                        headerBg.copy(alpha = if (isDark) 0.36f else 0.44f),
+                                        Color.Transparent
+                                    )
+                                )
                             )
-                        }
-                        composable(MainTab.CARDIO_PLYO.route) {
-                            CardioPlyoScreen()
-                        }
-                        composable(MainTab.PRS_VOLUME.route) {
-                            PrsVolumeScreen()
-                        }
-                        composable(MainTab.PLAN_CUES.route) {
-                            PlanCuesScreen()
-                        }
+                    ) {
+                        LargeTopAppBar(
+                            scrollBehavior = scrollBehavior,
+                            colors = TopAppBarDefaults.largeTopAppBarColors(
+                                containerColor = Color.Transparent,
+                                scrolledContainerColor = Color.Transparent,
+                                titleContentColor = MaterialTheme.colorScheme.onBackground
+                            ),
+                            title = {
+                                val titleFontSize = (30f - (10f * collapsedFraction)).sp
+                                Column(
+                                    modifier = Modifier.clickable { showWeekSheet = true }
+                                ) {
+                                    Text(
+                                        text = currentTab.label,
+                                        fontSize = titleFontSize,
+                                        lineHeight = (titleFontSize.value + 4f).sp,
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = (-0.5).sp,
+                                        maxLines = 1
+                                    )
+                                    if (collapsedFraction < 0.45f && currentTab != MainTab.TODAY) {
+                                        Text(
+                                            text = "Week $activeWeek of 7 · ${waveSpec.rirTarget}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            },
+                            actions = {
+                                // Unified across all 4 tabs: circular white shadowed W1 & monochrome palette buttons
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    modifier = Modifier.padding(end = 16.dp)
+                                ) {
+                                    ColorOsCircularIconButton(
+                                        onClick = { showWeekSheet = true }
+                                    ) {
+                                        Text(
+                                            text = "W$activeWeek",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                    ColorOsCircularIconButton(
+                                        onClick = { showThemeSheet = true }
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Palette,
+                                            contentDescription = "Appearance",
+                                            tint = MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        )
                     }
                 }
-
-                // Minimal OPPO System-App Collapsing Large Header (no eyebrow text, circular white buttons)
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .align(Alignment.TopCenter)
-                        .onSizeChanged { size ->
-                            val measured = with(density) { size.height.toDp() }
-                            if (collapsedFraction < 0.05f && measured > 80.dp) {
-                                headerHeightDp = measured
-                            }
-                        }
-                        .hazeEffect(
-                            state = hazeState,
-                            style = HazeMaterials.ultraThin(headerBg)
+            ) { innerPadding ->
+                Box(modifier = Modifier.fillMaxSize()) {
+                    CompositionLocalProvider(
+                        LocalTopOverlayPadding provides (innerPadding.calculateTopPadding() + 4.dp)
+                    ) {
+                        NavHost(
+                            navController = navController,
+                            startDestination = MainTab.TODAY.route,
+                            modifier = Modifier.fillMaxSize()
                         ) {
-                            progressive = HazeProgressive.verticalGradient(
-                                startIntensity = 1f,
-                                endIntensity = 0f
-                            )
-                        }
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(
-                                    headerBg.copy(alpha = if (isDark) 0.78f else 0.86f),
-                                    headerBg.copy(alpha = if (isDark) 0.36f else 0.44f),
-                                    Color.Transparent
+                            composable(MainTab.TODAY.route) {
+                                TodayScreen(
+                                    keepScreenAwake = themeSettings.keepScreenAwake,
+                                    onOpenCardioTab = { navigateToTab(MainTab.CARDIO_PLYO) },
+                                    onOpenWeekPicker = { showWeekSheet = true }
                                 )
-                            )
-                        )
-                ) {
-                    LargeTopAppBar(
-                        scrollBehavior = scrollBehavior,
-                        colors = TopAppBarDefaults.largeTopAppBarColors(
-                            containerColor = Color.Transparent,
-                            scrolledContainerColor = Color.Transparent,
-                            titleContentColor = MaterialTheme.colorScheme.onBackground
-                        ),
-                        title = {
-                            val titleFontSize = (30f - (10f * collapsedFraction)).sp
-                            Column(
-                                modifier = Modifier.clickable { showWeekSheet = true }
-                            ) {
-                                Text(
-                                    text = currentTab.label,
-                                    fontSize = titleFontSize,
-                                    lineHeight = (titleFontSize.value + 4f).sp,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = (-0.5).sp,
-                                    maxLines = 1
-                                )
-                                if (collapsedFraction < 0.45f && currentTab != MainTab.TODAY) {
-                                    Text(
-                                        text = "Week $activeWeek of 7 · ${waveSpec.rirTarget}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
                             }
-                        },
-                        actions = {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                modifier = Modifier.padding(end = 16.dp)
-                            ) {
-                                ColorOsCircularIconButton(
-                                    onClick = { showWeekSheet = true }
-                                ) {
-                                    Text(
-                                        text = "W$activeWeek",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
-                                ColorOsCircularIconButton(
-                                    onClick = { showThemeSheet = true }
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Palette,
-                                        contentDescription = "Appearance",
-                                        tint = MaterialTheme.colorScheme.onSurface,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
+                            composable(MainTab.CARDIO_PLYO.route) {
+                                CardioPlyoScreen()
+                            }
+                            composable(MainTab.PRS_VOLUME.route) {
+                                PrsVolumeScreen()
+                            }
+                            composable(MainTab.PLAN_CUES.route) {
+                                PlanCuesScreen()
                             }
                         }
+                    }
+
+                    // Native ColorOS Floating Bottom Dock + Progressive Scrim
+                    AdaptiveBottomBar(
+                        currentTab = currentTab,
+                        onSelectTab = navigateToTab,
+                        modifier = Modifier.align(Alignment.BottomCenter)
                     )
                 }
-
-                // Native ColorOS Floating Bottom Dock + Progressive Scrim
-                AdaptiveBottomBar(
-                    currentTab = currentTab,
-                    onSelectTab = navigateToTab,
-                    modifier = Modifier.align(Alignment.BottomCenter)
-                )
             }
         } else {
             // MATERIAL_YOU and STEALTH_GYM remain untouched

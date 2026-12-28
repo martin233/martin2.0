@@ -93,11 +93,13 @@ fun CardioPlyoScreen(
         ),
         verticalArrangement = Arrangement.spacedBy(style.sectionSpacing)
     ) {
-        item(key = "cardio_week_banner") {
-            WeekWaveBanner(
-                activeWeek = state.activeWeek,
-                onSelectWeek = viewModel::selectWeek
-            )
+        if (!style.isColorOsFluid) {
+            item(key = "cardio_week_banner") {
+                WeekWaveBanner(
+                    activeWeek = state.activeWeek,
+                    onSelectWeek = viewModel::selectWeek
+                )
+            }
         }
 
         items(state.entries, key = { it.id }) { entry ->
