@@ -48,7 +48,10 @@ sealed interface DownloadState {
         val release: AppUpdateRelease,
         val apkFile: File
     ) : DownloadState
-    data class Error(val message: String) : DownloadState
+    data class Error(
+        val message: String,
+        val release: AppUpdateRelease? = null
+    ) : DownloadState
 }
 
 object GitHubReleaseParser {

@@ -305,7 +305,8 @@ fun MartinApp(
 
     val showUpdateSheet = updateDownloadState is DownloadState.Available ||
         updateDownloadState is DownloadState.Downloading ||
-        updateDownloadState is DownloadState.ReadyToInstall
+        updateDownloadState is DownloadState.ReadyToInstall ||
+        (updateDownloadState is DownloadState.Error && updateDownloadState.release != null)
 
     UpdateAvailableSheet(
         visible = showUpdateSheet,

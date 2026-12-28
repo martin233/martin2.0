@@ -2,7 +2,6 @@ package com.martin.fitness.ui.screens.cardio
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,7 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -41,6 +39,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -65,7 +64,6 @@ import com.martin.fitness.ui.theme.LocalAppStyle
 import com.martin.fitness.ui.theme.LocalSemanticColors
 import dev.irisui.core.IrisTheme
 import dev.irisui.effects.IrisHaptic
-import dev.irisui.navigation.IrisChip
 
 @Composable
 fun CardioPlyoScreen(
@@ -188,7 +186,7 @@ private fun SprintsLogCard(
         if (wave.skipSprints) {
             Spacer(Modifier.height(8.dp))
             SemanticBadge(
-                text = "Week $activeWeek (${wave.phaseTitle}): Skip sprints per mesocycle wave",
+                text = "W$activeWeek ${wave.phaseTitle} · Skip sprints",
                 containerColor = semantics.topSetAmberContainer,
                 contentColor = semantics.topSetAmberOnContainer
             )
@@ -245,15 +243,28 @@ private fun PlyoPrimerLogCard(
     onUpdate: (CardioPlyoLogEntity) -> Unit
 ) {
     val semantics = LocalSemanticColors.current
+    val style = LocalAppStyle.current
     val haptics = LocalHapticFeedback.current
     val wave = TrainingCalculators.weekWaveSpec(activeWeek)
-    val template = DefaultProgramSeed.cardioTemplates.firstOrNull {
-        it.sessionType == CardioSessionType.PLYO_PRIMER
-    }
     val contacts = TrainingCalculators.evaluatePlyoContacts(entry.plyoSets, entry.plyoReps)
 
+    val isDepthMode = entry.modality == PLYO_MODE_DEPTH_BOX ||
+        (entry.modality != PLYO_MODE_BOX_JUMP && (entry.dropHeightCm ?: 0) > 0)
+    val modeOptions = listOf(PLYO_MODE_BOX_JUMP, PLYO_MODE_DEPTH_BOX)
+    val modeIndex = if (isDepthMode) 1 else 0
+
+    val landingFeelOptions = listOf("Crisp", "Sloppy", "Stop / Sore")
+    val landingFeelIndex = when {
+        entry.landingSymmetry == LandingSymmetry.TA_DAM_STOP ||
+            entry.tendonStatus == TendonStatus.SORE_STOP -> 2
+        entry.landingSymmetry == LandingSymmetry.SLIGHT_DRIFT ||
+            entry.tendonStatus == TendonStatus.MILD_STIFFNESS -> 1
+        else -> 0
+    }
+    val isStopSelected = landingFeelIndex == 2
+
     var dropText by remember(entry.id, entry.dropHeightCm) {
-        mutableStateOf(entry.dropHeightCm?.toString() ?: "")
+        mutableStateOf(entry.dropHeightCm?.takeIf { it > 0 }?.toString() ?: "")
     }
     var boxText by remember(entry.id, entry.targetBoxCm) {
         mutableStateOf(entry.targetBoxCm?.toString() ?: "")
@@ -266,15 +277,16 @@ private fun PlyoPrimerLogCard(
     }
 
     MartinCard(
-        borderColor = if (entry.landingSymmetry == LandingSymmetry.TA_DAM_STOP) {
+        borderColor = if (isStopSelected) {
             semantics.sprintRose
         } else {
             semantics.plyoViolet.copy(alpha = 0.7f)
         }
     ) {
+        // Compact Header
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Row(
@@ -283,16 +295,21 @@ private fun PlyoPrimerLogCard(
                 modifier = Modifier.weight(1f)
             ) {
                 Icon(Icons.Rounded.Bolt, contentDescription = null, tint = semantics.plyoViolet)
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Wednesday — Block A Plyo Primer",
+                        text = "Wednesday · Plyo Primer",
                         style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = template?.protocol.orEmpty(),
+                        text = "Standing Box Jump or Depth→Box · max 20 contacts",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -305,67 +322,62 @@ private fun PlyoPrimerLogCard(
         if (wave.skipPlyo) {
             Spacer(Modifier.height(8.dp))
             SemanticBadge(
-                text = "Week $activeWeek (${wave.phaseTitle}): Skip shock plyometrics",
+                text = "W$activeWeek ${wave.phaseTitle} · Skip plyos",
                 containerColor = semantics.topSetAmberContainer,
                 contentColor = semantics.topSetAmberOnContainer
             )
         } else if (wave.optionalReducedPlyo) {
             Spacer(Modifier.height(8.dp))
             SemanticBadge(
-                text = "Week 6 Peak: Optional 2×3 crisp primer only",
+                text = "W6 Peak · Optional 2×3 crisp primer",
                 containerColor = semantics.plyoVioletContainer,
                 contentColor = semantics.plyoVioletOnContainer
             )
         }
 
-        // Prominent Red STOP Banner for ta-dam STOP
-        if (entry.landingSymmetry == LandingSymmetry.TA_DAM_STOP) {
-            Spacer(Modifier.height(10.dp))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(semantics.sprintRose)
-                    .padding(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Warning,
-                    contentDescription = "Stop Plyo",
-                    tint = Color.White,
-                    modifier = Modifier.size(26.dp)
-                )
-                Column {
-                    Text(
-                        text = "TERMINATE PLYO BLOCK IMMEDIATELY",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = Color.White,
-                        fontWeight = FontWeight.ExtraBold
+        // Mode Switch: Box Jump vs Depth → Box
+        Spacer(Modifier.height(10.dp))
+        AdaptiveSegmentedTabs(
+            options = modeOptions,
+            selectedIndex = modeIndex,
+            onSelectedChange = { idx ->
+                val depth = idx == 1
+                if (depth) {
+                    onUpdate(
+                        entry.copy(
+                            modality = PLYO_MODE_DEPTH_BOX,
+                            dropHeightCm = entry.dropHeightCm?.takeIf { it > 0 }
+                        )
                     )
-                    Text(
-                        text = "Asymmetric \"ta-dam\" double-landing detected. Stop jumping now to protect tendons & CNS, then proceed directly to Seated Leg Curl.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color.White.copy(alpha = 0.95f)
+                } else {
+                    dropText = ""
+                    onUpdate(
+                        entry.copy(
+                            modality = PLYO_MODE_BOX_JUMP,
+                            dropHeightCm = 0
+                        )
                     )
                 }
             }
-        }
+        )
 
+        // Clean Numeric Pills (3 in Box Jump mode, 4 in Depth → Box mode)
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            LabeledPillField(
-                label = "Drop cm",
-                value = dropText,
-                onValueChange = { raw ->
-                    val clean = raw.filter { it.isDigit() }
-                    dropText = clean
-                    onUpdate(entry.copy(dropHeightCm = clean.toIntOrNull()))
-                },
-                placeholder = "cm",
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                modifier = Modifier.weight(1f)
-            )
+            if (isDepthMode) {
+                LabeledPillField(
+                    label = "Drop cm",
+                    value = dropText,
+                    onValueChange = { raw ->
+                        val clean = raw.filter { it.isDigit() }
+                        dropText = clean
+                        onUpdate(entry.copy(modality = PLYO_MODE_DEPTH_BOX, dropHeightCm = clean.toIntOrNull()))
+                    },
+                    placeholder = "cm",
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.weight(1f)
+                )
+            }
             LabeledPillField(
                 label = "Box cm",
                 value = boxText,
@@ -388,7 +400,7 @@ private fun PlyoPrimerLogCard(
                 },
                 placeholder = "0",
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                modifier = Modifier.weight(0.8f)
+                modifier = Modifier.weight(0.85f)
             )
             LabeledPillField(
                 label = "Reps",
@@ -400,96 +412,111 @@ private fun PlyoPrimerLogCard(
                 },
                 placeholder = "0",
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                modifier = Modifier.weight(0.8f)
+                modifier = Modifier.weight(0.85f)
             )
         }
 
-        // Foot-contact counter & >20 amber / >25 red warning
+        // Compact inline Foot-Contacts status pill
         Spacer(Modifier.height(10.dp))
-        val (contactBg, contactFg) = when (contacts.status) {
-            PlyoContactStatus.DANGER_RED -> semantics.sprintRoseContainer to semantics.sprintRoseOnContainer
-            PlyoContactStatus.WARNING_AMBER -> semantics.topSetAmberContainer to semantics.topSetAmberOnContainer
-            PlyoContactStatus.SAFE -> semantics.optimalGreenContainer to semantics.optimalGreenOnContainer
-        }
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(10.dp))
-                .background(contactBg)
-                .padding(horizontal = 12.dp, vertical = 8.dp)
-        ) {
-            Text(
-                text = "Foot Contacts: ${contacts.totalContacts} / 20 target cap",
-                style = MaterialTheme.typography.labelLarge,
-                color = contactFg
+        val (contactBg, contactFg, contactDot) = when (contacts.status) {
+            PlyoContactStatus.DANGER_RED -> Triple(
+                semantics.sprintRoseContainer,
+                semantics.sprintRoseOnContainer,
+                semantics.sprintRose
             )
-            if (contacts.warningMessage != null) {
+            PlyoContactStatus.WARNING_AMBER -> Triple(
+                semantics.topSetAmberContainer,
+                semantics.topSetAmberOnContainer,
+                semantics.topSetAmber
+            )
+            PlyoContactStatus.SAFE -> Triple(
+                semantics.optimalGreenContainer,
+                semantics.optimalGreenOnContainer,
+                semantics.optimalGreen
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            SemanticBadge(
+                text = "${contacts.totalContacts} / 20 contacts",
+                containerColor = contactBg,
+                contentColor = contactFg,
+                leadingDotColor = contactDot
+            )
+            if (contacts.status != PlyoContactStatus.SAFE) {
                 Text(
-                    text = contacts.warningMessage,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = contactFg
+                    text = if (contacts.status == PlyoContactStatus.DANGER_RED) "Cap exceeded" else "Above 20 cap",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = contactDot,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
 
-        // Landing Symmetry selector
+        // Single clean Landing & Feel status row
         Spacer(Modifier.height(12.dp))
         Text(
-            text = "Landing Symmetry Audit",
+            text = "Landing & Feel",
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurface
         )
         Spacer(Modifier.height(6.dp))
         AdaptiveSegmentedTabs(
-            options = LandingSymmetry.entries.map { it.displayName },
-            selectedIndex = LandingSymmetry.entries.indexOf(entry.landingSymmetry).coerceAtLeast(0),
+            options = landingFeelOptions,
+            selectedIndex = landingFeelIndex,
             onSelectedChange = { idx ->
-                val symmetry = LandingSymmetry.entries.getOrNull(idx) ?: return@AdaptiveSegmentedTabs
+                val (symmetry, tendon) = when (idx) {
+                    2 -> LandingSymmetry.TA_DAM_STOP to TendonStatus.SORE_STOP
+                    1 -> LandingSymmetry.SLIGHT_DRIFT to TendonStatus.MILD_STIFFNESS
+                    else -> LandingSymmetry.CRISP_BUM to TendonStatus.FRESH
+                }
                 haptics.performHapticFeedback(
-                    if (symmetry == LandingSymmetry.TA_DAM_STOP) {
-                        HapticFeedbackType.LongPress
-                    } else {
-                        HapticFeedbackType.TextHandleMove
-                    }
+                    if (idx == 2) HapticFeedbackType.LongPress else HapticFeedbackType.TextHandleMove
                 )
-                onUpdate(entry.copy(landingSymmetry = symmetry))
+                onUpdate(entry.copy(landingSymmetry = symmetry, tendonStatus = tendon))
             }
         )
 
-        // Tendon status selector
-        Spacer(Modifier.height(12.dp))
-        Text(
-            text = "Achilles & Patellar Tendon Status",
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-        Spacer(Modifier.height(6.dp))
-        val isIris = LocalAppStyle.current.isColorOsFluid
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            TendonStatus.entries.forEach { tendon ->
-                val isSelected = entry.tendonStatus == tendon
-                if (isIris) {
-                    IrisChip(
-                        text = tendon.displayName,
-                        selected = isSelected,
-                        onClick = { onUpdate(entry.copy(tendonStatus = tendon)) }
-                    )
-                } else {
-                    SoftPillChoice(
-                        label = tendon.displayName,
-                        selected = isSelected,
-                        onClick = { onUpdate(entry.copy(tendonStatus = tendon)) }
-                    )
-                }
+        // Compact 1-line warning pill only when Stop / Sore is active
+        if (isStopSelected) {
+            Spacer(Modifier.height(10.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(if (style.isColorOsFluid) IrisTheme.shapes.pill else RoundedCornerShape(12.dp))
+                    .background(semantics.sprintRose)
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Warning,
+                    contentDescription = "Stop Plyo",
+                    tint = Color.White,
+                    modifier = Modifier.size(16.dp)
+                )
+                Text(
+                    text = "Stop jumping — move to Seated Leg Curl",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color.White,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
     }
 }
+
+private const val PLYO_MODE_BOX_JUMP = "Box Jump"
+private const val PLYO_MODE_DEPTH_BOX = "Depth → Box"
 
 @Composable
 private fun Zone2LogCard(

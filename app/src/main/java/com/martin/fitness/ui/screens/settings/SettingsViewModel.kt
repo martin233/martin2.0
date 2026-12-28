@@ -147,6 +147,7 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun checkForUpdates() {
+        statusMessageFlow.value = null
         viewModelScope.launch {
             appUpdater.checkForUpdates(silent = false)
         }

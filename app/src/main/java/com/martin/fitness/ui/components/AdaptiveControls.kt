@@ -24,6 +24,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SegmentedButton
@@ -34,6 +35,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -318,33 +320,40 @@ fun AdaptiveBottomSheet(
     content: @Composable ColumnScope.() -> Unit
 ) {
     if (LocalAppStyle.current.isColorOsFluid) {
-        val isDark = LocalIsDarkTheme.current
+        val sheetInk = IrisTheme.colors.content
+        // Do NOT attach colorOsContour to IrisBottomSheet's outer modifier: IrisBottomSheet applies
+        // statusBarsPadding() + 24.dp top padding + translationY AFTER modifier, so an outer contour
+        // floats above the drag handle. IrisBottomSheet already renders ColorOS's native glass rim
+        // directly on the inner animated sheet surface.
         IrisBottomSheet(
             visible = visible,
             onDismissRequest = onDismissRequest,
-            modifier = modifier.colorOsContour(
-                shape = IrisTheme.shapes.sheet,
-                style = ColorOsContourStyle.SHEET_TOP_EDGE,
-                isDark = isDark
-            ),
+            modifier = modifier,
             fullHeight = fullHeight,
-            showHandle = showHandle,
-            content = content
-        )
+            showHandle = showHandle
+        ) {
+            CompositionLocalProvider(LocalContentColor provides sheetInk) {
+                content()
+            }
+        }
     } else if (visible) {
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        val sheetInk = MaterialTheme.colorScheme.onSurface
         ModalBottomSheet(
             onDismissRequest = onDismissRequest,
             sheetState = sheetState,
             shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            contentColor = sheetInk
         ) {
-            Column(
-                modifier = modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding(),
-                content = content
-            )
+            CompositionLocalProvider(LocalContentColor provides sheetInk) {
+                Column(
+                    modifier = modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding(),
+                    content = content
+                )
+            }
         }
     }
 }

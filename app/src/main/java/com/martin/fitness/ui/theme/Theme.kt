@@ -274,16 +274,19 @@ fun MartinTheme(
             val irisColors = irisColorsFor(isDark = isDark, amoledBlack = settings.amoledBlack)
             val oppoTypography = remember { martinTypographyFor(OppoSansFontFamily) }
             val irisTypography = remember { IrisTypography().withFontFamily(OppoSansFontFamily) }
-            IrisApp(
-                darkTheme = isDark,
-                colors = irisColors,
-                typography = irisTypography
+            // Wrap MaterialTheme + LocalContentColor OUTSIDE IrisApp so IrisPopupHost / OverlayHostLayer
+            // (all IrisBottomSheet & IrisDialog overlays) inherit dark/AMOLED colorScheme, OPPO Sans
+            // typography, and high-contrast LocalContentColor instead of M3 light defaults.
+            MaterialTheme(
+                colorScheme = colorScheme,
+                typography = oppoTypography
             ) {
-                MaterialTheme(
-                    colorScheme = colorScheme,
-                    typography = oppoTypography
-                ) {
-                    CompositionLocalProvider(LocalContentColor provides colorScheme.onSurface) {
+                CompositionLocalProvider(LocalContentColor provides colorScheme.onSurface) {
+                    IrisApp(
+                        darkTheme = isDark,
+                        colors = irisColors,
+                        typography = irisTypography
+                    ) {
                         content()
                     }
                 }

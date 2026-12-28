@@ -9,7 +9,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
@@ -117,100 +116,107 @@ class AppUpdater(
     }
 
     suspend fun downloadUpdate(release: AppUpdateRelease) = withContext(Dispatchers.IO) {
-        operationMutex.withLock {
-            try {
-                val token = updatePreferences.settingsFlow.first().githubToken.trim()
-                val updatesDir = File(context.cacheDir, "updates").apply { mkdirs() }
+        // Prevent duplicate queued downloads if user taps while a check or download is active
+        if (!operationMutex.tryLock()) return@withContext
+        try {
+            val token = updatePreferences.settingsFlow.first().githubToken.trim()
+            val updatesDir = File(context.cacheDir, "updates").apply { mkdirs() }
 
-                // Clean up any old cached APKs before downloading
-                updatesDir.listFiles()?.forEach { old ->
-                    runCatching { old.delete() }
-                }
-
-                val targetApk = File(updatesDir, "martin2-update.apk")
-                val tempApk = File(updatesDir, "martin2-update.apk.part")
-
-                val initialUrl = if (token.isNotEmpty()) {
-                    "https://api.github.com/repos/$repoOwner/$repoName/releases/assets/${release.assetId}"
-                } else {
-                    release.browserDownloadUrl
-                }
-                val initialHost = URL(initialUrl).host
-
-                _downloadState.value = DownloadState.Downloading(
-                    release = release,
-                    progress = 0f,
-                    bytesDownloaded = 0L,
-                    totalBytes = release.assetSizeBytes
-                )
-
-                val connection = openFollowingRedirectsSafely(
-                    initialUrl = initialUrl,
-                    initialHost = initialHost,
-                    token = token
-                )
-
-                try {
-                    val status = connection.responseCode
-                    if (status !in 200..299) {
-                        _downloadState.value = DownloadState.Error("APK download failed (HTTP $status).")
-                        return@withLock
-                    }
-
-                    val contentLength = connection.contentLengthLong.takeIf { it > 0L }
-                        ?: release.assetSizeBytes
-                    var downloaded = 0L
-                    var lastEmitMs = 0L
-
-                    connection.inputStream.use { input ->
-                        FileOutputStream(tempApk).use { output ->
-                            val buffer = ByteArray(16 * 1024)
-                            while (true) {
-                                val read = input.read(buffer)
-                                if (read == -1) break
-                                output.write(buffer, 0, read)
-                                downloaded += read
-                                val now = System.currentTimeMillis()
-                                if (now - lastEmitMs >= 80L || (contentLength > 0L && downloaded >= contentLength)) {
-                                    lastEmitMs = now
-                                    val progress = if (contentLength > 0L) {
-                                        (downloaded.toFloat() / contentLength.toFloat()).coerceIn(0f, 1f)
-                                    } else {
-                                        0f
-                                    }
-                                    _downloadState.value = DownloadState.Downloading(
-                                        release = release,
-                                        progress = progress,
-                                        bytesDownloaded = downloaded,
-                                        totalBytes = contentLength
-                                    )
-                                }
-                            }
-                            output.flush()
-                        }
-                    }
-
-                    if (!tempApk.renameTo(targetApk)) {
-                        tempApk.copyTo(targetApk, overwrite = true)
-                        tempApk.delete()
-                    }
-
-                    _downloadState.value = DownloadState.ReadyToInstall(
-                        release = release,
-                        apkFile = targetApk
-                    )
-                } finally {
-                    connection.disconnect()
-                }
-            } catch (e: IOException) {
-                _downloadState.value = DownloadState.Error(
-                    "Download interrupted: ${e.message ?: "network error"}"
-                )
-            } catch (e: Exception) {
-                _downloadState.value = DownloadState.Error(
-                    e.message ?: "Failed to download update APK."
-                )
+            // Clean up any old cached APKs before downloading
+            updatesDir.listFiles()?.forEach { old ->
+                runCatching { old.delete() }
             }
+
+            val targetApk = File(updatesDir, "martin2-update.apk")
+            val tempApk = File(updatesDir, "martin2-update.apk.part")
+
+            val initialUrl = if (token.isNotEmpty()) {
+                "https://api.github.com/repos/$repoOwner/$repoName/releases/assets/${release.assetId}"
+            } else {
+                release.browserDownloadUrl
+            }
+            val initialHost = URL(initialUrl).host
+
+            _downloadState.value = DownloadState.Downloading(
+                release = release,
+                progress = 0f,
+                bytesDownloaded = 0L,
+                totalBytes = release.assetSizeBytes
+            )
+
+            val connection = openFollowingRedirectsSafely(
+                initialUrl = initialUrl,
+                initialHost = initialHost,
+                token = token
+            )
+
+            try {
+                val status = connection.responseCode
+                if (status !in 200..299) {
+                    _downloadState.value = DownloadState.Error(
+                        message = "APK download failed (HTTP $status).",
+                        release = release
+                    )
+                    return@withContext
+                }
+
+                val contentLength = connection.contentLengthLong.takeIf { it > 0L }
+                    ?: release.assetSizeBytes
+                var downloaded = 0L
+                var lastEmitMs = 0L
+
+                connection.inputStream.use { input ->
+                    FileOutputStream(tempApk).use { output ->
+                        val buffer = ByteArray(16 * 1024)
+                        while (true) {
+                            val read = input.read(buffer)
+                            if (read == -1) break
+                            output.write(buffer, 0, read)
+                            downloaded += read
+                            val now = System.currentTimeMillis()
+                            if (now - lastEmitMs >= 80L || (contentLength > 0L && downloaded >= contentLength)) {
+                                lastEmitMs = now
+                                val progress = if (contentLength > 0L) {
+                                    (downloaded.toFloat() / contentLength.toFloat()).coerceIn(0f, 1f)
+                                } else {
+                                    0f
+                                }
+                                _downloadState.value = DownloadState.Downloading(
+                                    release = release,
+                                    progress = progress,
+                                    bytesDownloaded = downloaded,
+                                    totalBytes = contentLength
+                                )
+                            }
+                        }
+                        output.flush()
+                    }
+                }
+
+                if (!tempApk.renameTo(targetApk)) {
+                    tempApk.copyTo(targetApk, overwrite = true)
+                    tempApk.delete()
+                }
+
+                _downloadState.value = DownloadState.ReadyToInstall(
+                    release = release,
+                    apkFile = targetApk
+                )
+            } finally {
+                connection.disconnect()
+            }
+        } catch (e: IOException) {
+            _downloadState.value = DownloadState.Error(
+                message = "Download interrupted: ${e.message ?: "network error"}",
+                release = release
+            )
+        } catch (e: Exception) {
+            _downloadState.value = DownloadState.Error(
+                message = e.message ?: "Failed to download update APK.",
+                release = release
+            )
+        } finally {
+            operationMutex.unlock()
         }
     }
 

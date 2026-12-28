@@ -20,9 +20,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.SystemUpdate
@@ -36,7 +38,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -48,13 +49,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.martin.fitness.BuildConfig
@@ -67,12 +71,15 @@ import com.martin.fitness.ui.components.ColorOsMotionMode
 import com.martin.fitness.ui.components.MartinCard
 import com.martin.fitness.ui.components.SemanticBadge
 import com.martin.fitness.ui.components.adaptivePress
+import com.martin.fitness.ui.components.colorOsContour
 import com.martin.fitness.ui.components.colorOsInteractiveSurface
 import com.martin.fitness.ui.theme.DarkMode
 import com.martin.fitness.ui.theme.LocalAppStyle
+import com.martin.fitness.ui.theme.LocalIsDarkTheme
 import com.martin.fitness.ui.theme.LocalSemanticColors
 import com.martin.fitness.ui.theme.ThemeSettings
 import com.martin.fitness.ui.theme.UiStyle
+import dev.irisui.core.IrisTheme
 import dev.irisui.effects.IrisHaptic
 import dev.irisui.navigation.IrisBackButton
 import dev.irisui.navigation.IrisLargeTitleScaffold
@@ -563,8 +570,17 @@ private fun AppUpdatesCard(
 ) {
     val semantics = LocalSemanticColors.current
     val style = LocalAppStyle.current
+    val isDark = LocalIsDarkTheme.current
+    val accent = if (style.isColorOsFluid) IrisTheme.colors.accent else MaterialTheme.colorScheme.primary
+    val fieldBg = if (style.isColorOsFluid) IrisTheme.colors.field else MaterialTheme.colorScheme.surfaceContainerHigh
+    val primaryInk = if (style.isColorOsFluid) IrisTheme.colors.content else MaterialTheme.colorScheme.onSurface
+    val secondaryInk = if (style.isColorOsFluid) IrisTheme.colors.contentSecondary else MaterialTheme.colorScheme.onSurfaceVariant
+    val pillShape = if (style.isColorOsFluid) IrisTheme.shapes.pill else RoundedCornerShape(14.dp)
+    val inputShape = if (style.isColorOsFluid) IrisTheme.shapes.small else RoundedCornerShape(style.inputCornerRadius)
+
     var tokenInput by remember { mutableStateOf(savedToken) }
     var showToken by remember { mutableStateOf(false) }
+    var isTokenFocused by remember { mutableStateOf(false) }
 
     LaunchedEffect(savedToken) {
         if (tokenInput != savedToken) {
@@ -572,22 +588,33 @@ private fun AppUpdatesCard(
         }
     }
 
+    val isBusy = downloadState is DownloadState.Checking || downloadState is DownloadState.Downloading
+    val canSaveToken = tokenInput.trim() != savedToken
+
     MartinCard {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "App Updates & About",
                     style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = primaryInk,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = "Current: v${BuildConfig.VERSION_NAME} • ${BuildConfig.GITHUB_REPO_OWNER}/${BuildConfig.GITHUB_REPO_NAME}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    text = "v${BuildConfig.VERSION_NAME} · ${BuildConfig.GITHUB_REPO_OWNER}/${BuildConfig.GITHUB_REPO_NAME}",
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontFeatureSettings = "tnum"
+                    ),
+                    color = secondaryInk,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
             when (downloadState) {
@@ -602,7 +629,7 @@ private fun AppUpdatesCard(
                     contentColor = semantics.optimalGreenOnContainer
                 )
                 is DownloadState.Available -> SemanticBadge(
-                    text = "${downloadState.release.tagName} Ready",
+                    text = "Update available",
                     containerColor = semantics.topSetAmberContainer,
                     contentColor = semantics.topSetAmberOnContainer
                 )
@@ -612,89 +639,240 @@ private fun AppUpdatesCard(
                     contentColor = MaterialTheme.colorScheme.onPrimaryContainer
                 )
                 is DownloadState.ReadyToInstall -> SemanticBadge(
-                    text = "Ready to Install",
+                    text = "Ready to install",
                     containerColor = semantics.optimalGreenContainer,
                     contentColor = semantics.optimalGreenOnContainer
                 )
-                else -> SemanticBadge(
+                is DownloadState.Error -> SemanticBadge(
+                    text = "Failed to check",
+                    containerColor = semantics.sprintRoseContainer,
+                    contentColor = semantics.sprintRoseOnContainer
+                )
+                DownloadState.Idle -> SemanticBadge(
                     text = "v${BuildConfig.VERSION_NAME}",
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                    containerColor = fieldBg,
+                    contentColor = secondaryInk
                 )
             }
         }
 
-        if (downloadState is DownloadState.Error) {
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = downloadState.message,
-                style = MaterialTheme.typography.bodySmall,
-                color = semantics.sprintRose
-            )
+        if (downloadState is DownloadState.Error && downloadState.release == null) {
+            Spacer(Modifier.height(10.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(inputShape)
+                    .background(semantics.sprintRoseContainer)
+                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.ErrorOutline,
+                    contentDescription = null,
+                    tint = semantics.sprintRose,
+                    modifier = Modifier.size(16.dp)
+                )
+                Text(
+                    text = downloadState.message,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = semantics.sprintRoseOnContainer,
+                    modifier = Modifier.weight(1f)
+                )
+            }
         }
 
         Spacer(Modifier.height(12.dp))
-        Button(
-            onClick = onCheckForUpdates,
-            enabled = downloadState !is DownloadState.Checking && downloadState !is DownloadState.Downloading,
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .adaptivePress(shape = RoundedCornerShape(24.dp), withGlow = true)
+                .height(48.dp)
+                .colorOsInteractiveSurface(
+                    shape = pillShape,
+                    backgroundColor = if (isBusy) accent.copy(alpha = 0.55f) else accent,
+                    contourStyle = ColorOsContourStyle.ACCENT_PRIMARY,
+                    motionMode = ColorOsMotionMode.VERTICAL_LIST_SAFE,
+                    haptic = IrisHaptic.Confirm,
+                    withGlow = !isBusy,
+                    enabled = !isBusy,
+                    onClick = onCheckForUpdates
+                )
+                .padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(Icons.Rounded.SystemUpdate, contentDescription = null, modifier = Modifier.size(18.dp))
+            Icon(
+                imageVector = Icons.Rounded.SystemUpdate,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(18.dp)
+            )
             Spacer(Modifier.width(8.dp))
             Text(
-                text = if (downloadState is DownloadState.Checking) "Checking GitHub Releases..." else "Check for Updates",
+                text = when (downloadState) {
+                    DownloadState.Checking -> "Checking..."
+                    is DownloadState.Downloading -> "Downloading · ${(downloadState.progress * 100).toInt()}%"
+                    else -> "Check for Updates"
+                },
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    fontFeatureSettings = "tnum"
+                ),
+                color = Color.White,
                 softWrap = false,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
         }
 
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(14.dp))
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
 
-        OutlinedTextField(
-            value = tokenInput,
-            onValueChange = { tokenInput = it },
-            label = { Text("GitHub Read-Only Token (Optional)") },
-            placeholder = { Text("github_pat_...") },
-            singleLine = true,
-            shape = RoundedCornerShape(style.inputCornerRadius),
-            visualTransformation = if (showToken) VisualTransformation.None else PasswordVisualTransformation(),
-            trailingIcon = {
-                IconButton(onClick = { showToken = !showToken }) {
-                    Icon(
-                        imageVector = if (showToken) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                        contentDescription = if (showToken) "Hide token" else "Show token"
-                    )
-                }
-            },
-            supportingText = {
-                Text("Required only for private repo — Fine-Grained PAT with Contents: Read-only")
-            },
-            modifier = Modifier.fillMaxWidth()
+        Text(
+            text = "GitHub Read-Only Token (Optional)",
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = primaryInk,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis
         )
+        Spacer(Modifier.height(6.dp))
+
+        // Crisp recessed pill PAT input with PasswordVisualTransformation & focus contour
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .clip(inputShape)
+                .background(fieldBg)
+                .then(
+                    if (style.isColorOsFluid) {
+                        Modifier.colorOsContour(
+                            shape = inputShape,
+                            style = ColorOsContourStyle.RECESSED_PILL,
+                            isDark = isDark,
+                            accentFocusColor = accent,
+                            focused = isTokenFocused
+                        )
+                    } else if (isTokenFocused) {
+                        Modifier.border(1.5.dp, accent.copy(alpha = 0.85f), inputShape)
+                    } else {
+                        Modifier
+                    }
+                )
+                .padding(start = 14.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            BasicTextField(
+                value = tokenInput,
+                onValueChange = { tokenInput = it },
+                singleLine = true,
+                visualTransformation = if (showToken) VisualTransformation.None else PasswordVisualTransformation(),
+                cursorBrush = SolidColor(accent),
+                textStyle = MaterialTheme.typography.bodyMedium.copy(
+                    fontSize = 15.sp,
+                    color = primaryInk
+                ),
+                modifier = Modifier
+                    .weight(1f)
+                    .onFocusChanged { isTokenFocused = it.isFocused },
+                decorationBox = { inner ->
+                    Box(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.CenterStart
+                    ) {
+                        if (tokenInput.isEmpty()) {
+                            Text(
+                                text = "github_pat_...",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = secondaryInk.copy(alpha = 0.65f),
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        inner()
+                    }
+                }
+            )
+            IconButton(onClick = { showToken = !showToken }) {
+                Icon(
+                    imageVector = if (showToken) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                    contentDescription = if (showToken) "Hide token" else "Show token",
+                    tint = secondaryInk,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
 
         Spacer(Modifier.height(6.dp))
+        Text(
+            text = "Only needed for private repos — Fine-Grained PAT (Contents: Read-only).",
+            style = MaterialTheme.typography.labelSmall,
+            color = secondaryInk
+        )
+
+        Spacer(Modifier.height(10.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+            verticalAlignment = Alignment.CenterVertically
         ) {
             if (savedToken.isNotBlank()) {
-                TextButton(onClick = {
-                    tokenInput = ""
-                    onSaveToken("")
-                }) {
-                    Text("Clear")
+                Box(
+                    modifier = Modifier
+                        .height(38.dp)
+                        .colorOsInteractiveSurface(
+                            shape = pillShape,
+                            backgroundColor = fieldBg,
+                            contourStyle = ColorOsContourStyle.RECESSED_PILL,
+                            motionMode = ColorOsMotionMode.VERTICAL_LIST_SAFE,
+                            haptic = IrisHaptic.Tap,
+                            withGlow = true,
+                            onClick = {
+                                tokenInput = ""
+                                onSaveToken("")
+                            }
+                        )
+                        .padding(horizontal = 16.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Clear",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = primaryInk,
+                        maxLines = 1,
+                        softWrap = false
+                    )
                 }
             }
-            FilledTonalButton(
-                onClick = { onSaveToken(tokenInput) },
-                enabled = tokenInput.trim() != savedToken
+            Box(
+                modifier = Modifier
+                    .height(38.dp)
+                    .colorOsInteractiveSurface(
+                        shape = pillShape,
+                        backgroundColor = if (canSaveToken) accent else fieldBg,
+                        contourStyle = if (canSaveToken) ColorOsContourStyle.ACCENT_PRIMARY else ColorOsContourStyle.RECESSED_PILL,
+                        motionMode = ColorOsMotionMode.VERTICAL_LIST_SAFE,
+                        haptic = IrisHaptic.Confirm,
+                        withGlow = canSaveToken,
+                        enabled = canSaveToken,
+                        onClick = { onSaveToken(tokenInput) }
+                    )
+                    .padding(horizontal = 18.dp),
+                contentAlignment = Alignment.Center
             ) {
-                Text("Save Token")
+                Text(
+                    text = "Save",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (canSaveToken) Color.White else secondaryInk,
+                    maxLines = 1,
+                    softWrap = false
+                )
             }
         }
     }

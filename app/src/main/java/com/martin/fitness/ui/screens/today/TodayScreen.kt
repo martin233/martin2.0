@@ -2179,6 +2179,7 @@ private fun ExerciseHistoryBottomSheet(
     state: ExerciseHistorySheetState?,
     onDismiss: () -> Unit
 ) {
+    val style = LocalAppStyle.current
     val semantics = LocalSemanticColors.current
     AdaptiveBottomSheet(
         visible = visible && state != null,
@@ -2186,6 +2187,8 @@ private fun ExerciseHistoryBottomSheet(
         showHandle = true
     ) {
         if (state == null) return@AdaptiveBottomSheet
+        val primaryInk = if (style.isColorOsFluid) IrisTheme.colors.content else MaterialTheme.colorScheme.onSurface
+        val secondaryInk = if (style.isColorOsFluid) IrisTheme.colors.contentSecondary else MaterialTheme.colorScheme.onSurfaceVariant
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -2197,12 +2200,14 @@ private fun ExerciseHistoryBottomSheet(
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = state.exercise.name,
-                    style = MaterialTheme.typography.titleLarge
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = primaryInk
                 )
                 Text(
                     text = "${state.exercise.muscleGroup.displayName} • ${state.sessions.size} logged session(s)",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = secondaryInk
                 )
             }
 
@@ -2259,7 +2264,9 @@ private fun ExerciseHistoryBottomSheet(
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
                         text = "Estimated Epley 1RM Trend",
-                        style = MaterialTheme.typography.titleSmall
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = primaryInk
                     )
                     ExerciseHistorySparkline(
                         points = state.sparklinePoints,
@@ -2275,21 +2282,23 @@ private fun ExerciseHistoryBottomSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(14.dp))
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .background(if (style.isColorOsFluid) IrisTheme.colors.field else MaterialTheme.colorScheme.surfaceContainerHigh)
                         .padding(18.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = "No logged sets yet for this exercise. Enter Weight and Reps in Today to build your 1RM trend.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = secondaryInk
                     )
                 }
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
                         text = "Past Logged Sessions",
-                        style = MaterialTheme.typography.titleSmall
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = primaryInk
                     )
                     state.sessions.forEach { session ->
                         MartinCard(contentPadding = PaddingValues(12.dp)) {
@@ -2301,7 +2310,8 @@ private fun ExerciseHistoryBottomSheet(
                                 Text(
                                     text = "${session.mesocycleLabel} • Week ${session.weekNumber}",
                                     style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.Bold,
+                                    color = primaryInk
                                 )
                                 SemanticBadge(
                                     text = "Peak 1RM ${TrainingCalculators.formatWeight(session.peakSession1Rm)} kg",
@@ -2320,12 +2330,13 @@ private fun ExerciseHistoryBottomSheet(
                                             text = "Set ${set.setNumber}: ${TrainingCalculators.formatWeight(set.weightKg)} kg × ${set.reps}${
                                                 set.rir?.let { " @ ${TrainingCalculators.formatWeight(it)} RIR" } ?: ""
                                             }",
-                                            style = MaterialTheme.typography.bodySmall
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = primaryInk
                                         )
                                         Text(
                                             text = "1RM ${TrainingCalculators.formatWeight(set.estimated1Rm)} kg",
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            color = secondaryInk
                                         )
                                     }
                                 }
@@ -2601,7 +2612,7 @@ private fun ExerciseToolsBottomSheet(
         val accent = if (style.isColorOsFluid) IrisTheme.colors.accent else MaterialTheme.colorScheme.primary
         val fieldBg = if (style.isColorOsFluid) IrisTheme.colors.field else MaterialTheme.colorScheme.surfaceContainerHigh
         val elevatedBg = if (style.isColorOsFluid) IrisTheme.colors.surfaceElevated else MaterialTheme.colorScheme.surfaceContainer
-        val primaryInk = MaterialTheme.colorScheme.onSurface
+        val primaryInk = if (style.isColorOsFluid) IrisTheme.colors.content else MaterialTheme.colorScheme.onSurface
         val secondaryInk = if (style.isColorOsFluid) IrisTheme.colors.contentSecondary else MaterialTheme.colorScheme.onSurfaceVariant
         val pillShape = if (style.isColorOsFluid) IrisTheme.shapes.pill else RoundedCornerShape(14.dp)
         val cardShape = if (style.isColorOsFluid) IrisTheme.shapes.small else RoundedCornerShape(14.dp)
@@ -3403,7 +3414,7 @@ private fun SessionActionMenuSheet(
         showHandle = true
     ) {
         val fieldBg = if (style.isColorOsFluid) IrisTheme.colors.field else MaterialTheme.colorScheme.surfaceContainerHigh
-        val primaryInk = MaterialTheme.colorScheme.onSurface
+        val primaryInk = if (style.isColorOsFluid) IrisTheme.colors.content else MaterialTheme.colorScheme.onSurface
         val secondaryInk = if (style.isColorOsFluid) IrisTheme.colors.contentSecondary else MaterialTheme.colorScheme.onSurfaceVariant
         val cardShape = if (style.isColorOsFluid) IrisTheme.shapes.small else RoundedCornerShape(16.dp)
         val accent = if (style.isColorOsFluid) IrisTheme.colors.accent else MaterialTheme.colorScheme.primary
@@ -3575,7 +3586,7 @@ private fun SessionWrapUpSheet(
         val accent = if (style.isColorOsFluid) IrisTheme.colors.accent else MaterialTheme.colorScheme.primary
         val fieldBg = if (style.isColorOsFluid) IrisTheme.colors.field else MaterialTheme.colorScheme.surfaceContainerHigh
         val elevatedBg = if (style.isColorOsFluid) IrisTheme.colors.surfaceElevated else MaterialTheme.colorScheme.surfaceContainer
-        val primaryInk = MaterialTheme.colorScheme.onSurface
+        val primaryInk = if (style.isColorOsFluid) IrisTheme.colors.content else MaterialTheme.colorScheme.onSurface
         val secondaryInk = if (style.isColorOsFluid) IrisTheme.colors.contentSecondary else MaterialTheme.colorScheme.onSurfaceVariant
         val cardShape = if (style.isColorOsFluid) IrisTheme.shapes.small else RoundedCornerShape(14.dp)
         val pillShape = if (style.isColorOsFluid) IrisTheme.shapes.pill else RoundedCornerShape(14.dp)

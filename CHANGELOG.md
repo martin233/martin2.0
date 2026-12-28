@@ -3,6 +3,18 @@
 All notable changes to **Martin 2.0** (`com.martin.fitness`) are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.6.1] - 2026-12-28
+
+### Fixed & Polished
+- **Fixed Floating Sheet Contour & Dark-on-Dark Text Across All Iris Bottom Sheets (`Theme.kt`, `AdaptiveControls.kt`, `TodayScreen.kt`):**
+  - Removed the outer `colorOsContour` modifier from `AdaptiveBottomSheet`'s `IrisBottomSheet` wrapper (which drew a ghost rounded border floating above the sheet drag handle prior to `statusBarsPadding` + `translationY`) and relied on Iris's native inner glass rim.
+  - Wrapped `MaterialTheme` + `LocalContentColor` **outside** `IrisApp` (`IrisPopupHost` / `OverlayHostLayer`) and reinforced `LocalContentColor` inside `AdaptiveBottomSheet` so every bottom sheet (`Workout Session`, `SessionWrapUpSheet`, `ExerciseHistorySheet`, `ExerciseToolsBottomSheet`, `WeekPickerSheet`, `UpdateAvailableSheet`) and dialog inherits the active dark/AMOLED/light theme, OPPO Sans typography, and crisp `#F5F5F7` high-contrast ink.
+- **Simplified `Wednesday · Plyo Primer` Card (`CardioPlyoScreen.kt`):**
+  - Streamlined into a compact gym-fast card (`Wednesday · Plyo Primer` + toggle switch, 1-line subtitle, non-truncating `W1 Calibration · Skip plyos` / `Skip sprints` pills), added a clean 2-option **`Box Jump`** vs **`Depth → Box`** segmented toggle (hiding `Drop cm` and storing `0` in Box Jump mode; showing all 4 inputs in Depth → Box mode), replaced the full-width contacts banner with a compact inline `X / 20 contacts` status pill, and replaced the separate symmetry audit / tendon chips / oversized STOP block with a single 3-option **`Landing & Feel`** row (`Crisp` · `Sloppy` · `Stop / Sore`) showing a compact 1-line red warning pill (`Stop jumping — move to Seated Leg Curl`) only when `Stop / Sore` is active. Zero Room schema changes (stays on Room `v6`).
+- **Audited & Polished Update UI (`SettingsScreen.kt`, `UpdateModalSheet.kt`, `AppUpdater.kt`, `MartinApp.kt`):**
+  - Added version transition header (`v1.6.0 → v1.6.1`), strictly constrained the scrollable release notes box (`heightIn(max = 240.dp)`) so `Download & Install` / `Later` buttons never get pushed off-screen, enforced single-line `maxLines = 1, softWrap = false` ColorOS pills across all update actions and status badges, added jitter-free tabular (`tnum`) `Downloading · X%` progress with duplicate-tap locking (`tryLock`), retained the sheet open with an inline error banner & `Retry` button on download failure, auto-resumed install upon returning from Android's `ACTION_MANAGE_UNKNOWN_APP_SOURCES` permission screen, and upgraded the optional GitHub PAT input in `Settings` to a masked ColorOS recessed pill field with `Save` / `Clear` feedback.
+- Bumped version metadata to `versionCode = 19` and `versionName = "1.6.1"`.
+
 ## [1.6.0] - 2026-12-28
 
 ### Added & Changed
