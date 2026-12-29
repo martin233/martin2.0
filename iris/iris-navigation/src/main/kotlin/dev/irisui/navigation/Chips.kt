@@ -25,15 +25,13 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.drawOutline
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.irisui.core.IrisText
 import dev.irisui.core.IrisTheme
-import dev.irisui.effects.IrisHaptic
 import dev.irisui.effects.TouchDragAxes
+import dev.irisui.effects.buttonRim
 import dev.irisui.effects.irisClickable
 import dev.irisui.effects.touchGlow
 import dev.irisui.effects.touchMotion
@@ -65,23 +63,6 @@ fun IrisChip(
     // A chip is not a glass button: it shrinks while held (the motion sits on the outer box so the red dot of a new feature
     // shrinks with it) but does not follow a dragging finger and never claims a drag, so the page and the chip row scroll.
     val pillShape = IrisTheme.shapes.pill
-    val rimBrush = remember(selected, colors.isDark) {
-        when {
-            selected -> Brush.verticalGradient(
-                0.0f to Color.White.copy(alpha = 0.24f),
-                0.7f to Color.White.copy(alpha = 0.04f),
-                1.0f to Color.Transparent
-            )
-            colors.isDark -> Brush.verticalGradient(
-                0.0f to Color.White.copy(alpha = 0.11f),
-                1.0f to Color.White.copy(alpha = 0.02f)
-            )
-            else -> Brush.verticalGradient(
-                0.0f to Color.Black.copy(alpha = 0.055f),
-                1.0f to Color.Black.copy(alpha = 0.055f)
-            )
-        }
-    }
     Box(
         modifier.touchMotion(
             enabled = enabled,
@@ -89,7 +70,7 @@ fun IrisChip(
             dragAxes = TouchDragAxes.None,
             claimAxes = TouchDragAxes.None,
             cancelOnLeave = true,
-            highlightAlpha = 0.06f,
+            highlightAlpha = 0f,
         ),
     ) {
         Box(
@@ -97,16 +78,16 @@ fun IrisChip(
                 .height(34.dp)
                 .clip(pillShape)
                 .background(fill)
+                .buttonRim(
+                    shape = pillShape,
+                    strength = when {
+                        selected -> 0.24f
+                        colors.isDark -> 0.12f
+                        else -> 0.08f
+                    },
+                )
                 .touchGlow(strength = 0.14f, radius = 84.dp, enabled = enabled)
-                .drawWithContent {
-                    drawContent()
-                    drawOutline(
-                        outline = pillShape.createOutline(size, layoutDirection, this),
-                        brush = rimBrush,
-                        style = Stroke(width = 0.65.dp.toPx()),
-                    )
-                }
-                .irisClickable(onClick, enabled, haptic = IrisHaptic.Selection)
+                .irisClickable(onClick, enabled, haptic = null)
                 .padding(horizontal = 12.dp),
             contentAlignment = Alignment.Center,
         ) {

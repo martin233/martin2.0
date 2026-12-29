@@ -37,8 +37,8 @@ android {
         applicationId = "com.martin.fitness"
         minSdk = 26
         targetSdk = 36
-        versionCode = 27
-        versionName = "1.9.4"
+        versionCode = 28
+        versionName = "1.9.5"
 
         buildConfigField("String", "GITHUB_REPO_OWNER", "\"$githubRepoOwner\"")
         buildConfigField("String", "GITHUB_REPO_NAME", "\"$githubRepoName\"")

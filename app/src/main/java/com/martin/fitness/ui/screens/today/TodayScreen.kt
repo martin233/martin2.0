@@ -1356,11 +1356,11 @@ private fun TodayExerciseCard(
                 maxLines = 1,
                 modifier = Modifier.weight(0.85f)
             )
-            Spacer(Modifier.width(46.dp))
+            Spacer(Modifier.width(44.dp))
         }
 
         // Set Rows
-        Column(verticalArrangement = Arrangement.spacedBy(if (style.isColorOsFluid) 10.dp else 8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(if (style.isColorOsFluid) 8.dp else 8.dp)) {
             item.sets.forEach { setRow ->
                 SetInputRow(
                     row = setRow,
@@ -1533,7 +1533,7 @@ private fun SetInputRow(
         )
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(if (style.isColorOsFluid) 4.dp else 6.dp)) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1547,6 +1547,7 @@ private fun SetInputRow(
             ) {
                 Text(
                     text = when {
+                        row.isTopSet && style.isColorOsFluid -> "Set ${row.setNumber} · ${row.targetRepRange} reps"
                         row.isTopSet -> "Set ${row.setNumber} · ★ TOP (${row.targetRepRange})"
                         row.isBackOffSet -> "Set ${row.setNumber} · Back-Off (${row.targetRepRange})"
                         else -> "Set ${row.setNumber}"
@@ -3215,7 +3216,7 @@ private fun WorkoutSessionControlBar(
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = "Ready to train · $completedSets/$totalSets sets",
+                            text = "Ready · $completedSets/$totalSets sets",
                             style = MaterialTheme.typography.bodySmall,
                             color = secondaryInk,
                             maxLines = 1,
@@ -3223,7 +3224,7 @@ private fun WorkoutSessionControlBar(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    Spacer(Modifier.width(10.dp))
+                    Spacer(Modifier.width(8.dp))
                     Row(
                         modifier = Modifier
                             .colorOsInteractiveSurface(
@@ -3235,9 +3236,9 @@ private fun WorkoutSessionControlBar(
                                 withGlow = true,
                                 onClick = onStartWorkout
                             )
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                            .padding(horizontal = 13.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.PlayArrow,

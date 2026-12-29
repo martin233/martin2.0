@@ -603,68 +603,68 @@ private fun BodyRecoveryWeekCard(
         }
 
         Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            OutlinedTextField(
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            LabeledPillField(
+                label = "Weight (kg)",
                 value = weightText,
                 onValueChange = { raw ->
                     val clean = raw.filter { it.isDigit() || it == '.' }
                     weightText = clean
                     onUpdate(entity.copy(fastedWeightKg = clean.toDoubleOrNull()))
                 },
-                label = { Text("Weight kg") },
-                singleLine = true,
+                placeholder = "kg",
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 modifier = Modifier.weight(1.2f)
             )
-            OutlinedTextField(
+            LabeledPillField(
+                label = "Sleep (h)",
                 value = sleepText,
                 onValueChange = { raw ->
                     val clean = raw.filter { it.isDigit() || it == '.' }
                     sleepText = clean
                     onUpdate(entity.copy(avgSleepHours = clean.toDoubleOrNull()))
                 },
-                label = { Text("Sleep h") },
-                singleLine = true,
+                placeholder = "h",
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 modifier = Modifier.weight(1f)
             )
         }
 
-        Spacer(Modifier.height(6.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            OutlinedTextField(
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            LabeledPillField(
+                label = "Waist (cm)",
                 value = waistText,
                 onValueChange = { raw ->
                     val clean = raw.filter { it.isDigit() || it == '.' }
                     waistText = clean
                     onUpdate(entity.copy(waistCm = clean.toDoubleOrNull()))
                 },
-                label = { Text("Waist cm") },
-                singleLine = true,
+                placeholder = "cm",
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 modifier = Modifier.weight(1f)
             )
-            OutlinedTextField(
+            LabeledPillField(
+                label = "Chest (cm)",
                 value = chestText,
                 onValueChange = { raw ->
                     val clean = raw.filter { it.isDigit() || it == '.' }
                     chestText = clean
                     onUpdate(entity.copy(chestCm = clean.toDoubleOrNull()))
                 },
-                label = { Text("Chest cm") },
-                singleLine = true,
+                placeholder = "cm",
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 modifier = Modifier.weight(1f)
             )
-            OutlinedTextField(
+            LabeledPillField(
+                label = "Arm (cm)",
                 value = armText,
                 onValueChange = { raw ->
                     val clean = raw.filter { it.isDigit() || it == '.' }
                     armText = clean
                     onUpdate(entity.copy(armCm = clean.toDoubleOrNull()))
                 },
-                label = { Text("Arm cm") },
-                singleLine = true,
+                placeholder = "cm",
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 modifier = Modifier.weight(1f)
             )

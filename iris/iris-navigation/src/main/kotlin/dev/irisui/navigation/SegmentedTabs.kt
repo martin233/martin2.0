@@ -19,12 +19,15 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -44,10 +47,11 @@ private val LeadingEdge = edgeSpring(0.405f)
 private val TrailingEdge = edgeSpring(0.47f)
 
 /**
- * Segmented control of the Battery page: a 40 dp track, a neutral 32 dp thumb 4 dp inside it, and labels that keep one
- * color. The two edges of the thumb are springs of their own (damping 0.85, response 0.41 s for the edge in front, 0.47 s
- * for the one behind), so the thumb stretches by about 10 % on the way. The whole control shrinks to 96 % while it is
- * held. A selection change is silent, like on the Battery page (checked with the vibrator log).
+ * Native ColorOS 17 segmented control:
+ * - Light mode: soft recessed track with an elevated crisp white active pill (`colors.surface`) and subtle shadow/rim.
+ * - Dark / AMOLED mode: recessed dark track (`colors.field`) with a clearly separated elevated dark surface
+ *   (`colors.surfaceElevated`) and subtle specular top rim.
+ * - Two-spring elastic thumb stretch (`LeadingEdge` / `TrailingEdge`) + horizontal drag switching.
  */
 @Composable
 fun IrisSegmentedTabs(
@@ -55,11 +59,20 @@ fun IrisSegmentedTabs(
     selectedIndex: Int,
     onSelectedChange: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    trackColor: Color = IrisTheme.colors.content.copy(alpha = 0.135f),
-    thumbColor: Color = IrisTheme.colors.content.copy(alpha = 0.22f),
+    trackColor: Color = if (IrisTheme.colors.isDark) {
+        IrisTheme.colors.field
+    } else {
+        Color.Black.copy(alpha = 0.06f)
+    },
+    thumbColor: Color = if (IrisTheme.colors.isDark) {
+        IrisTheme.colors.surfaceElevated
+    } else {
+        IrisTheme.colors.surface
+    },
     selectedContentColor: Color = IrisTheme.colors.content,
-    unselectedContentColor: Color = selectedContentColor,
+    unselectedContentColor: Color = IrisTheme.colors.contentSecondary,
 ) {
+    val isDark = IrisTheme.colors.isDark
     val shape = IrisTheme.shapes.pill
     val currentSelected by rememberUpdatedState(selectedIndex)
     val currentOnChange by rememberUpdatedState(onSelectedChange)
@@ -78,21 +91,68 @@ fun IrisSegmentedTabs(
             .fillMaxWidth()
             .height(44.dp)
             // The whole control shrinks while held; the thumb itself still follows the finger across the segments.
-            .touchMotion(shape = shape, yieldToConsumers = false)
+            .touchMotion(shape = shape, yieldToConsumers = false, highlightAlpha = 0f)
             .clip(shape)
-            .drawBehind {
-                drawRoundRect(trackColor, cornerRadius = CornerRadius(size.height / 2f))
-                val inset = 4.dp.toPx()
-                val segment = (size.width - 2f * inset) / safeCount
-                val x0 = inset + left.value * segment
-                val x1 = (inset + right.value * segment).coerceAtLeast(x0 + 1f)
+            .drawWithCache {
+                val inset = 3.5.dp.toPx()
+                val trackRadius = CornerRadius(size.height / 2f)
                 val thumbHeight = (size.height - 2f * inset).coerceAtLeast(1f)
-                drawRoundRect(
-                    thumbColor,
-                    topLeft = Offset(x0, inset),
-                    size = Size(x1 - x0, thumbHeight),
-                    cornerRadius = CornerRadius(thumbHeight / 2f),
-                )
+                val thumbRadius = CornerRadius(thumbHeight / 2f)
+                val segment = (size.width - 2f * inset) / safeCount
+                val trackStroke = Stroke(width = 0.6.dp.toPx())
+                val thumbStroke = Stroke(width = 0.75.dp.toPx())
+                val trackBorderColor = if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.04f)
+                val thumbRimBrush = if (isDark) {
+                    Brush.verticalGradient(
+                        0.0f to Color.White.copy(alpha = 0.16f),
+                        0.6f to Color.White.copy(alpha = 0.04f),
+                        1.0f to Color.Transparent,
+                        startY = inset,
+                        endY = inset + thumbHeight,
+                    )
+                } else {
+                    Brush.verticalGradient(
+                        0.0f to Color.Black.copy(alpha = 0.03f),
+                        1.0f to Color.Black.copy(alpha = 0.08f),
+                        startY = inset,
+                        endY = inset + thumbHeight,
+                    )
+                }
+                val lightShadowOffset = 1.dp.toPx()
+                val lightShadowSpread = 0.75.dp.toPx()
+                val lightShadowColor = Color.Black.copy(alpha = 0.06f)
+
+                onDrawBehind {
+                    drawRoundRect(trackColor, cornerRadius = trackRadius)
+                    drawRoundRect(trackBorderColor, cornerRadius = trackRadius, style = trackStroke)
+
+                    val x0 = inset + left.value * segment
+                    val x1 = (inset + right.value * segment).coerceAtLeast(x0 + 1f)
+                    val thumbWidth = x1 - x0
+
+                    if (!isDark) {
+                        // Subtle elevation shadow beneath the crisp white active pill in Light mode
+                        drawRoundRect(
+                            color = lightShadowColor,
+                            topLeft = Offset(x0 - lightShadowSpread, inset + lightShadowOffset),
+                            size = Size(thumbWidth + 2f * lightShadowSpread, thumbHeight),
+                            cornerRadius = thumbRadius,
+                        )
+                    }
+                    drawRoundRect(
+                        color = thumbColor,
+                        topLeft = Offset(x0, inset),
+                        size = Size(thumbWidth, thumbHeight),
+                        cornerRadius = thumbRadius,
+                    )
+                    drawRoundRect(
+                        brush = thumbRimBrush,
+                        topLeft = Offset(x0, inset),
+                        size = Size(thumbWidth, thumbHeight),
+                        cornerRadius = thumbRadius,
+                        style = thumbStroke,
+                    )
+                }
             }
             .pointerInput(safeCount) {
                 awaitEachGesture {
@@ -114,7 +174,7 @@ fun IrisSegmentedTabs(
                 }
             },
     ) {
-        val labelStyle = IrisTheme.typography.label.copy(
+        val baseLabelStyle = IrisTheme.typography.label.copy(
             fontSize = if (options.size >= 3) 12.sp else 14.sp,
             lineHeight = 16.sp,
         )
@@ -126,6 +186,7 @@ fun IrisSegmentedTabs(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             options.forEachIndexed { index, label ->
+                val isSelected = index == clampedIndex
                 Box(
                     modifier = Modifier
                         .weight(1f)
@@ -135,8 +196,10 @@ fun IrisSegmentedTabs(
                 ) {
                     IrisText(
                         label,
-                        style = labelStyle,
-                        color = if (index == clampedIndex) selectedContentColor else unselectedContentColor,
+                        style = baseLabelStyle.copy(
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                        ),
+                        color = if (isSelected) selectedContentColor else unselectedContentColor,
                         textAlign = TextAlign.Center,
                         softWrap = false,
                         maxLines = 1,

@@ -449,7 +449,6 @@ fun SupplementsScreen(
     val statusTopInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
 
     if (style.isColorOsFluid) {
-        val pageBg = IrisTheme.colors.background
         IrisLargeTitleScaffold(
             title = "Supplements",
             subtitle = "Daily Stack, Refills & Streaks",
@@ -471,44 +470,10 @@ fun SupplementsScreen(
                 start = 16.dp,
                 end = 16.dp,
                 top = scaffoldPadding.calculateTopPadding() + 8.dp,
-                bottom = maxOf(scaffoldPadding.calculateBottomPadding(), navBottomInset) + 36.dp
+                bottom = maxOf(scaffoldPadding.calculateBottomPadding(), navBottomInset) + 40.dp
             )
-            Box(modifier = Modifier.fillMaxSize()) {
-                listContent(merged) {
-                    LargeTitle(horizontalPadding = 0.dp)
-                }
-
-                // Soft collapsed top-bar clearance scrim strictly BEHIND `← Supplements`
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .fillMaxWidth()
-                        .height(statusTopInset + IrisTopBarDefaults.Height + 16.dp)
-                        .background(
-                            Brush.verticalGradient(
-                                0.0f to pageBg,
-                                0.72f to pageBg.copy(alpha = 0.92f),
-                                1.0f to Color.Transparent
-                            )
-                        )
-                )
-
-                // Soft bottom gesture-bar scrim
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .height(navBottomInset + 28.dp)
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(
-                                    Color.Transparent,
-                                    pageBg.copy(alpha = 0.85f),
-                                    pageBg
-                                )
-                            )
-                        )
-                )
+            listContent(merged) {
+                LargeTitle(horizontalPadding = 0.dp)
             }
         }
     } else {

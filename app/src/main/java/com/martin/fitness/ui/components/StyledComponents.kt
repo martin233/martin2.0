@@ -160,7 +160,7 @@ fun AdaptiveTabScaffold(
             }
         }
         val selectedIndex = MainTab.entries.indexOf(chrome.currentTab).coerceAtLeast(0)
-        val extraTimerBottom = if (chrome.timerState.isActive) 84.dp else 12.dp
+        val extraTimerBottom = if (chrome.timerState.isActive) 92.dp else 20.dp
 
         IrisLargeTitleScaffold(
             title = title,

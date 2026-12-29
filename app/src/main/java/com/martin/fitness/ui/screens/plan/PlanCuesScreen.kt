@@ -60,6 +60,7 @@ import com.martin.fitness.ui.components.AdaptiveSwitch
 import com.martin.fitness.ui.components.AdaptiveTabScaffold
 import com.martin.fitness.ui.components.ColorOsContourStyle
 import com.martin.fitness.ui.components.ColorOsMotionMode
+import com.martin.fitness.ui.components.LabeledPillField
 import com.martin.fitness.ui.components.MartinCard
 import com.martin.fitness.ui.components.SemanticBadge
 import com.martin.fitness.ui.components.colorOsInteractiveSurface
@@ -68,6 +69,7 @@ import com.martin.fitness.ui.theme.LocalIsDarkTheme
 import com.martin.fitness.ui.theme.LocalSemanticColors
 import dev.irisui.core.IrisTheme
 import dev.irisui.effects.IrisHaptic
+import dev.irisui.inputs.IrisTextField
 import dev.irisui.navigation.IrisChip
 
 @Composable
@@ -583,6 +585,7 @@ private fun EditSwapExerciseDialog(
             )
         },
         content = {
+            val style = LocalAppStyle.current
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -592,51 +595,94 @@ private fun EditSwapExerciseDialog(
             ) {
                 if (alternatives.isNotEmpty()) {
                     Text("1-Tap Machine / Cable Swaps", style = MaterialTheme.typography.labelLarge)
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         alternatives.forEach { alt ->
-                            FilterChip(
-                                selected = name == alt,
-                                onClick = { name = alt },
-                                label = { Text(alt) }
-                            )
+                            if (style.isColorOsFluid) {
+                                IrisChip(
+                                    text = alt,
+                                    selected = name == alt,
+                                    onClick = { name = alt }
+                                )
+                            } else {
+                                FilterChip(
+                                    selected = name == alt,
+                                    onClick = { name = alt },
+                                    label = { Text(alt) }
+                                )
+                            }
                         }
                     }
                 }
 
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text("Exercise Name") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = setsText,
-                        onValueChange = { setsText = it.filter { c -> c.isDigit() } },
-                        label = { Text("Sets") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.weight(1f)
+                if (style.isColorOsFluid) {
+                    LabeledPillField(
+                        label = "Exercise Name",
+                        value = name,
+                        onValueChange = { name = it },
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Start,
+                        modifier = Modifier.fillMaxWidth()
                     )
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        LabeledPillField(
+                            label = "Sets",
+                            value = setsText,
+                            onValueChange = { setsText = it.filter { c -> c.isDigit() } },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.weight(1f)
+                        )
+                        LabeledPillField(
+                            label = "Rest (s)",
+                            value = restText,
+                            onValueChange = { restText = it.filter { c -> c.isDigit() } },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    LabeledPillField(
+                        label = "Rep Range",
+                        value = repRange,
+                        onValueChange = { repRange = it },
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Start,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                } else {
                     OutlinedTextField(
-                        value = restText,
-                        onValueChange = { restText = it.filter { c -> c.isDigit() } },
-                        label = { Text("Rest (s)") },
+                        value = name,
+                        onValueChange = { name = it },
+                        label = { Text("Exercise Name") },
                         singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = setsText,
+                            onValueChange = { setsText = it.filter { c -> c.isDigit() } },
+                            label = { Text("Sets") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = restText,
+                            onValueChange = { restText = it.filter { c -> c.isDigit() } },
+                            label = { Text("Rest (s)") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    OutlinedTextField(
+                        value = repRange,
+                        onValueChange = { repRange = it },
+                        label = { Text("Rep Range") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
-
-                OutlinedTextField(
-                    value = repRange,
-                    onValueChange = { repRange = it },
-                    label = { Text("Rep Range") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
 
                 Text("Muscle Group", style = MaterialTheme.typography.labelLarge)
                 Row(
@@ -646,11 +692,19 @@ private fun EditSwapExerciseDialog(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     MuscleGroup.entries.forEach { group ->
-                        FilterChip(
-                            selected = muscle == group,
-                            onClick = { muscle = group },
-                            label = { Text(group.displayName) }
-                        )
+                        if (style.isColorOsFluid) {
+                            IrisChip(
+                                text = group.displayName,
+                                selected = muscle == group,
+                                onClick = { muscle = group }
+                            )
+                        } else {
+                            FilterChip(
+                                selected = muscle == group,
+                                onClick = { muscle = group },
+                                label = { Text(group.displayName) }
+                            )
+                        }
                     }
                 }
 
@@ -680,13 +734,23 @@ private fun EditSwapExerciseDialog(
                     AdaptiveSwitch(checked = isPartials, onCheckedChange = { isPartials = it })
                 }
 
-                OutlinedTextField(
-                    value = cue,
-                    onValueChange = { cue = it },
-                    label = { Text("Biomechanical Setup Cue") },
-                    minLines = 3,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                if (style.isColorOsFluid) {
+                    IrisTextField(
+                        value = cue,
+                        onValueChange = { cue = it },
+                        label = "Biomechanical Setup Cue",
+                        singleLine = false,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                } else {
+                    OutlinedTextField(
+                        value = cue,
+                        onValueChange = { cue = it },
+                        label = { Text("Biomechanical Setup Cue") },
+                        minLines = 3,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
             }
         }
     )

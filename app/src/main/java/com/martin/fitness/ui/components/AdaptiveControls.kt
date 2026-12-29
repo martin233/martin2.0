@@ -72,6 +72,7 @@ import dev.irisui.core.IrisTheme
 import dev.irisui.effects.GlassDefaults
 import dev.irisui.effects.IrisHaptic
 import dev.irisui.effects.TouchDragAxes
+import dev.irisui.effects.buttonRim
 import dev.irisui.effects.glass
 import dev.irisui.effects.irisClickable
 import dev.irisui.effects.rememberTouchMotionState
@@ -190,8 +191,9 @@ fun AdaptiveCheckbox(
 }
 
 /**
- * Tactile 40.dp Iris squircle set-completion button matching the exact height and corner radius
- * of `CompactNumberPillField` for effortless one-handed gym tapping.
+ * Tactile 44.dp borderless Iris squircle set-completion button matching `CompactNumberPillField`
+ * height and corner radius, using native Iris `buttonRim` + `touchGlow`, high-contrast
+ * `contentSecondary` unchecked tint across Light/Dark/AMOLED, and emerald check-off transition.
  */
 @Composable
 fun IrisSetCheckButton(
@@ -218,14 +220,14 @@ fun IrisSetCheckButton(
         label = "setCheckBg"
     )
     val iconTint by animateColorAsState(
-        targetValue = if (checked) Color.White else colors.contentTertiary,
+        targetValue = if (checked) Color.White else colors.contentSecondary,
         animationSpec = spring(dampingRatio = 0.85f, stiffness = 420f),
         label = "setCheckTint"
     )
 
     Box(
         modifier = modifier
-            .size(46.dp)
+            .size(44.dp)
             .touchMotion(
                 shape = shape,
                 dragAxes = TouchDragAxes.None,
@@ -234,11 +236,15 @@ fun IrisSetCheckButton(
             )
             .clip(shape)
             .background(bg)
-            .then(
-                if (!checked) Modifier.border(1.dp, colors.contentTertiary.copy(alpha = 0.55f), shape)
-                else Modifier
+            .buttonRim(
+                shape = shape,
+                strength = when {
+                    checked -> 0.28f
+                    colors.isDark -> 0.14f
+                    else -> 0.10f
+                }
             )
-            .touchGlow(strength = 0.22f, radius = 64.dp)
+            .touchGlow(strength = 0.20f, radius = 64.dp)
             .irisClickable(
                 onClick = { onCheckedChange(!checked) },
                 haptic = IrisHaptic.Selection
@@ -452,7 +458,7 @@ fun CompactNumberPillField(
 
     Box(
         modifier = modifier
-            .height(46.dp)
+            .height(44.dp)
             .clip(shape)
             .background(fill)
             .then(
@@ -565,7 +571,7 @@ fun LabeledPillField(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(46.dp)
+                .height(44.dp)
                 .clip(shape)
                 .background(fill)
                 .then(

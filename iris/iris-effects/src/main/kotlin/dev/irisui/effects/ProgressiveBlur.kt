@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
@@ -19,13 +20,11 @@ import dev.irisui.core.IrisTheme
 /**
  * The blur under a top bar. Measured on the Settings app: the content that scrolls under the bar
  * is blurred with a radius that falls linearly from [maxBlur] at the top edge to nothing at the bottom edge, and it is
- * covered by the page colour with an alpha that falls linearly from [tintAlpha] to 0. Together they make content fade
- * out smoothly instead of ending at a hard line.
+ * covered by a smooth multi-stop page-colour dissolve so saturated controls (like accent buttons) fade cleanly
+ * behind the status bar, collapsed title, and glass toolbar buttons without bleeding through.
  *
  * The variable radius is built from [steps] stacked blurs of increasing radius, each fading in over its own slice
  * of the bar, which is indistinguishable from a true variable blur at five steps.
- *
- * Give it the height of the status bar plus the toolbar. [backdrop] is the page content, like for [glass].
  */
 @Composable
 fun ProgressiveBlur(
@@ -35,14 +34,32 @@ fun ProgressiveBlur(
     maxBlur: Dp = (26f / 3f).dp,
     steps: Int = 5,
     tint: Color = IrisTheme.colors.background,
-    tintAlpha: Float = 0.4f,
+    tintAlpha: Float = 0.94f,
 ) {
+    val scrimBrush = remember(tint, tintAlpha) {
+        val peak = tintAlpha.coerceIn(0f, 1f)
+        Brush.verticalGradient(
+            0.00f to tint.copy(alpha = peak),
+            0.56f to tint.copy(alpha = peak * 0.84f),
+            0.82f to tint.copy(alpha = peak * 0.36f),
+            1.00f to Color.Transparent,
+        )
+    }
+
     Box(modifier) {
         for (k in 1..steps) {
             // Layer k holds the full radius k / steps of maxBlur above the slice it fades in over.
             val sigma = maxBlur * (k.toFloat() / steps)
             val fullUntil = 1f - k.toFloat() / steps
             val goneFrom = 1f - (k - 1).toFloat() / steps
+            val maskBrush = remember(fullUntil, goneFrom) {
+                Brush.verticalGradient(
+                    0f to Color.Black,
+                    fullUntil.coerceAtLeast(0.0001f) to Color.Black,
+                    goneFrom to Color.Transparent,
+                    1f to Color.Transparent,
+                )
+            }
             Box(
                 Modifier
                     .fillMaxSize()
@@ -50,9 +67,7 @@ fun ProgressiveBlur(
                     .drawWithContent {
                         drawContent()
                         drawRect(
-                            brush = Brush.verticalGradient(
-                                colorStops = arrayOf(0f to Color.Black, fullUntil.coerceAtLeast(0.0001f) to Color.Black, goneFrom to Color.Transparent, 1f to Color.Transparent),
-                            ),
+                            brush = maskBrush,
                             blendMode = BlendMode.DstIn,
                         )
                     }
@@ -62,7 +77,7 @@ fun ProgressiveBlur(
         Box(
             Modifier
                 .fillMaxSize()
-                .background(Brush.verticalGradient(0f to tint.copy(alpha = tintAlpha), 1f to tint.copy(alpha = 0f))),
+                .background(scrimBrush),
         )
     }
 }

@@ -106,7 +106,7 @@ fun semanticColorsFor(isDark: Boolean): SemanticColors = if (isDark) {
     )
 } else {
     SemanticColors(
-        topSetAmberContainer = Color(0xFFFEF3C7),
+        topSetAmberContainer = Color(0xFFD97706).copy(alpha = 0.12f),
         plyoVioletContainer = Color(0xFFEDE9FE),
         zone2CyanContainer = Color(0xFFCFFAFE),
         sprintRoseContainer = Color(0xFFFEE2E2),

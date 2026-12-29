@@ -9,7 +9,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -23,6 +23,7 @@ import com.martin.fitness.ui.theme.LocalIsDarkTheme
 import dev.irisui.effects.IrisHaptic
 import dev.irisui.effects.TouchDragAxes
 import dev.irisui.effects.TouchMotionDefaults
+import dev.irisui.effects.buttonRim
 import dev.irisui.effects.irisClickable
 import dev.irisui.effects.rememberTouchMotionState
 import dev.irisui.effects.touchGlow
@@ -120,30 +121,33 @@ fun Modifier.colorOsContour(
         )
     }
 
-    this.drawWithContent {
-        drawContent()
+    this.drawWithCache {
         val outline = shape.createOutline(size, layoutDirection, this)
-        val strokePx = strokeWidth.toPx()
-        if (focused && accentFocusColor != Color.Unspecified) {
-            drawOutline(
-                outline = outline,
-                color = accentFocusColor.copy(alpha = 0.85f),
-                style = Stroke(width = 1.5.dp.toPx())
-            )
-        } else {
-            drawOutline(
-                outline = outline,
-                brush = baseBrush,
-                style = Stroke(width = strokePx)
-            )
-            val boost = activeAlphaBoost().coerceIn(0f, 1f)
-            if (boost > 0.01f) {
+        val stroke = Stroke(width = strokeWidth.toPx())
+        val focusStroke = Stroke(width = 1.5.dp.toPx())
+        onDrawWithContent {
+            drawContent()
+            if (focused && accentFocusColor != Color.Unspecified) {
                 drawOutline(
                     outline = outline,
-                    brush = pressLiftBrush,
-                    alpha = boost,
-                    style = Stroke(width = strokePx)
+                    color = accentFocusColor.copy(alpha = 0.85f),
+                    style = focusStroke
                 )
+            } else {
+                drawOutline(
+                    outline = outline,
+                    brush = baseBrush,
+                    style = stroke
+                )
+                val boost = activeAlphaBoost().coerceIn(0f, 1f)
+                if (boost > 0.01f) {
+                    drawOutline(
+                        outline = outline,
+                        brush = pressLiftBrush,
+                        alpha = boost,
+                        style = stroke
+                    )
+                }
             }
         }
     }
@@ -222,17 +226,24 @@ fun Modifier.colorOsInteractiveSurface(
         .clip(shape)
         .background(backgroundColor)
         .then(
+            if (isAccent) Modifier.buttonRim(shape = shape, strength = 0.28f)
+            else Modifier
+        )
+        .then(
             if (withGlow && enabled) {
                 Modifier.touchGlow(strength = glowStrength, radius = glowRadius, enabled = true)
             } else {
                 Modifier
             }
         )
-        .colorOsContour(
-            shape = shape,
-            style = contourStyle,
-            isDark = isDark,
-            activeAlphaBoost = { motionState.highlight }
+        .then(
+            if (isAccent) Modifier
+            else Modifier.colorOsContour(
+                shape = shape,
+                style = contourStyle,
+                isDark = isDark,
+                activeAlphaBoost = { motionState.highlight }
+            )
         )
         .then(
             if (onClick != null) {

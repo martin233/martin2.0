@@ -74,7 +74,22 @@ fun IrisScaffold(
     val topBarHeight = if (topBar != null) IrisTopBarDefaults.Height else 0.dp
     val hasBottom = bottomBar != null || floatingActionButton != null
     val fabAbove = fabAbovePill && floatingActionButton != null && bottomBar != null
-    val bottomArea = if (hasBottom) 56.dp + 16.dp + 16.dp + (if (fabAbove) 64.dp else 0.dp) else 0.dp
+    val bottomArea = if (hasBottom) 58.dp + 16.dp + 28.dp + (if (fabAbove) 64.dp else 0.dp) else 0.dp
+    val bottomDockMistBrush = remember(colors.background) {
+        Brush.verticalGradient(
+            0.00f to Color.Transparent,
+            0.34f to colors.background.copy(alpha = 0.54f),
+            0.70f to colors.background.copy(alpha = 0.92f),
+            1.00f to colors.background,
+        )
+    }
+    val gestureBarFadeBrush = remember(colors.background) {
+        Brush.verticalGradient(
+            0.00f to Color.Transparent,
+            0.65f to colors.background.copy(alpha = 0.80f),
+            1.00f to colors.background,
+        )
+    }
 
     Box(modifier.fillMaxSize().background(colors.background)) {
         // The background lives inside the source so the blurred copy is opaque and fully covers
@@ -84,11 +99,12 @@ fun IrisScaffold(
         }
 
         CompositionLocalProvider(LocalBackdrop provides backdrop) {
-            // Progressive blur under the status bar and top bar (radius and page colour fade out towards the content).
+            // Progressive blur + smooth dissolve scrim under the status bar and top bar.
+            // Driven by topBlurAlpha() so at scroll offset 0 (alpha == 0f) it never obscures LargeTitle.
             ProgressiveBlur(
                 Modifier
                     .fillMaxWidth()
-                    .height(statusTop + topBarHeight)
+                    .height(statusTop + topBarHeight + 12.dp)
                     .graphicsLayer { alpha = topBlurAlpha() },
             )
             if (topBar != null) {
@@ -96,21 +112,13 @@ fun IrisScaffold(
             }
 
             if (hasBottom) {
-                // Subtle vertical fade scrim along the bottom gesture-bar strip beneath the floating Iris dock
+                // Soft vertical canvas fade mist strictly behind the floating Iris bottom dock & timer pill (no touch interception)
                 Box(
                     Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
-                        .height(navBottom + 36.dp)
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(
-                                    Color.Transparent,
-                                    colors.background.copy(alpha = 0.78f),
-                                    colors.background
-                                )
-                            )
-                        )
+                        .height(navBottom + 104.dp)
+                        .background(bottomDockMistBrush),
                 )
                 Box(
                     Modifier
@@ -139,6 +147,15 @@ fun IrisScaffold(
                         }
                     }
                 }
+            } else {
+                // Compact gesture-bar fade for dock-less pages (Settings, Supplements)
+                Box(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(navBottom + 36.dp)
+                        .background(gestureBarFadeBrush),
+                )
             }
         }
     }

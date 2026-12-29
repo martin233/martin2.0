@@ -163,9 +163,12 @@ private fun SprintsLogCard(
                 Icon(Icons.AutoMirrored.Rounded.DirectionsRun, contentDescription = null, tint = semantics.sprintRose)
                 Column {
                     Text(
-                        text = "Monday — Optional Sprints",
+                        text = "Monday · Sprints",
                         style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = template?.protocol.orEmpty(),
@@ -294,7 +297,7 @@ private fun PlyoPrimerLogCard(
                 Icon(Icons.Rounded.Bolt, contentDescription = null, tint = semantics.plyoViolet)
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Wednesday · Plyo Primer",
+                        text = "Wednesday · Plyos",
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
@@ -302,10 +305,11 @@ private fun PlyoPrimerLogCard(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "Standing Box Jump or Depth→Box · max 20 contacts",
+                        text = "Box Jump or Depth → Box",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
+                        softWrap = false,
                         overflow = TextOverflow.Ellipsis
                     )
                 }

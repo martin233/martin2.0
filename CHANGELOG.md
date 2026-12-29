@@ -3,6 +3,25 @@
 All notable changes to **Martin 2.0** (`com.martin.fitness`) are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.9.5] - 2026-12-29
+
+### Polished & Aligned (True ColorOS 17 / Iris `0.1.2-alpha` Pass — Zero Room Schema Changes)
+- **Native ColorOS 17 Segmented Controls (`IrisSegmentedTabs.kt`, `SettingsScreen.kt`):**
+  - Replaced flat dark-gray Light-mode active pills with elevated crisp white pills (`colors.surface` + subtle elevation shadow & rim) on a soft recessed track in Light mode, and crisp elevated dark pills (`colors.surfaceElevated`) on `colors.field` in Dark/AMOLED mode across `Spin / Assault Bike`, `Box Jump / Depth → Box`, `Yesterday / Today`, `Planned / Completed`, and `System / Dark / Light`.
+  - Replaced the 4 loose `20m / 30m / 45m / 60m` inactivity timeout chips in `SettingsScreen` with native `AdaptiveSegmentedTabs`.
+- **Borderless Tactile Set Checkmarks & Tighter Card Rhythm (`AdaptiveControls.kt`, `TodayScreen.kt`, `AppStyleTokens.kt`):**
+  - Removed the harsh `1.dp` dark wireframe border on unchecked `IrisSetCheckButton`, switching to a `44.dp` borderless filled squircle with native Iris `buttonRim` + non-consuming `touchGlow`, high-contrast `contentSecondary` unchecked icon tint across Light/Dark/AMOLED, and emerald transition + selection haptic on check-off.
+  - Tightened `SetInputRow` spacing (`4.dp` internal / `8.dp` row gap) and `CompactNumberPillField` height (`44.dp`) so more of the next exercise fits cleanly above the dock.
+  - Softened Light-mode `★ TOP` badge to a translucent warm-amber tint (`12%` alpha) with crisp dark-amber ink and removed redundant `★ TOP` repetition on Set 1's row label.
+- **Top-Bar Bleed-Through, Bottom Dock Fade Mist & 120Hz Caching (`ProgressiveBlur.kt`, `Scaffold.kt`, `Chips.kt`, `ColorOsSurface.kt`):**
+  - Strengthened `ProgressiveBlur` with a cached 4-stop dissolve (`+12.dp` height, `alpha = 0f` at scroll offset 0 so the expanded large title is never obscured) so saturated controls like `Start Workout` dissolve smoothly behind `[ 💊 ] [ W1 ] [ ⚙️ ]`.
+  - Added a conditional bottom canvas fade mist in `Scaffold.kt` (`navBottom + 104.dp` behind `IrisBottomNavPill` vs compact `navBottom + 36.dp` on dock-less `Settings` / `Supplements`), removed duplicate manual scrims, and increased bottom `LazyColumn` clearance so scrolled rows never slice mid-line.
+  - Migrated `IrisChip` and `colorOsContour` outline drawing to `drawWithCache` / `Modifier.buttonRim` for zero per-frame allocations at 120Hz.
+- **Zero-Truncation Copy & Iris Dialog/Field Alignment (`TodayScreen.kt`, `CardioPlyoScreen.kt`, `SettingsScreen.kt`, `PrsVolumeScreen.kt`, `PlanCuesScreen.kt`):**
+  - Tightened copy to eliminate `...` truncation: `"Ready · 0/19 sets"`, `"Monday · Sprints"`, `"Wednesday · Plyos"` (`"Box Jump or Depth → Box"`), `"Live Pill"` (`"System promotion"`), and `"Inactivity Reminder"`.
+  - Upgraded `PrsVolumeScreen` (`BodyRecoveryWeekCard`) and `PlanCuesScreen` (`EditExerciseDialog`) to native `LabeledPillField` and `IrisChip` controls in `COLOR_OS_FLUID`.
+- Bumped version metadata to `versionCode = 28` and `versionName = "1.9.5"`.
+
 ## [1.9.4] - 2026-12-29
 
 ### Added

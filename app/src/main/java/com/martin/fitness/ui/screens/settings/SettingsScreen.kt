@@ -306,8 +306,8 @@ fun SettingsScreen(
                             } else {
                                 accent
                             },
-                            title = "Live Pill & Lockscreen Alerts",
-                            subtitle = promoSubtitle,
+                            title = "Live Pill",
+                            subtitle = "System promotion",
                             trailingBadgeText = promoBadge,
                             trailingBadgeBg = promoBg,
                             trailingBadgeFg = promoFg,
@@ -357,54 +357,34 @@ fun SettingsScreen(
 
                         SettingsGroupDivider()
 
-                        // Row 6: Unfinished Workout Inactivity Reminder
+                        // Row 6: Inactivity Reminder
                         SettingsToggleRow(
                             icon = Icons.Rounded.NotificationsActive,
                             iconTint = semantics.topSetAmber,
-                            title = "Unfinished Workout Reminder",
+                            title = "Inactivity Reminder",
                             subtitle = "Ping if no set is logged while a session is active",
                             checked = state.notificationSettings.unfinishedWorkoutReminderEnabled,
                             onCheckedChange = viewModel::setUnfinishedWorkoutReminderEnabled
                         )
 
                         AnimatedVisibility(visible = state.notificationSettings.unfinishedWorkoutReminderEnabled) {
-                            Row(
+                            val timeoutOptions = UnfinishedWorkoutReminderCalculator.TIMEOUT_OPTIONS_MINUTES
+                            val selectedIdx = timeoutOptions
+                                .indexOf(state.notificationSettings.unfinishedWorkoutTimeoutMinutes)
+                                .coerceAtLeast(0)
+                            Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 14.dp)
-                                    .padding(bottom = 12.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                                    .padding(bottom = 12.dp)
                             ) {
-                                UnfinishedWorkoutReminderCalculator.TIMEOUT_OPTIONS_MINUTES.forEach { mins ->
-                                    val selected = state.notificationSettings.unfinishedWorkoutTimeoutMinutes == mins
-                                    Box(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .height(36.dp)
-                                            .colorOsInteractiveSurface(
-                                                shape = pillShape,
-                                                backgroundColor = if (selected) accent else fieldBg,
-                                                contourStyle = if (selected) ColorOsContourStyle.ACCENT_PRIMARY else ColorOsContourStyle.RECESSED_PILL,
-                                                motionMode = ColorOsMotionMode.VERTICAL_LIST_SAFE,
-                                                haptic = IrisHaptic.Selection,
-                                                withGlow = true,
-                                                onClick = { viewModel.setUnfinishedWorkoutTimeoutMinutes(mins) }
-                                            ),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            text = "${mins}m",
-                                            style = MaterialTheme.typography.labelLarge.copy(
-                                                fontWeight = FontWeight.SemiBold,
-                                                fontFeatureSettings = "tnum"
-                                            ),
-                                            color = if (selected) Color.White else primaryInk,
-                                            maxLines = 1,
-                                            softWrap = false
-                                        )
+                                AdaptiveSegmentedTabs(
+                                    options = timeoutOptions.map { "${it}m" },
+                                    selectedIndex = selectedIdx,
+                                    onSelectedChange = { idx ->
+                                        timeoutOptions.getOrNull(idx)?.let(viewModel::setUnfinishedWorkoutTimeoutMinutes)
                                     }
-                                }
+                                )
                             }
                         }
 
@@ -1000,7 +980,6 @@ fun SettingsScreen(
     val statusTopInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
 
     if (style.isColorOsFluid) {
-        val pageBg = IrisTheme.colors.background
         IrisLargeTitleScaffold(
             title = "Settings",
             subtitle = "Live Alerts, Display & Mesocycle Data",
@@ -1014,45 +993,10 @@ fun SettingsScreen(
                 start = 16.dp,
                 end = 16.dp,
                 top = scaffoldPadding.calculateTopPadding() + 8.dp,
-                bottom = maxOf(scaffoldPadding.calculateBottomPadding(), navBottomInset) + 36.dp
+                bottom = maxOf(scaffoldPadding.calculateBottomPadding(), navBottomInset) + 40.dp
             )
-            Box(modifier = Modifier.fillMaxSize()) {
-                settingsListContent(merged) {
-                    LargeTitle(horizontalPadding = 0.dp)
-                }
-
-                // Soft collapsed top-bar clearance scrim rendered strictly BEHIND IrisScaffold's
-                // topBar overlay so `← Settings` stays 100% responsive while scrolled rows fade cleanly.
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .fillMaxWidth()
-                        .height(statusTopInset + IrisTopBarDefaults.Height + 16.dp)
-                        .background(
-                            Brush.verticalGradient(
-                                0.0f to pageBg,
-                                0.72f to pageBg.copy(alpha = 0.92f),
-                                1.0f to Color.Transparent
-                            )
-                        )
-                )
-
-                // Soft bottom gesture-bar scrim so `Typography: OPPO Sans` never overlaps the pill
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .height(navBottomInset + 28.dp)
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(
-                                    Color.Transparent,
-                                    pageBg.copy(alpha = 0.85f),
-                                    pageBg
-                                )
-                            )
-                        )
-                )
+            settingsListContent(merged) {
+                LargeTitle(horizontalPadding = 0.dp)
             }
         }
     } else {
