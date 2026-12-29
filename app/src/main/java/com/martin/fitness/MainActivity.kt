@@ -14,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.martin.fitness.data.update.AutoUpdateNotificationHelper
 import com.martin.fitness.ui.MainViewModel
 import com.martin.fitness.ui.MartinApp
 import com.martin.fitness.ui.notifications.UnfinishedWorkoutReminderScheduler
@@ -75,6 +76,7 @@ class MainActivity : ComponentActivity() {
                     onDismissTimer = mainViewModel::dismissTimer,
                     onSelectWeek = mainViewModel::selectActiveWeek,
                     onStartUpdateDownload = mainViewModel::startUpdateDownload,
+                    onInstallUpdate = mainViewModel::installUpdate,
                     onDismissUpdatePrompt = mainViewModel::dismissUpdatePrompt
                 )
             }
@@ -89,6 +91,11 @@ class MainActivity : ComponentActivity() {
 
     private fun handleLaunchIntent(intent: Intent?) {
         if (intent == null) return
+        if (intent.getBooleanExtra(AutoUpdateNotificationHelper.EXTRA_OPEN_UPDATE_SHEET, false)) {
+            intent.removeExtra(AutoUpdateNotificationHelper.EXTRA_OPEN_UPDATE_SHEET)
+            mainViewModel.handleOpenUpdateSheetIntent()
+            return
+        }
         if (intent.getBooleanExtra(SupplementAlarmScheduler.EXTRA_OPEN_SUPPLEMENTS, false)) {
             intent.removeExtra(SupplementAlarmScheduler.EXTRA_OPEN_SUPPLEMENTS)
             mainViewModel.handleOpenSupplementsIntent()

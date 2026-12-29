@@ -74,6 +74,19 @@
         </receiver>
 
         <receiver
+            android:name=".data.update.UpdateInstallReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".data.update.UpdateCleanupBootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
             android:name=".widget.MartinGlanceWidgetReceiver"
             android:exported="true"
             android:label="Martin 2.0 Today">

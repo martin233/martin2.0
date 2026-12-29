@@ -34,6 +34,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Brightness2
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Download
@@ -49,12 +50,14 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.ScreenLockPortrait
+import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.TableChart
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Upload
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -91,6 +94,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.martin.fitness.BuildConfig
+import com.martin.fitness.data.update.ApkInstaller
 import com.martin.fitness.data.update.DownloadState
 import com.martin.fitness.domain.UnfinishedWorkoutReminderCalculator
 import com.martin.fitness.ui.components.AdaptiveDialog
@@ -140,12 +144,16 @@ fun SettingsScreen(
     var permissionSnapshot by remember {
         mutableStateOf(LiveNotificationPermissionHelper.inspect(context))
     }
+    var canInstallUnknownApps by remember {
+        mutableStateOf(ApkInstaller.canRequestPackageInstalls(context))
+    }
 
-    // Refresh notification & Android 16 promotion status automatically on resume
+    // Refresh notification, Android 16 promotion, and install-packages status automatically on resume
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 permissionSnapshot = LiveNotificationPermissionHelper.inspect(context)
+                canInstallUnknownApps = ApkInstaller.canRequestPackageInstalls(context)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -607,7 +615,9 @@ fun SettingsScreen(
             // =========================================================================
             item(key = "group_updates") {
                 val downloadState = state.downloadState
-                val isUpdateBusy = downloadState is DownloadState.Checking || downloadState is DownloadState.Downloading
+                val isUpdateBusy = downloadState is DownloadState.Checking ||
+                    downloadState is DownloadState.Downloading ||
+                    downloadState is DownloadState.Installing
                 val canSaveToken = tokenInput.trim() != state.githubToken
                 val chevronRotation by animateFloatAsState(
                     targetValue = if (tokenExpanded) 180f else 0f,
@@ -644,6 +654,11 @@ fun SettingsScreen(
                                 semantics.optimalGreenContainer,
                                 semantics.optimalGreenOnContainer
                             )
+                            is DownloadState.Installing -> Triple(
+                                "Installing...",
+                                MaterialTheme.colorScheme.primaryContainer,
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            )
                             is DownloadState.Error -> Triple(
                                 "Failed to check",
                                 semantics.sprintRoseContainer,
@@ -677,14 +692,69 @@ fun SettingsScreen(
                             title = when (downloadState) {
                                 DownloadState.Checking -> "Checking GitHub Releases..."
                                 is DownloadState.Downloading -> "Downloading · ${(downloadState.progress * 100).toInt()}%"
+                                is DownloadState.Installing -> "Installing update..."
+                                is DownloadState.ReadyToInstall -> "Install ${downloadState.release.tagName} Now"
                                 else -> "Check for Updates"
                             },
-                            subtitle = "Fetch latest release APK directly from GitHub",
+                            subtitle = if (downloadState is DownloadState.ReadyToInstall) {
+                                "Verified APK already cached · zero download wait"
+                            } else {
+                                "Fetch latest release APK directly from GitHub"
+                            },
                             showChevron = !isUpdateBusy,
                             enabled = !isUpdateBusy,
                             haptic = IrisHaptic.Confirm,
-                            onClick = viewModel::checkForUpdates
+                            onClick = {
+                                if (downloadState is DownloadState.ReadyToInstall) {
+                                    if (!ApkInstaller.canRequestPackageInstalls(context)) {
+                                        ApkInstaller.openUnknownSourcesSettings(context)
+                                    } else {
+                                        viewModel.installReadyUpdate(downloadState.release, downloadState.apkFile)
+                                    }
+                                } else {
+                                    viewModel.checkForUpdates()
+                                }
+                            }
                         )
+
+                        SettingsGroupDivider()
+
+                        // Row 2b: Auto-download updates on Wi-Fi
+                        SettingsToggleRow(
+                            icon = Icons.Rounded.Wifi,
+                            iconTint = semantics.zone2Cyan,
+                            title = "Auto-download updates on Wi-Fi",
+                            subtitle = "Checks GitHub every 12h on Wi-Fi and pre-downloads verified APKs",
+                            checked = state.autoDownloadOnWifi,
+                            onCheckedChange = viewModel::setAutoDownloadOnWifi
+                        )
+
+                        SettingsGroupDivider()
+
+                        // Row 2c: Silent install mode (Android 12+)
+                        SettingsToggleRow(
+                            icon = Icons.Rounded.Bolt,
+                            iconTint = semantics.optimalGreen,
+                            title = "Silent install mode (Android 12+)",
+                            subtitle = "Uses PackageInstaller without prompts when permitted by Android",
+                            checked = state.silentInstallEnabled,
+                            onCheckedChange = viewModel::setSilentInstallEnabled
+                        )
+
+                        if (!canInstallUnknownApps) {
+                            SettingsGroupDivider()
+                            SettingsActionRow(
+                                icon = Icons.Rounded.Security,
+                                iconTint = semantics.topSetAmber,
+                                title = "Allow \"Install unknown apps\"",
+                                subtitle = "Required once for Martin 2.0 self-updates",
+                                trailingBadgeText = "Grant",
+                                trailingBadgeBg = semantics.topSetAmberContainer,
+                                trailingBadgeFg = semantics.topSetAmberOnContainer,
+                                showChevron = true,
+                                onClick = { ApkInstaller.openUnknownSourcesSettings(context) }
+                            )
+                        }
 
                         if (downloadState is DownloadState.Error && downloadState.release == null) {
                             Row(

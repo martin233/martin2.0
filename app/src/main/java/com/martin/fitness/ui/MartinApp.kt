@@ -42,6 +42,7 @@ import androidx.navigation.compose.rememberNavController
 import com.martin.fitness.R
 import com.martin.fitness.data.update.AppUpdateRelease
 import com.martin.fitness.data.update.DownloadState
+import java.io.File
 import com.martin.fitness.domain.SupplementTopBarDot
 import com.martin.fitness.domain.TrainingCalculators
 import com.martin.fitness.domain.WorkoutSessionLifecycle
@@ -87,6 +88,7 @@ fun MartinApp(
     onDismissTimer: () -> Unit,
     onSelectWeek: (Int) -> Unit,
     onStartUpdateDownload: (AppUpdateRelease) -> Unit,
+    onInstallUpdate: (AppUpdateRelease, File) -> Unit,
     onDismissUpdatePrompt: () -> Unit
 ) {
     val navController = rememberNavController()
@@ -386,12 +388,14 @@ fun MartinApp(
     val showUpdateSheet = updateDownloadState is DownloadState.Available ||
         updateDownloadState is DownloadState.Downloading ||
         updateDownloadState is DownloadState.ReadyToInstall ||
+        updateDownloadState is DownloadState.Installing ||
         (updateDownloadState is DownloadState.Error && updateDownloadState.release != null)
 
     UpdateAvailableSheet(
         visible = showUpdateSheet,
         state = updateDownloadState,
         onStartDownload = onStartUpdateDownload,
+        onInstallUpdate = onInstallUpdate,
         onDismiss = onDismissUpdatePrompt
     )
 }

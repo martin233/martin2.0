@@ -6,6 +6,7 @@ import com.martin.fitness.data.repository.FitnessRepository
 import com.martin.fitness.data.update.AppUpdateRelease
 import com.martin.fitness.data.update.AppUpdater
 import com.martin.fitness.data.update.DownloadState
+import java.io.File
 import com.martin.fitness.domain.SupplementAdherenceCalculator
 import com.martin.fitness.domain.SupplementSlot
 import com.martin.fitness.domain.SupplementTopBarDot
@@ -184,6 +185,21 @@ class MainViewModel @Inject constructor(
     fun startUpdateDownload(release: AppUpdateRelease) {
         viewModelScope.launch {
             appUpdater.downloadUpdate(release)
+        }
+    }
+
+    fun installUpdate(release: AppUpdateRelease, apkFile: File) {
+        viewModelScope.launch {
+            appUpdater.installUpdate(release, apkFile)
+        }
+    }
+
+    fun handleOpenUpdateSheetIntent() {
+        val current = appUpdater.downloadState.value
+        if (current !is DownloadState.ReadyToInstall && current !is DownloadState.Installing) {
+            viewModelScope.launch {
+                appUpdater.checkForUpdates(silent = false)
+            }
         }
     }
 

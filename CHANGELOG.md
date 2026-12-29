@@ -3,6 +3,18 @@
 All notable changes to **Martin 2.0** (`com.martin.fitness`) are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.9.3] - 2026-12-29
+
+### Added & Upgraded
+- **Background Wi-Fi Auto-Download & `PackageInstaller.Session` Auto-Updater (Zero Room Schema Changes):**
+  - Added periodic `WorkManager` job (`AutoUpdateCheckWorker` + `AutoUpdateScheduler`, every 12h on `NetworkType.UNMETERED` with `setRequiresBatteryNotLow(true)`) that checks GitHub Releases, pre-downloads new APKs into version-keyed `cacheDir/updates/`, and cleans up stale APKs.
+  - Replaced legacy `ACTION_VIEW` install intent with Android's **`PackageInstaller.Session`** API using `USER_ACTION_NOT_REQUIRED` on Android 12+ (API 31+) and an explicit `FLAG_MUTABLE` `PendingIntent` targeting **`UpdateInstallReceiver`**.
+  - Added strict pre-session APK verification (`ApkInstaller.verifyApk`) checking `packageName`, strictly newer `versionCode`, and API 28+ signing certificate SHA-256 digests (`GET_SIGNING_CERTIFICATES`) before opening a session.
+  - Added `UpdateInstallReceiver` + `AutoUpdateNotificationHelper` (`martin_app_update_channel`): preserves cached APKs on `STATUS_PENDING_USER_ACTION` for instant retry if canceled, guards foreground confirmation launches with `try/catch` + automatic notification fallback (`Update vX.Y.Z Ready — Tap to Install`), and wipes cached APKs on `STATUS_SUCCESS` / `MY_PACKAGE_REPLACED` (`UpdateCleanupBootReceiver`).
+  - Added **`Auto-download updates on Wi-Fi`** and **`Silent install mode (Android 12+)`** DataStore toggles plus a 1-tap **`Allow "Install unknown apps"`** shortcut in `SettingsScreen` → **App Updates & About**, while keeping manual `Check for Updates` and downloads working on metered connections with instant cached-APK reuse.
+- Added unit tests in `AutoUpdaterPolicyTest.kt` covering cache reuse/cleanup, strict package/version/signer validation, state transitions, and silent-install policy.
+- Bumped version metadata to `versionCode = 26` and `versionName = "1.9.3"`.
+
 ## [1.9.2] - 2026-12-28
 
 ### Changed

@@ -6,6 +6,8 @@ import com.martin.fitness.data.backup.BackupManager
 import com.martin.fitness.data.local.MartinDatabase
 import com.martin.fitness.data.repository.FitnessRepository
 import com.martin.fitness.data.update.AppUpdater
+import com.martin.fitness.data.update.AutoUpdateNotificationHelper
+import com.martin.fitness.data.update.AutoUpdateScheduler
 import com.martin.fitness.data.update.UpdatePreferences
 import com.martin.fitness.ui.notifications.NotificationPreferences
 import com.martin.fitness.ui.notifications.UnfinishedWorkoutReminderScheduler
@@ -104,8 +106,22 @@ object AppModule {
 
     @Provides
     @Singleton
-    fun provideAppUpdater(
+    fun provideAutoUpdateNotificationHelper(
+        @ApplicationContext context: Context
+    ): AutoUpdateNotificationHelper = AutoUpdateNotificationHelper(context)
+
+    @Provides
+    @Singleton
+    fun provideAutoUpdateScheduler(
         @ApplicationContext context: Context,
         updatePreferences: UpdatePreferences
-    ): AppUpdater = AppUpdater(context, updatePreferences)
+    ): AutoUpdateScheduler = AutoUpdateScheduler(context, updatePreferences)
+
+    @Provides
+    @Singleton
+    fun provideAppUpdater(
+        @ApplicationContext context: Context,
+        updatePreferences: UpdatePreferences,
+        notificationHelper: AutoUpdateNotificationHelper
+    ): AppUpdater = AppUpdater(context, updatePreferences, notificationHelper)
 }

@@ -48,7 +48,6 @@ import com.martin.fitness.BuildConfig
 import com.martin.fitness.data.update.ApkInstaller
 import com.martin.fitness.data.update.AppUpdateRelease
 import com.martin.fitness.data.update.DownloadState
-import com.martin.fitness.data.update.InstallLaunchResult
 import com.martin.fitness.ui.theme.LocalAppStyle
 import com.martin.fitness.ui.theme.LocalIsDarkTheme
 import com.martin.fitness.ui.theme.LocalSemanticColors
@@ -62,12 +61,14 @@ fun UpdateAvailableSheet(
     visible: Boolean,
     state: DownloadState,
     onStartDownload: (AppUpdateRelease) -> Unit,
+    onInstallUpdate: (AppUpdateRelease, File) -> Unit,
     onDismiss: () -> Unit
 ) {
     val currentRelease = when (state) {
         is DownloadState.Available -> state.release
         is DownloadState.Downloading -> state.release
         is DownloadState.ReadyToInstall -> state.release
+        is DownloadState.Installing -> state.release
         is DownloadState.Error -> state.release
         else -> null
     }
@@ -84,37 +85,28 @@ fun UpdateAvailableSheet(
     val semantics = LocalSemanticColors.current
 
     var needsUnknownSourcesPermission by remember { mutableStateOf(false) }
-    var installError by remember { mutableStateOf<String?>(null) }
-    var autoLaunchedForFile by remember { mutableStateOf<String?>(null) }
+    var autoInstallAfterDownload by remember { mutableStateOf(false) }
 
-    val tryInstall: (File) -> Unit = { file ->
-        when (val result = ApkInstaller.installApk(context, file)) {
-            InstallLaunchResult.Launched -> {
-                needsUnknownSourcesPermission = false
-                installError = null
-            }
-            InstallLaunchResult.PermissionRequired -> {
-                needsUnknownSourcesPermission = true
-                installError = null
-            }
-            is InstallLaunchResult.Failed -> {
-                needsUnknownSourcesPermission = false
-                installError = result.reason
-            }
+    val tryInstall: (AppUpdateRelease, File) -> Unit = { targetRelease, file ->
+        if (!ApkInstaller.canRequestPackageInstalls(context)) {
+            needsUnknownSourcesPermission = true
+        } else {
+            needsUnknownSourcesPermission = false
+            onInstallUpdate(targetRelease, file)
         }
     }
 
-    // Reset local install/permission errors cleanly when starting a new download or opening fresh
+    // Reset local permission flags cleanly when starting a download, and auto-commit right after user-initiated download
     LaunchedEffect(state) {
         when (state) {
             is DownloadState.Downloading -> {
                 needsUnknownSourcesPermission = false
-                installError = null
+                autoInstallAfterDownload = true
             }
             is DownloadState.ReadyToInstall -> {
-                if (autoLaunchedForFile != state.apkFile.absolutePath) {
-                    autoLaunchedForFile = state.apkFile.absolutePath
-                    tryInstall(state.apkFile)
+                if (autoInstallAfterDownload) {
+                    autoInstallAfterDownload = false
+                    tryInstall(state.release, state.apkFile)
                 }
             }
             else -> Unit
@@ -130,19 +122,19 @@ fun UpdateAvailableSheet(
                 ApkInstaller.canRequestPackageInstalls(context)
             ) {
                 needsUnknownSourcesPermission = false
-                tryInstall(state.apkFile)
+                tryInstall(state.release, state.apkFile)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    val isDownloading = state is DownloadState.Downloading
+    val isBusy = state is DownloadState.Downloading || state is DownloadState.Installing
 
     AdaptiveBottomSheet(
         visible = visible && release != null,
         onDismissRequest = {
-            if (!isDownloading) onDismiss()
+            if (!isBusy) onDismiss()
         },
         showHandle = true
     ) {
@@ -348,7 +340,7 @@ fun UpdateAvailableSheet(
             }
 
             // Inline Download or Install Error Banner
-            val activeErrorMessage = (state as? DownloadState.Error)?.message ?: installError
+            val activeErrorMessage = (state as? DownloadState.Error)?.message
             if (activeErrorMessage != null) {
                 Row(
                     modifier = Modifier
@@ -380,7 +372,7 @@ fun UpdateAvailableSheet(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (!isDownloading) {
+                if (!isBusy) {
                     UpdateSheetActionPill(
                         label = "Later",
                         leadingIcon = null,
@@ -432,8 +424,22 @@ fun UpdateAvailableSheet(
                             contourStyle = ColorOsContourStyle.ACCENT_PRIMARY,
                             shape = pillShape,
                             haptic = IrisHaptic.Confirm,
-                            onClick = { tryInstall(state.apkFile) },
+                            onClick = { tryInstall(state.release, state.apkFile) },
                             modifier = Modifier.weight(1.45f)
+                        )
+                    }
+                    is DownloadState.Installing -> {
+                        UpdateSheetActionPill(
+                            label = "Installing...",
+                            leadingIcon = Icons.Rounded.InstallMobile,
+                            containerColor = accent.copy(alpha = 0.55f),
+                            contentColor = Color.White,
+                            contourStyle = ColorOsContourStyle.ACCENT_PRIMARY,
+                            shape = pillShape,
+                            haptic = null,
+                            enabled = false,
+                            onClick = {},
+                            modifier = Modifier.fillMaxWidth()
                         )
                     }
                     is DownloadState.Error -> {

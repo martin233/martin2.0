@@ -6,8 +6,11 @@ import androidx.lifecycle.viewModelScope
 import com.martin.fitness.data.backup.BackupManager
 import com.martin.fitness.data.local.MesocycleEntity
 import com.martin.fitness.data.repository.FitnessRepository
+import com.martin.fitness.data.update.AppUpdateRelease
 import com.martin.fitness.data.update.AppUpdater
+import com.martin.fitness.data.update.AutoUpdateScheduler
 import com.martin.fitness.data.update.DownloadState
+import java.io.File
 import com.martin.fitness.ui.notifications.NotificationPreferences
 import com.martin.fitness.ui.notifications.NotificationSettings
 import com.martin.fitness.ui.notifications.UnfinishedWorkoutReminderScheduler
@@ -32,6 +35,8 @@ data class SettingsUiState(
     val statusMessage: String? = null,
     val testPillFeedback: String? = null,
     val githubToken: String = "",
+    val autoDownloadOnWifi: Boolean = true,
+    val silentInstallEnabled: Boolean = true,
     val downloadState: DownloadState = DownloadState.Idle
 )
 
@@ -42,6 +47,7 @@ class SettingsViewModel @Inject constructor(
     private val notificationPreferences: NotificationPreferences,
     private val backupManager: BackupManager,
     private val appUpdater: AppUpdater,
+    private val autoUpdateScheduler: AutoUpdateScheduler,
     private val restTimerController: RestTimerController,
     private val reminderScheduler: UnfinishedWorkoutReminderScheduler
 ) : ViewModel() {
@@ -68,6 +74,8 @@ class SettingsViewModel @Inject constructor(
             statusMessage = core.msg,
             testPillFeedback = testFeedback,
             githubToken = updateSettings.githubToken,
+            autoDownloadOnWifi = updateSettings.autoDownloadOnWifi,
+            silentInstallEnabled = updateSettings.silentInstallEnabled,
             downloadState = downloadState
         )
     }.stateIn(
@@ -197,10 +205,30 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    fun setAutoDownloadOnWifi(enabled: Boolean) {
+        viewModelScope.launch {
+            appUpdater.setAutoDownloadOnWifi(enabled)
+            autoUpdateScheduler.applySchedule(autoDownloadOnWifi = enabled, replaceExisting = true)
+        }
+    }
+
+    fun setSilentInstallEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            appUpdater.setSilentInstallEnabled(enabled)
+        }
+    }
+
     fun checkForUpdates() {
         statusMessageFlow.value = null
         viewModelScope.launch {
             appUpdater.checkForUpdates(silent = false)
+        }
+    }
+
+    fun installReadyUpdate(release: AppUpdateRelease, apkFile: File) {
+        statusMessageFlow.value = null
+        viewModelScope.launch {
+            appUpdater.installUpdate(release, apkFile)
         }
     }
 
