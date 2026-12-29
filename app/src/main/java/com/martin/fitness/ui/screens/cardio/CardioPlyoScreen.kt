@@ -139,9 +139,6 @@ private fun SprintsLogCard(
     val semantics = LocalSemanticColors.current
     val haptics = LocalHapticFeedback.current
     val wave = TrainingCalculators.weekWaveSpec(activeWeek)
-    val template = DefaultProgramSeed.cardioTemplates.firstOrNull {
-        it.sessionType == CardioSessionType.SPRINTS
-    }
 
     var intervalsText by remember(entry.id, entry.sprintIntervals) { mutableStateOf(entry.sprintIntervals) }
     var durationText by remember(entry.id, entry.durationMinutes) {
@@ -171,9 +168,11 @@ private fun SprintsLogCard(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = template?.protocol.orEmpty(),
+                        text = "W2–W5 · Uphill or Spin Bike (full recovery)",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }

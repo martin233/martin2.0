@@ -93,10 +93,15 @@ class PlanCuesViewModel @Inject constructor(
                             completedAtEpochMs = session?.completedAtEpochMs
                         )
                         val focus = if (dayExercises.isEmpty()) {
-                            "Rest Day · Zone 2 Aerobic Recovery"
+                            "Zone 2 Aerobic Recovery"
                         } else {
                             dayExercises
-                                .map { it.muscleGroup.displayName }
+                                .map {
+                                    it.muscleGroup.displayName
+                                        .replace(Regex("\\s*\\([^)]*\\)"), "")
+                                        .trim()
+                                }
+                                .filter { it.isNotEmpty() }
                                 .distinct()
                                 .take(4)
                                 .joinToString(" · ")

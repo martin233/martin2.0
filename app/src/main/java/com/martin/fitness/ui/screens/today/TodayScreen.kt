@@ -128,6 +128,7 @@ import com.martin.fitness.ui.theme.LocalAppStyle
 import com.martin.fitness.ui.theme.LocalIsDarkTheme
 import com.martin.fitness.ui.theme.LocalSemanticColors
 import dev.irisui.content.IrisDivider
+import dev.irisui.effects.buttonRim
 import dev.irisui.core.IrisTheme
 import dev.irisui.effects.IrisHaptic
 
@@ -1184,26 +1185,47 @@ private fun TodayExerciseCard(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "-15% Back-Off Target: ${TrainingCalculators.formatWeight(item.suggestedBackOffKg)} kg",
+                        text = "Back-Off Target: ${TrainingCalculators.formatWeight(item.suggestedBackOffKg)}\u00A0kg",
                         style = MaterialTheme.typography.labelLarge,
-                        color = semantics.topSetAmberOnContainer
+                        color = semantics.topSetAmberOnContainer,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "Rounded to nearest 2.5 kg for Sets 2–${item.effectiveSetCount}",
+                        text = "Nearest 2.5 kg · Sets 2–${item.effectiveSetCount}",
                         style = MaterialTheme.typography.labelSmall,
-                        color = semantics.topSetAmberOnContainer.copy(alpha = 0.85f)
+                        color = semantics.topSetAmberOnContainer.copy(alpha = 0.85f),
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
-                TextButton(
-                    onClick = {
-                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        onApplyBackOff()
-                    }
+                Spacer(Modifier.width(10.dp))
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(semantics.topSetAmber.copy(alpha = if (isDark) 0.22f else 0.16f))
+                        .then(
+                            if (style.isColorOsFluid) {
+                                Modifier.buttonRim(CircleShape, strength = 0.22f)
+                            } else {
+                                Modifier
+                            }
+                        )
+                        .clickable {
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onApplyBackOff()
+                        }
+                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                    contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = "Fill Sets",
+                        style = MaterialTheme.typography.labelMedium,
                         color = semantics.topSetAmberOnContainer,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
             }
@@ -3410,7 +3432,7 @@ private fun WorkoutSessionControlBar(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = "$completedSets/$totalSets sets · Tap to review or edit duration",
+                                text = "$completedSets/$totalSets sets · Tap to review",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = secondaryInk,
                                 maxLines = 1,

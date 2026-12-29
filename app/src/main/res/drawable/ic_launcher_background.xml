@@ -6,55 +6,66 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- Deep obsidian linear gradient canvas -->
+    <!-- Deep Obsidian Black-Navy Base Gradient -->
     <path android:pathData="M0,0h108v108h-108z">
         <aapt:attr name="android:fillColor">
             <gradient
-                android:type="linear"
-                android:startX="12"
-                android:startY="8"
-                android:endX="96"
-                android:endY="102">
-                <item android:color="#FF0E1628" android:offset="0.0" />
-                <item android:color="#FF080C15" android:offset="0.58" />
-                <item android:color="#FF050810" android:offset="1.0" />
+                android:startX="18"
+                android:startY="6"
+                android:endX="94"
+                android:endY="104"
+                android:type="linear">
+                <item android:offset="0.0" android:color="#FF161D2C" />
+                <item android:offset="0.45" android:color="#FF0C101A" />
+                <item android:offset="1.0" android:color="#FF05070C" />
             </gradient>
         </aapt:attr>
     </path>
 
-    <!-- Ambient bullish-emerald radial aura behind upper-right arrow surge -->
-    <path android:pathData="M0,0h108v108h-108z">
+    <!-- Subtle Top-Down ColorOS Glass Sheen -->
+    <path android:pathData="M0,0h108v56h-108z">
         <aapt:attr name="android:fillColor">
             <gradient
-                android:type="radial"
-                android:centerX="68"
-                android:centerY="42"
-                android:gradientRadius="52">
-                <item android:color="#4222C55E" android:offset="0.0" />
-                <item android:color="#1610B981" android:offset="0.5" />
-                <item android:color="#00050810" android:offset="1.0" />
+                android:startX="54"
+                android:startY="0"
+                android:endX="54"
+                android:endY="56"
+                android:type="linear">
+                <item android:offset="0.0" android:color="#1CFFFFFF" />
+                <item android:offset="0.55" android:color="#08CBD5E1" />
+                <item android:offset="1.0" android:color="#00000000" />
             </gradient>
         </aapt:attr>
     </path>
 
-    <!-- Subtle cool top-left rim sheen -->
+    <!-- Soft Cool-White Ambient Mist Behind Left Frosted Ribbon -->
     <path android:pathData="M0,0h108v108h-108z">
         <aapt:attr name="android:fillColor">
             <gradient
-                android:type="radial"
-                android:centerX="26"
-                android:centerY="22"
-                android:gradientRadius="42">
-                <item android:color="#1E38BDF8" android:offset="0.0" />
-                <item android:color="#00050810" android:offset="1.0" />
+                android:centerX="36"
+                android:centerY="52"
+                android:gradientRadius="36"
+                android:type="radial">
+                <item android:offset="0.0" android:color="#18E2E8F0" />
+                <item android:offset="0.6" android:color="#08CBD5E1" />
+                <item android:offset="1.0" android:color="#00000000" />
             </gradient>
         </aapt:attr>
     </path>
 
-    <!-- Ultra-subtle stock-chart horizontal gridlines -->
-    <path
-        android:strokeColor="#94A3B8"
-        android:strokeAlpha="0.11"
-        android:strokeWidth="0.65"
-        android:pathData="M16,38H92 M16,54H92 M16,70H92" />
+    <!-- Soft ColorOS Blue Ambient Glow Behind Right Glass Ribbon -->
+    <path android:pathData="M0,0h108v108h-108z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerX="70"
+                android:centerY="56"
+                android:gradientRadius="42"
+                android:type="radial">
+                <item android:offset="0.0" android:color="#2E0A84FF" />
+                <item android:offset="0.5" android:color="#120A84FF" />
+                <item android:offset="1.0" android:color="#000A84FF" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
 </vector>

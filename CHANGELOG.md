@@ -3,6 +3,24 @@
 All notable changes to **Martin 2.0** (`com.martin.fitness`) are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.9.6] - 2026-12-29
+
+### Added & Polished (Wave 1 — ColorOS 17 Feel Lock-In, Zero Room Schema Changes)
+- **Liquid Glass `IrisBottomNavPill` Continuous Touch-Scrubbing (`iris/iris-navigation/`):**
+  - Replaced isolated tap/drag-commit handling with a unified container-level `awaitEachGesture` tracker and per-tab `Role.Tab` accessibility semantics.
+  - Added instant touch-down lens lift (`1.0f → 1.07f`) with boosted specular rim brightness, smooth catch-up glide when scrubbing from an unselected tab, continuous horizontal tracking even if the thumb drifts vertically, `VelocityTracker`-driven liquid stretch (`+6%` `scaleX` / `-4%` `scaleY`), soft-capped `±4.dp` edge rubber-band overscroll on both the lens and outer floating dock, `IrisHaptic.Selection` ticks on tab crossings, and an under-damped snap (`dampingRatio = 0.64f`, `stiffness = 460f`) with single tab commit on release.
+  - Executed all drag/scale/rim/overscroll transforms strictly in `graphicsLayer` and `drawWithContent` for zero drag-frame scaffold recompositions; added `BottomNavPillMathTest`.
+- **Layered Frosted Glass `M` Adaptive App Icon (`ic_launcher_*.xml`, `themes.xml`):**
+  - Redesigned the Android adaptive launcher icon (background, foreground, and Android 13–16 monochrome) into a ColorOS 17 obsidian + frosted-white & ColorOS Blue (`#0A84FF`) overlapping glass ribbon `M`, aligned with `#090C14` splash screen background.
+- **Wave 1 UI & Copy Polish (`TodayScreen`, `PlanCuesScreen`, `CardioPlyoScreen`, `PrsVolumeScreen`, `SupplementsScreen`):**
+  - `TodayScreen`: shortened completed workout banner subtitle to `"Tap to review"`, tightened Back-Off Target card to `"Back-Off Target: X\u00A0kg"` + `"Nearest 2.5 kg · Sets 2–3"`, and restyled `"Fill Sets"` into a compact translucent amber pill button with Iris `buttonRim`.
+  - `PlanCuesScreen` / `PlanCuesViewModel`: stripped verbose parentheticals and deduplicated muscle groups on lifting day subtitles (`maxLines = 2`), and removed the redundant `"Rest Day · "` prefix from Rest Day subtitles.
+  - `CardioPlyoScreen`: shortened `Monday · Sprints` subtitle to `"W2–W5 · Uphill or Spin Bike (full recovery)"`.
+  - `PrsVolumeScreen` & `SupplementsScreen`: tightened row badge spacing and single-line overflow guards across Light, Dark, and AMOLED Pure Black modes.
+- **Shared Keystore Signing & ADB Helper (`app/build.gradle.kts`, `scripts/push-to-phone.ps1`):**
+  - Aligned `debug` signing with `keystore.properties` when present so local ADB test installs and GitHub Releases share the same signature, and added `-CleanInstall` guidance in `push-to-phone.ps1`.
+- Bumped version metadata to `versionCode = 29` and `versionName = "1.9.6"`.
+
 ## [1.9.5] - 2026-12-29
 
 ### Polished & Aligned (True ColorOS 17 / Iris `0.1.2-alpha` Pass — Zero Room Schema Changes)

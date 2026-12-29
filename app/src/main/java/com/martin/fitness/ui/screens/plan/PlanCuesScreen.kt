@@ -314,7 +314,7 @@ private fun PlanDayScheduleCard(
                     text = day.muscleFocusSummary,
                     style = MaterialTheme.typography.bodySmall,
                     color = if (style.isColorOsFluid) IrisTheme.colors.contentSecondary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
             }

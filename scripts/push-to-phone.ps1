@@ -1,6 +1,7 @@
 param(
     [switch]$NoBuild,
     [switch]$Release,
+    [switch]$CleanInstall,
     [string]$DeviceId = ""
 )
 
@@ -76,10 +77,23 @@ if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE
 }
 
+if ($CleanInstall) {
+    Write-Host "Uninstalling existing com.martin.fitness before clean install..." -ForegroundColor Yellow
+    & $Adb @AdbPrefix uninstall com.martin.fitness | Out-Null
+}
+
 Write-Host "Installing $(Split-Path -Leaf $ApkPath)..." -ForegroundColor Cyan
-& $Adb @AdbPrefix install -r $ApkPath
+$InstallOutput = & $Adb @AdbPrefix install -r $ApkPath 2>&1 | Out-String
+Write-Host $InstallOutput.Trim()
 if ($LASTEXITCODE -ne 0) {
-    Write-Host "ERROR: ADB install failed." -ForegroundColor Red
+    if ($InstallOutput -match "INSTALL_FAILED_UPDATE_INCOMPATIBLE") {
+        Write-Host "`nSignature mismatch with the version currently on your phone." -ForegroundColor Yellow
+        Write-Host "1. Open Martin 2.0 on your phone -> Settings -> Export JSON Backup." -ForegroundColor Yellow
+        Write-Host "2. Run: push-to-phone.bat -CleanInstall" -ForegroundColor Yellow
+        Write-Host "3. Re-import your JSON backup. Future updates will install cleanly without uninstalling." -ForegroundColor Yellow
+    } else {
+        Write-Host "ERROR: ADB install failed." -ForegroundColor Red
+    }
     exit $LASTEXITCODE
 }
 
