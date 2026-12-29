@@ -3,6 +3,17 @@
 All notable changes to **Martin 2.0** (`com.martin.fitness`) are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.9.4] - 2026-12-29
+
+### Added
+- **Pre-Workout & Post-Workout Notification Actions (`Start Workout`, `Open`, `Finish Workout`) with Zero Room Schema Changes:**
+  - Added pure Kotlin `WorkoutNotificationActionPolicy` resolving workout-lifecycle-aware notification actions (strictly capped at Android's 3-action limit):
+    - **Pre-Workout (`PRE_WORKOUT`):** shows **`Start Workout` · `Take All` · `Snooze 30m`** when no workout is active, and swaps **`Start Workout`** for **`Open`** when a workout is already in progress.
+    - **Post-Workout (`POST_WORKOUT`):** shows **`Finish Workout` · `Take All` · `Dismiss`** when an active, uncompleted workout is open in Room, and omits `Finish Workout` once completed (`Take All` · `Snooze 30m`).
+  - Wired Android 12–16 trampoline-free `PendingIntent.getActivity` handoffs with distinct request codes (`FLAG_UPDATE_CURRENT | FLAG_IMMUTABLE`), `Mutex`-guarded `handleStartWorkoutFromNotification()` (rest-day/missing-template safe, records inactivity anchor, arms Active Workout Live Pill, and opens `Today`), active-session `(weekNumber, dayOfWeek)` forwarding on `Finish Workout` into `SessionWrapUpSheet`'s wait-for-load guard, and automatic cancellation of both the slot notification and its pending 45m follow-up alarm.
+- Added unit tests in `WorkoutNotificationActionPolicyTest.kt` covering all slot/phase combinations and Android's 3-action cap.
+- Bumped version metadata to `versionCode = 27` and `versionName = "1.9.4"`.
+
 ## [1.9.3] - 2026-12-29
 
 ### Added & Upgraded

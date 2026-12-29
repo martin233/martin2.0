@@ -53,6 +53,7 @@ class MainActivity : ComponentActivity() {
             val manualDayOverride by mainViewModel.manualDayOverride.collectAsStateWithLifecycle()
             val pendingFinishReview by mainViewModel.pendingFinishReview.collectAsStateWithLifecycle()
             val pendingOpenSupplements by mainViewModel.pendingOpenSupplements.collectAsStateWithLifecycle()
+            val pendingOpenToday by mainViewModel.pendingOpenToday.collectAsStateWithLifecycle()
             val supplementTopBarDot by mainViewModel.supplementTopBarDot.collectAsStateWithLifecycle()
             val updateDownloadState by mainViewModel.downloadState.collectAsStateWithLifecycle()
             val timerState by mainViewModel.timerState.collectAsStateWithLifecycle()
@@ -65,12 +66,14 @@ class MainActivity : ComponentActivity() {
                     supplementTopBarDot = supplementTopBarDot,
                     pendingFinishReview = pendingFinishReview,
                     pendingOpenSupplements = pendingOpenSupplements,
+                    pendingOpenToday = pendingOpenToday,
                     updateDownloadState = updateDownloadState,
                     timerState = timerState,
                     onSelectDayFromPlan = mainViewModel::selectDayOverride,
                     onResetDayToToday = mainViewModel::resetDayToToday,
                     onConsumePendingFinishReview = mainViewModel::consumePendingFinishReview,
                     onConsumePendingOpenSupplements = mainViewModel::consumePendingOpenSupplements,
+                    onConsumePendingOpenToday = mainViewModel::consumePendingOpenToday,
                     onAdjustTimer = mainViewModel::adjustTimer,
                     onToggleTimerPause = mainViewModel::toggleTimerPause,
                     onDismissTimer = mainViewModel::dismissTimer,
@@ -91,9 +94,24 @@ class MainActivity : ComponentActivity() {
 
     private fun handleLaunchIntent(intent: Intent?) {
         if (intent == null) return
+        // Safeguard 4: Cancel both notification AND pending 45m follow-up alarm for the tapped slot
+        intent.getStringExtra(SupplementAlarmScheduler.EXTRA_CANCEL_SUPPLEMENT_SLOT_KEY)?.let { slotKey ->
+            intent.removeExtra(SupplementAlarmScheduler.EXTRA_CANCEL_SUPPLEMENT_SLOT_KEY)
+            mainViewModel.cancelSupplementSlotNotificationAndFollowUp(slotKey)
+        }
         if (intent.getBooleanExtra(AutoUpdateNotificationHelper.EXTRA_OPEN_UPDATE_SHEET, false)) {
             intent.removeExtra(AutoUpdateNotificationHelper.EXTRA_OPEN_UPDATE_SHEET)
             mainViewModel.handleOpenUpdateSheetIntent()
+            return
+        }
+        if (intent.getBooleanExtra(SupplementAlarmScheduler.EXTRA_START_WORKOUT_FROM_NOTIFICATION, false)) {
+            intent.removeExtra(SupplementAlarmScheduler.EXTRA_START_WORKOUT_FROM_NOTIFICATION)
+            mainViewModel.handleStartWorkoutFromNotification()
+            return
+        }
+        if (intent.getBooleanExtra(SupplementAlarmScheduler.EXTRA_OPEN_TODAY_FROM_NOTIFICATION, false)) {
+            intent.removeExtra(SupplementAlarmScheduler.EXTRA_OPEN_TODAY_FROM_NOTIFICATION)
+            mainViewModel.handleOpenTodayIntent()
             return
         }
         if (intent.getBooleanExtra(SupplementAlarmScheduler.EXTRA_OPEN_SUPPLEMENTS, false)) {

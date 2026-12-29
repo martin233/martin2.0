@@ -12,6 +12,7 @@ import com.martin.fitness.domain.SupplementSlot
 import com.martin.fitness.domain.SupplementTopBarDot
 import com.martin.fitness.domain.TrainingCalculators
 import com.martin.fitness.domain.WorkoutSessionLifecycle
+import com.martin.fitness.ui.notifications.ActiveWorkoutLiveState
 import com.martin.fitness.ui.notifications.UnfinishedWorkoutReminderScheduler
 import com.martin.fitness.ui.supplements.SupplementAlarmScheduler
 import com.martin.fitness.ui.supplements.SupplementReminderPreferences
@@ -31,6 +32,7 @@ import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
 import java.time.LocalDate
 import java.time.LocalTime
 import javax.inject.Inject
@@ -77,8 +79,13 @@ class MainViewModel @Inject constructor(
     private val _pendingFinishReview = MutableStateFlow<PendingFinishReviewRequest?>(null)
     val pendingFinishReview: StateFlow<PendingFinishReviewRequest?> = _pendingFinishReview.asStateFlow()
 
+    private val startWorkoutNotificationMutex = Mutex()
+
     private val _pendingOpenSupplements = MutableStateFlow(false)
     val pendingOpenSupplements: StateFlow<Boolean> = _pendingOpenSupplements.asStateFlow()
+
+    private val _pendingOpenToday = MutableStateFlow(false)
+    val pendingOpenToday: StateFlow<Boolean> = _pendingOpenToday.asStateFlow()
 
     fun handleOpenSupplementsIntent() {
         _pendingOpenSupplements.value = true
@@ -86,6 +93,98 @@ class MainViewModel @Inject constructor(
 
     fun consumePendingOpenSupplements() {
         _pendingOpenSupplements.value = false
+    }
+
+    fun handleOpenTodayIntent() {
+        resetDayToToday()
+        _pendingOpenToday.value = true
+    }
+
+    fun consumePendingOpenToday() {
+        _pendingOpenToday.value = false
+    }
+
+    fun cancelSupplementSlotNotificationAndFollowUp(slotKey: String) {
+        val slot = SupplementSlot.fromKey(slotKey)
+        supplementAlarmScheduler.cancelSlotNotificationAndFollowUp(slot)
+    }
+
+    /**
+     * Triggered from the Pre-Workout notification's "Start Workout" action button.
+     * - Safeguard 1: Mutex-guarded so lockscreen double-taps never race or start duplicates.
+     * - Safeguard 2: Rest days / missing templates navigate cleanly to Today without crashing.
+     */
+    fun handleStartWorkoutFromNotification() {
+        resetDayToToday()
+        _pendingOpenToday.value = true
+        viewModelScope.launch {
+            if (!startWorkoutNotificationMutex.tryLock()) return@launch
+            try {
+                repository.ensureSeeded()
+                val existingActive = repository.findActiveWorkoutReminderContext()
+                if (existingActive != null) {
+                    // Already active — focus that session cleanly without resetting or duplicating
+                    selectDayOverride(existingActive.session.dayOfWeek)
+                    val activeMeso = repository.observeActiveMesocycle().firstOrNull()
+                    if (activeMeso != null && activeMeso.activeWeek != existingActive.session.weekNumber) {
+                        repository.setActiveWeek(activeMeso.id, existingActive.session.weekNumber)
+                    }
+                    syncLivePillFromContext(existingActive)
+                    return@launch
+                }
+
+                val meso = repository.observeActiveMesocycle().firstOrNull() ?: return@launch
+                val todayDow = LocalDate.now().dayOfWeek.value.coerceIn(1, 7)
+                val todayExercises = repository.observeExercisesForDay(todayDow).firstOrNull().orEmpty()
+                if (todayExercises.isEmpty()) {
+                    // Rest day or empty template — open Today cleanly without starting a bogus lifting session
+                    return@launch
+                }
+
+                val activeWeek = meso.activeWeek.coerceIn(1, 7)
+                repository.startWorkoutSession(
+                    mesocycleId = meso.id,
+                    weekNumber = activeWeek,
+                    dayOfWeek = todayDow
+                )
+                reminderScheduler.onWorkoutActivityAnchor()
+
+                val startedContext = repository.findActiveWorkoutReminderContext()
+                if (startedContext != null) {
+                    syncLivePillFromContext(
+                        context = startedContext,
+                        firstExerciseName = todayExercises.firstOrNull()?.name,
+                        firstExerciseSetSummary = todayExercises.firstOrNull()?.let { ex ->
+                            val sets = TrainingCalculators.effectiveSetsForWeek(ex.setsCount, activeWeek)
+                            if (sets > 0) "Set 1/$sets" else null
+                        }
+                    )
+                }
+            } finally {
+                startWorkoutNotificationMutex.unlock()
+            }
+        }
+    }
+
+    private fun syncLivePillFromContext(
+        context: com.martin.fitness.data.repository.ActiveWorkoutReminderContext,
+        firstExerciseName: String? = null,
+        firstExerciseSetSummary: String? = null
+    ) {
+        restTimerController.syncActiveWorkoutSession(
+            state = ActiveWorkoutLiveState(
+                isActive = true,
+                dayTitle = context.dayTitle,
+                weekNumber = context.session.weekNumber,
+                dayOfWeek = context.session.dayOfWeek,
+                startedAtEpochMs = context.startedAtEpochMs,
+                completedWorkingSets = context.completedWorkingSets,
+                totalWorkingSets = context.totalWorkingSets,
+                nextExerciseName = firstExerciseName,
+                nextExerciseSetSummary = firstExerciseSetSummary
+            ),
+            resetUserDismissal = true
+        )
     }
 
     val supplementTopBarDot: StateFlow<SupplementTopBarDot> = combine(

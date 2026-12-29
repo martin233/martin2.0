@@ -77,12 +77,14 @@ fun MartinApp(
     supplementTopBarDot: SupplementTopBarDot = SupplementTopBarDot.NONE,
     pendingFinishReview: PendingFinishReviewRequest? = null,
     pendingOpenSupplements: Boolean = false,
+    pendingOpenToday: Boolean = false,
     updateDownloadState: DownloadState,
     timerState: RestTimerState,
     onSelectDayFromPlan: (Int) -> Unit,
     onResetDayToToday: () -> Unit,
     onConsumePendingFinishReview: () -> Unit = {},
     onConsumePendingOpenSupplements: () -> Unit = {},
+    onConsumePendingOpenToday: () -> Unit = {},
     onAdjustTimer: (Int) -> Unit,
     onToggleTimerPause: () -> Unit,
     onDismissTimer: () -> Unit,
@@ -146,6 +148,13 @@ fun MartinApp(
         if (pendingOpenSupplements) {
             openSupplements()
             onConsumePendingOpenSupplements()
+        }
+    }
+
+    LaunchedEffect(pendingOpenToday) {
+        if (pendingOpenToday) {
+            navigateToTab(MainTab.TODAY)
+            onConsumePendingOpenToday()
         }
     }
 

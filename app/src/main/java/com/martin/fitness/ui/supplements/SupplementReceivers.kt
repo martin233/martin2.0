@@ -56,12 +56,21 @@ class SupplementAlarmReceiver : BroadcastReceiver() {
                 // Silently skip if all due items in this slot are already taken or excluded (Rest Day / Deload / Custom Days)
                 if (snapshot.untakenDueItems.isEmpty()) return@launch
 
+                val activeWorkoutContext = if (
+                    slot == SupplementSlot.PRE_WORKOUT || slot == SupplementSlot.POST_WORKOUT
+                ) {
+                    repo.findActiveWorkoutReminderContext()
+                } else {
+                    null
+                }
+
                 val isFollowUp = kind == SupplementAlarmScheduler.KIND_FOLLOW_UP
                 scheduler.postSlotReminderNotification(
                     slot = slot,
                     untakenItems = snapshot.untakenDueItems,
                     dateIso = today.toString(),
-                    isFollowUp = isFollowUp
+                    isFollowUp = isFollowUp,
+                    activeWorkoutContext = activeWorkoutContext
                 )
 
                 // Schedule one-shot quiet 45m follow-up nudge only after the initial daily ping
@@ -108,6 +117,10 @@ class SupplementActionReceiver : BroadcastReceiver() {
                     SupplementAlarmScheduler.ACTION_SNOOZE_30M -> {
                         scheduler.cancelSlotNotification(slot)
                         scheduler.scheduleSlotSnooze(slot, delayMinutes = 30)
+                    }
+
+                    SupplementAlarmScheduler.ACTION_DISMISS -> {
+                        scheduler.cancelSlotNotificationAndFollowUp(slot)
                     }
                 }
             } finally {

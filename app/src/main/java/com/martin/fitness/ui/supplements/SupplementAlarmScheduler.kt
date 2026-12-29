@@ -14,9 +14,14 @@ import androidx.core.app.NotificationManagerCompat
 import com.martin.fitness.MainActivity
 import com.martin.fitness.R
 import com.martin.fitness.data.local.SupplementItemEntity
+import com.martin.fitness.data.repository.ActiveWorkoutReminderContext
 import com.martin.fitness.data.repository.FitnessRepository
+import com.martin.fitness.domain.SlotNotificationAction
 import com.martin.fitness.domain.SupplementSlot
+import com.martin.fitness.domain.WorkoutNotificationActionPolicy
+import com.martin.fitness.domain.WorkoutSessionPhase
 import com.martin.fitness.ui.notifications.LiveNotificationPermissionHelper
+import com.martin.fitness.ui.notifications.UnfinishedWorkoutReminderScheduler
 import kotlinx.coroutines.flow.first
 import java.time.LocalDate
 import java.time.ZoneId
@@ -113,7 +118,8 @@ class SupplementAlarmScheduler(
             slot = SupplementSlot.POST_WORKOUT,
             untakenItems = snapshot.untakenDueItems,
             dateIso = today.toString(),
-            isFollowUp = false
+            isFollowUp = false,
+            activeWorkoutContext = null
         )
         if (settings.followUpNudgeEnabled) {
             scheduleSlotFollowUp(SupplementSlot.POST_WORKOUT, delayMinutes = 45)
@@ -125,7 +131,8 @@ class SupplementAlarmScheduler(
         slot: SupplementSlot,
         untakenItems: List<SupplementItemEntity>,
         dateIso: String,
-        isFollowUp: Boolean
+        isFollowUp: Boolean,
+        activeWorkoutContext: ActiveWorkoutReminderContext? = null
     ) {
         if (untakenItems.isEmpty()) return
         if (!LiveNotificationPermissionHelper.canPostNotifications(context)) return
@@ -135,6 +142,7 @@ class SupplementAlarmScheduler(
         val openIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
             putExtra(EXTRA_OPEN_SUPPLEMENTS, true)
+            putExtra(EXTRA_CANCEL_SUPPLEMENT_SLOT_KEY, slot.key)
         }
         val openPendingIntent = PendingIntent.getActivity(
             context,
@@ -143,28 +151,14 @@ class SupplementAlarmScheduler(
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val takeAllIntent = Intent(context, SupplementActionReceiver::class.java).apply {
-            action = ACTION_TAKE_ALL
-            putExtra(EXTRA_SLOT_KEY, slot.key)
-            putExtra(EXTRA_DATE_ISO, dateIso)
+        val workoutPhase = if (activeWorkoutContext != null) {
+            WorkoutSessionPhase.ACTIVE
+        } else {
+            WorkoutSessionPhase.IDLE
         }
-        val takeAllPendingIntent = PendingIntent.getBroadcast(
-            context,
-            REQUEST_TAKE_ALL_BASE + slot.sortIndex,
-            takeAllIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
-        val snoozeIntent = Intent(context, SupplementActionReceiver::class.java).apply {
-            action = ACTION_SNOOZE_30M
-            putExtra(EXTRA_SLOT_KEY, slot.key)
-            putExtra(EXTRA_DATE_ISO, dateIso)
-        }
-        val snoozePendingIntent = PendingIntent.getBroadcast(
-            context,
-            REQUEST_SNOOZE_ACTION_BASE + slot.sortIndex,
-            snoozeIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        val resolvedActions = WorkoutNotificationActionPolicy.resolveActions(
+            slot = slot,
+            workoutPhase = workoutPhase
         )
 
         val countLabel = if (untakenItems.size == 1) "1 item" else "${untakenItems.size} items"
@@ -187,8 +181,115 @@ class SupplementAlarmScheduler(
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setAutoCancel(true)
             .setContentIntent(openPendingIntent)
-            .addAction(0, "Take All", takeAllPendingIntent)
-            .addAction(0, "Snooze 30m", snoozePendingIntent)
+
+        resolvedActions.forEach { actionType ->
+            when (actionType) {
+                SlotNotificationAction.START_WORKOUT -> {
+                    val intent = Intent(context, MainActivity::class.java).apply {
+                        action = ACTION_START_WORKOUT
+                        flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                        putExtra(EXTRA_START_WORKOUT_FROM_NOTIFICATION, true)
+                        putExtra(EXTRA_CANCEL_SUPPLEMENT_SLOT_KEY, slot.key)
+                    }
+                    val pi = PendingIntent.getActivity(
+                        context,
+                        REQUEST_START_WORKOUT_BASE + slot.sortIndex,
+                        intent,
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                    )
+                    builder.addAction(0, "Start Workout", pi)
+                }
+
+                SlotNotificationAction.OPEN_WORKOUT -> {
+                    val intent = Intent(context, MainActivity::class.java).apply {
+                        flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                        putExtra(EXTRA_OPEN_TODAY_FROM_NOTIFICATION, true)
+                        putExtra(EXTRA_CANCEL_SUPPLEMENT_SLOT_KEY, slot.key)
+                    }
+                    val pi = PendingIntent.getActivity(
+                        context,
+                        REQUEST_OPEN_WORKOUT_BASE + slot.sortIndex,
+                        intent,
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                    )
+                    builder.addAction(0, "Open", pi)
+                }
+
+                SlotNotificationAction.FINISH_WORKOUT -> {
+                    val active = activeWorkoutContext
+                    if (active != null) {
+                        // Safeguard 3: Always carry the active session's actual (weekNumber, dayOfWeek)
+                        val intent = Intent(context, MainActivity::class.java).apply {
+                            action = ACTION_FINISH_WORKOUT
+                            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                            putExtra(UnfinishedWorkoutReminderScheduler.EXTRA_OPEN_FINISH_REVIEW, true)
+                            putExtra(UnfinishedWorkoutReminderScheduler.EXTRA_FROM_INACTIVITY_REMINDER, false)
+                            putExtra(
+                                UnfinishedWorkoutReminderScheduler.EXTRA_REMINDER_WEEK,
+                                active.session.weekNumber
+                            )
+                            putExtra(
+                                UnfinishedWorkoutReminderScheduler.EXTRA_REMINDER_DAY_OF_WEEK,
+                                active.session.dayOfWeek
+                            )
+                            putExtra(EXTRA_CANCEL_SUPPLEMENT_SLOT_KEY, slot.key)
+                        }
+                        val pi = PendingIntent.getActivity(
+                            context,
+                            REQUEST_FINISH_WORKOUT_BASE + slot.sortIndex,
+                            intent,
+                            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                        )
+                        builder.addAction(0, "Finish Workout", pi)
+                    }
+                }
+
+                SlotNotificationAction.TAKE_ALL -> {
+                    val takeAllIntent = Intent(context, SupplementActionReceiver::class.java).apply {
+                        action = ACTION_TAKE_ALL
+                        putExtra(EXTRA_SLOT_KEY, slot.key)
+                        putExtra(EXTRA_DATE_ISO, dateIso)
+                    }
+                    val pi = PendingIntent.getBroadcast(
+                        context,
+                        REQUEST_TAKE_ALL_BASE + slot.sortIndex,
+                        takeAllIntent,
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                    )
+                    builder.addAction(0, "Take All", pi)
+                }
+
+                SlotNotificationAction.SNOOZE_30M -> {
+                    val snoozeIntent = Intent(context, SupplementActionReceiver::class.java).apply {
+                        action = ACTION_SNOOZE_30M
+                        putExtra(EXTRA_SLOT_KEY, slot.key)
+                        putExtra(EXTRA_DATE_ISO, dateIso)
+                    }
+                    val pi = PendingIntent.getBroadcast(
+                        context,
+                        REQUEST_SNOOZE_ACTION_BASE + slot.sortIndex,
+                        snoozeIntent,
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                    )
+                    builder.addAction(0, "Snooze 30m", pi)
+                }
+
+                SlotNotificationAction.DISMISS -> {
+                    val dismissIntent = Intent(context, SupplementActionReceiver::class.java).apply {
+                        action = ACTION_DISMISS
+                        putExtra(EXTRA_SLOT_KEY, slot.key)
+                        putExtra(EXTRA_DATE_ISO, dateIso)
+                    }
+                    val pi = PendingIntent.getBroadcast(
+                        context,
+                        REQUEST_DISMISS_ACTION_BASE + slot.sortIndex,
+                        dismissIntent,
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                    )
+                    builder.addAction(0, "Dismiss", pi)
+                }
+            }
+        }
 
         if (isFollowUp) {
             builder.setSilent(true)
@@ -264,6 +365,9 @@ class SupplementAlarmScheduler(
     companion object {
         const val SUPPLEMENT_CHANNEL_ID = "martin_supplement_reminder_channel"
         const val EXTRA_OPEN_SUPPLEMENTS = "extra_open_supplements"
+        const val EXTRA_START_WORKOUT_FROM_NOTIFICATION = "extra_start_workout_from_notification"
+        const val EXTRA_OPEN_TODAY_FROM_NOTIFICATION = "extra_open_today_from_notification"
+        const val EXTRA_CANCEL_SUPPLEMENT_SLOT_KEY = "extra_cancel_supplement_slot_key"
         const val EXTRA_SLOT_KEY = "extra_supplement_slot_key"
         const val EXTRA_DATE_ISO = "extra_supplement_date_iso"
         const val EXTRA_ALARM_KIND = "extra_supplement_alarm_kind"
@@ -271,6 +375,9 @@ class SupplementAlarmScheduler(
         const val ACTION_SLOT_ALARM = "com.martin.fitness.supplements.SLOT_ALARM"
         const val ACTION_TAKE_ALL = "com.martin.fitness.supplements.TAKE_ALL"
         const val ACTION_SNOOZE_30M = "com.martin.fitness.supplements.SNOOZE_30M"
+        const val ACTION_DISMISS = "com.martin.fitness.supplements.DISMISS"
+        const val ACTION_START_WORKOUT = "com.martin.fitness.supplements.START_WORKOUT"
+        const val ACTION_FINISH_WORKOUT = "com.martin.fitness.supplements.FINISH_WORKOUT"
 
         const val KIND_DAILY = "DAILY"
         const val KIND_SNOOZE = "SNOOZE"
@@ -283,6 +390,10 @@ class SupplementAlarmScheduler(
         private const val REQUEST_OPEN_BASE = 4400
         private const val REQUEST_TAKE_ALL_BASE = 4500
         private const val REQUEST_SNOOZE_ACTION_BASE = 4600
+        private const val REQUEST_START_WORKOUT_BASE = 4700
+        private const val REQUEST_OPEN_WORKOUT_BASE = 4800
+        private const val REQUEST_FINISH_WORKOUT_BASE = 4900
+        private const val REQUEST_DISMISS_ACTION_BASE = 5000
 
         fun notificationIdFor(slot: SupplementSlot): Int = NOTIFICATION_ID_BASE + slot.sortIndex
 
