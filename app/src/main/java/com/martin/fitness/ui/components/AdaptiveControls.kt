@@ -3,15 +3,12 @@ package com.martin.fitness.ui.components
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -22,21 +19,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -56,12 +42,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.martin.fitness.R
 import com.martin.fitness.domain.SupplementTopBarDot
-import com.martin.fitness.ui.theme.LocalAppStyle
 import com.martin.fitness.ui.theme.LocalIsDarkTheme
 import com.martin.fitness.ui.theme.LocalSemanticColors
 import dev.irisui.buttons.IconButtonStyle
@@ -86,9 +72,8 @@ import dev.irisui.popups.IrisBottomSheet
 import dev.irisui.popups.IrisDialog
 
 /**
- * Unified press feedback modifier:
- * - COLOR_OS_FLUID: native Iris `touchMotion` (+ optional `touchGlow`, `zIndex` lift & micro-haptics)
- * - MATERIAL_YOU / STEALTH_GYM: standard Compose `clickable`
+ * Native ColorOS 17 / Iris press feedback modifier (`touchMotion` + optional `touchGlow`,
+ * `zIndex` lift, and micro-haptics).
  */
 fun Modifier.adaptivePress(
     enabled: Boolean = true,
@@ -98,47 +83,33 @@ fun Modifier.adaptivePress(
     haptic: IrisHaptic? = IrisHaptic.Tap,
     onClick: (() -> Unit)? = null
 ): Modifier = composed {
-    val style = LocalAppStyle.current
-    if (style.isColorOsFluid) {
-        val motionState = rememberTouchMotionState()
-        val (dragAxes, claimAxes, cancelOnLeave) = when (motionMode) {
-            ColorOsMotionMode.NONE -> Triple(TouchDragAxes.None, TouchDragAxes.None, true)
-            ColorOsMotionMode.FLOATING_2D -> Triple(TouchDragAxes.Both, TouchDragAxes.Both, false)
-            ColorOsMotionMode.VERTICAL_LIST_SAFE -> Triple(TouchDragAxes.Horizontal, TouchDragAxes.None, true)
-            ColorOsMotionMode.HORIZONTAL_ROW_SAFE -> Triple(TouchDragAxes.None, TouchDragAxes.None, true)
-        }
-        val motion = this
-            .zIndex(if (motionState.highlight > 0.01f) 1f else 0f)
-            .touchMotion(
-                enabled = enabled,
-                shape = shape,
-                dragAxes = dragAxes,
-                claimAxes = claimAxes,
-                cancelOnLeave = cancelOnLeave,
-                highlightAlpha = if (withGlow) 0.06f else 0.12f,
-                yieldToConsumers = motionMode != ColorOsMotionMode.FLOATING_2D,
-                state = motionState
-            )
-            .then(
-                if (withGlow) Modifier.touchGlow(strength = 0.14f, radius = 90.dp)
-                else Modifier
-            )
-        if (onClick != null) {
-            motion.irisClickable(onClick = onClick, enabled = enabled, haptic = haptic)
-        } else {
-            motion
-        }
+    val motionState = rememberTouchMotionState()
+    val (dragAxes, claimAxes, cancelOnLeave) = when (motionMode) {
+        ColorOsMotionMode.NONE -> Triple(TouchDragAxes.None, TouchDragAxes.None, true)
+        ColorOsMotionMode.FLOATING_2D -> Triple(TouchDragAxes.Both, TouchDragAxes.Both, false)
+        ColorOsMotionMode.VERTICAL_LIST_SAFE -> Triple(TouchDragAxes.Horizontal, TouchDragAxes.None, true)
+        ColorOsMotionMode.HORIZONTAL_ROW_SAFE -> Triple(TouchDragAxes.None, TouchDragAxes.None, true)
+    }
+    val motion = this
+        .zIndex(if (motionState.highlight > 0.01f) 1f else 0f)
+        .touchMotion(
+            enabled = enabled,
+            shape = shape,
+            dragAxes = dragAxes,
+            claimAxes = claimAxes,
+            cancelOnLeave = cancelOnLeave,
+            highlightAlpha = if (withGlow) 0.06f else 0.12f,
+            yieldToConsumers = motionMode != ColorOsMotionMode.FLOATING_2D,
+            state = motionState
+        )
+        .then(
+            if (withGlow) Modifier.touchGlow(strength = 0.14f, radius = 90.dp)
+            else Modifier
+        )
+    if (onClick != null) {
+        motion.irisClickable(onClick = onClick, enabled = enabled, haptic = haptic)
     } else {
-        if (onClick != null) {
-            this.clickable(
-                enabled = enabled,
-                interactionSource = remember { MutableInteractionSource() },
-                indication = androidx.compose.foundation.LocalIndication.current,
-                onClick = onClick
-            )
-        } else {
-            this
-        }
+        motion
     }
 }
 
@@ -149,21 +120,12 @@ fun AdaptiveSwitch(
     modifier: Modifier = Modifier,
     enabled: Boolean = true
 ) {
-    if (LocalAppStyle.current.isColorOsFluid) {
-        IrisSwitch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            modifier = modifier,
-            enabled = enabled
-        )
-    } else {
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            modifier = modifier,
-            enabled = enabled
-        )
-    }
+    IrisSwitch(
+        checked = checked,
+        onCheckedChange = onCheckedChange,
+        modifier = modifier,
+        enabled = enabled
+    )
 }
 
 @Composable
@@ -173,21 +135,12 @@ fun AdaptiveCheckbox(
     modifier: Modifier = Modifier,
     enabled: Boolean = true
 ) {
-    if (LocalAppStyle.current.isColorOsFluid) {
-        IrisCheckbox(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            modifier = modifier,
-            enabled = enabled
-        )
-    } else {
-        Checkbox(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            modifier = modifier,
-            enabled = enabled
-        )
-    }
+    IrisCheckbox(
+        checked = checked,
+        onCheckedChange = onCheckedChange,
+        modifier = modifier,
+        enabled = enabled
+    )
 }
 
 /**
@@ -201,17 +154,7 @@ fun IrisSetCheckButton(
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val style = LocalAppStyle.current
     val semantics = LocalSemanticColors.current
-    if (!style.isColorOsFluid) {
-        Checkbox(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            modifier = modifier
-        )
-        return
-    }
-
     val colors = IrisTheme.colors
     val shape = IrisTheme.shapes.small
     val bg by animateColorAsState(
@@ -265,31 +208,14 @@ fun AdaptiveProgressBar(
     progress: Float,
     color: Color,
     modifier: Modifier = Modifier,
-    trackColor: Color = if (LocalAppStyle.current.isColorOsFluid) {
-        IrisTheme.colors.trackEmpty
-    } else {
-        MaterialTheme.colorScheme.surfaceContainerHighest
-    }
+    trackColor: Color = IrisTheme.colors.trackEmpty
 ) {
-    val clamped = progress.coerceIn(0f, 1f)
-    if (LocalAppStyle.current.isColorOsFluid) {
-        IrisProgressBar(
-            progress = clamped,
-            modifier = modifier,
-            color = color,
-            trackColor = trackColor
-        )
-    } else {
-        LinearProgressIndicator(
-            progress = { clamped },
-            color = color,
-            trackColor = trackColor,
-            modifier = modifier
-                .fillMaxWidth()
-                .height(6.dp)
-                .clip(RoundedCornerShape(4.dp))
-        )
-    }
+    IrisProgressBar(
+        progress = progress.coerceIn(0f, 1f),
+        modifier = modifier,
+        color = color,
+        trackColor = trackColor
+    )
 }
 
 @Composable
@@ -299,29 +225,14 @@ fun AdaptiveSegmentedTabs(
     onSelectedChange: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    if (LocalAppStyle.current.isColorOsFluid) {
-        IrisSegmentedTabs(
-            options = options,
-            selectedIndex = selectedIndex.coerceIn(0, (options.size - 1).coerceAtLeast(0)),
-            onSelectedChange = onSelectedChange,
-            modifier = modifier.fillMaxWidth()
-        )
-    } else {
-        SingleChoiceSegmentedButtonRow(modifier = modifier.fillMaxWidth()) {
-            options.forEachIndexed { index, label ->
-                SegmentedButton(
-                    selected = index == selectedIndex,
-                    onClick = { onSelectedChange(index) },
-                    shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size)
-                ) {
-                    Text(label, maxLines = 1)
-                }
-            }
-        }
-    }
+    IrisSegmentedTabs(
+        options = options,
+        selectedIndex = selectedIndex.coerceIn(0, (options.size - 1).coerceAtLeast(0)),
+        onSelectedChange = onSelectedChange,
+        modifier = modifier.fillMaxWidth()
+    )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AdaptiveBottomSheet(
     visible: Boolean,
@@ -331,41 +242,20 @@ fun AdaptiveBottomSheet(
     fullHeight: Boolean = false,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    if (LocalAppStyle.current.isColorOsFluid) {
-        val sheetInk = IrisTheme.colors.content
-        // Do NOT attach colorOsContour to IrisBottomSheet's outer modifier: IrisBottomSheet applies
-        // statusBarsPadding() + 24.dp top padding + translationY AFTER modifier, so an outer contour
-        // floats above the drag handle. IrisBottomSheet already renders ColorOS's native glass rim
-        // directly on the inner animated sheet surface.
-        IrisBottomSheet(
-            visible = visible,
-            onDismissRequest = onDismissRequest,
-            modifier = modifier,
-            fullHeight = fullHeight,
-            showHandle = showHandle
-        ) {
-            CompositionLocalProvider(LocalContentColor provides sheetInk) {
-                content()
-            }
-        }
-    } else if (visible) {
-        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        val sheetInk = MaterialTheme.colorScheme.onSurface
-        ModalBottomSheet(
-            onDismissRequest = onDismissRequest,
-            sheetState = sheetState,
-            shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            contentColor = sheetInk
-        ) {
-            CompositionLocalProvider(LocalContentColor provides sheetInk) {
-                Column(
-                    modifier = modifier
-                        .fillMaxWidth()
-                        .navigationBarsPadding(),
-                    content = content
-                )
-            }
+    val sheetInk = IrisTheme.colors.content
+    // Do NOT attach colorOsContour to IrisBottomSheet's outer modifier: IrisBottomSheet applies
+    // statusBarsPadding() + 24.dp top padding + translationY AFTER modifier, so an outer contour
+    // floats above the drag handle. IrisBottomSheet already renders ColorOS's native glass rim
+    // directly on the inner animated sheet surface.
+    IrisBottomSheet(
+        visible = visible,
+        onDismissRequest = onDismissRequest,
+        modifier = modifier,
+        fullHeight = fullHeight,
+        showHandle = showHandle
+    ) {
+        CompositionLocalProvider(LocalContentColor provides sheetInk) {
+            content()
         }
     }
 }
@@ -384,57 +274,23 @@ fun AdaptiveDialog(
     confirmEnabled: Boolean = true,
     content: (@Composable ColumnScope.() -> Unit)? = null
 ) {
-    if (LocalAppStyle.current.isColorOsFluid) {
-        IrisDialog(
-            visible = visible,
-            onDismissRequest = onDismissRequest,
-            title = title,
-            confirmText = confirmText,
-            onConfirm = onConfirm,
-            modifier = modifier,
-            message = message,
-            dismissText = dismissText,
-            destructive = destructive,
-            confirmEnabled = confirmEnabled,
-            content = content
-        )
-    } else if (visible) {
-        AlertDialog(
-            onDismissRequest = onDismissRequest,
-            title = { Text(title) },
-            text = {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    if (message != null) {
-                        Text(message)
-                    }
-                    content?.invoke(this)
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = onConfirm,
-                    enabled = confirmEnabled
-                ) {
-                    Text(
-                        text = confirmText,
-                        color = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
-                    )
-                }
-            },
-            dismissButton = dismissText?.let { label ->
-                {
-                    TextButton(onClick = onDismissRequest) {
-                        Text(label)
-                    }
-                }
-            }
-        )
-    }
+    IrisDialog(
+        visible = visible,
+        onDismissRequest = onDismissRequest,
+        title = title,
+        confirmText = confirmText,
+        onConfirm = onConfirm,
+        modifier = modifier,
+        message = message,
+        dismissText = dismissText,
+        destructive = destructive,
+        confirmEnabled = confirmEnabled,
+        content = content
+    )
 }
 
 /**
  * Compact borderless pill numeric input (`kg / Reps / RIR`) for fast one-handed gym logging.
- * Uses IrisTheme tokens when COLOR_OS_FLUID is active.
  */
 @Composable
 fun CompactNumberPillField(
@@ -444,16 +300,17 @@ fun CompactNumberPillField(
     keyboardOptions: KeyboardOptions,
     onFocusChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
-    highlighted: Boolean = false
+    highlighted: Boolean = false,
+    horizontalPadding: Dp = 8.dp,
+    placeholderFontSize: TextUnit = 16.sp
 ) {
-    val isIris = LocalAppStyle.current.isColorOsFluid
     val isDark = LocalIsDarkTheme.current
     var isFocused by remember { mutableStateOf(false) }
-    val shape = if (isIris) IrisTheme.shapes.small else RoundedCornerShape(14.dp)
-    val fill = if (isIris) IrisTheme.colors.field else if (isDark) Color(0xFF252830) else Color(0xFFF2F2F4)
-    val focusRing = if (isIris) IrisTheme.colors.accent else MaterialTheme.colorScheme.primary
-    val textColor = if (isIris) IrisTheme.colors.content else MaterialTheme.colorScheme.onSurface
-    val hintColor = if (isIris) IrisTheme.colors.contentSecondary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
+    val shape = IrisTheme.shapes.small
+    val fill = IrisTheme.colors.field
+    val focusRing = IrisTheme.colors.accent
+    val textColor = IrisTheme.colors.content
+    val hintColor = IrisTheme.colors.contentSecondary
     val showRing = isFocused || highlighted
 
     Box(
@@ -461,26 +318,14 @@ fun CompactNumberPillField(
             .height(44.dp)
             .clip(shape)
             .background(fill)
-            .then(
-                if (isIris) {
-                    Modifier.colorOsContour(
-                        shape = shape,
-                        style = ColorOsContourStyle.RECESSED_PILL,
-                        isDark = isDark,
-                        accentFocusColor = focusRing,
-                        focused = showRing
-                    )
-                } else if (showRing) {
-                    Modifier.border(
-                        width = if (isFocused) 1.5.dp else 1.dp,
-                        color = focusRing.copy(alpha = if (isFocused) 0.85f else 0.45f),
-                        shape = shape
-                    )
-                } else {
-                    Modifier
-                }
+            .colorOsContour(
+                shape = shape,
+                style = ColorOsContourStyle.RECESSED_PILL,
+                isDark = isDark,
+                accentFocusColor = focusRing,
+                focused = showRing
             )
-            .padding(horizontal = 8.dp),
+            .padding(horizontal = horizontalPadding),
         contentAlignment = Alignment.Center
     ) {
         BasicTextField(
@@ -513,7 +358,7 @@ fun CompactNumberPillField(
                         Text(
                             text = placeholder,
                             style = MaterialTheme.typography.bodyLarge.copy(
-                                fontSize = 16.sp,
+                                fontSize = placeholderFontSize,
                                 fontWeight = FontWeight.Normal,
                                 fontFeatureSettings = "tnum"
                             ),
@@ -533,7 +378,7 @@ fun CompactNumberPillField(
 
 /**
  * Borderless soft-filled rounded pill input with a compact label above it,
- * matching `CompactNumberPillField` on `TodayScreen` for cohesive Iris / dark-mode styling.
+ * matching `CompactNumberPillField` on `TodayScreen`.
  */
 @Composable
 fun LabeledPillField(
@@ -545,19 +390,18 @@ fun LabeledPillField(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     textAlign: TextAlign = TextAlign.Center
 ) {
-    val isIris = LocalAppStyle.current.isColorOsFluid
     val isDark = LocalIsDarkTheme.current
     var isFocused by remember { mutableStateOf(false) }
-    val shape = if (isIris) IrisTheme.shapes.small else RoundedCornerShape(14.dp)
-    val fill = if (isIris) IrisTheme.colors.field else if (isDark) Color(0xFF252830) else Color(0xFFF2F2F4)
-    val focusRing = if (isIris) IrisTheme.colors.accent else MaterialTheme.colorScheme.primary
-    val textColor = MaterialTheme.colorScheme.onSurface
-    val labelColor = if (isIris) IrisTheme.colors.contentSecondary else MaterialTheme.colorScheme.onSurfaceVariant
-    val hintColor = if (isIris) IrisTheme.colors.contentTertiary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
+    val shape = IrisTheme.shapes.small
+    val fill = IrisTheme.colors.field
+    val focusRing = IrisTheme.colors.accent
+    val textColor = IrisTheme.colors.content
+    val labelColor = IrisTheme.colors.contentSecondary
+    val hintColor = IrisTheme.colors.contentTertiary
 
     Column(
         modifier = modifier,
-        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Text(
             text = label,
@@ -574,24 +418,12 @@ fun LabeledPillField(
                 .height(44.dp)
                 .clip(shape)
                 .background(fill)
-                .then(
-                    if (isIris) {
-                        Modifier.colorOsContour(
-                            shape = shape,
-                            style = ColorOsContourStyle.RECESSED_PILL,
-                            isDark = isDark,
-                            accentFocusColor = focusRing,
-                            focused = isFocused
-                        )
-                    } else if (isFocused) {
-                        Modifier.border(
-                            width = 1.5.dp,
-                            color = focusRing.copy(alpha = 0.85f),
-                            shape = shape
-                        )
-                    } else {
-                        Modifier
-                    }
+                .colorOsContour(
+                    shape = shape,
+                    style = ColorOsContourStyle.RECESSED_PILL,
+                    isDark = isDark,
+                    accentFocusColor = focusRing,
+                    focused = isFocused
                 )
                 .padding(horizontal = 8.dp),
             contentAlignment = if (textAlign == TextAlign.Center) Alignment.Center else Alignment.CenterStart

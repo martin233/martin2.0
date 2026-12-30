@@ -16,25 +16,6 @@ private val Context.themeDataStore: DataStore<Preferences> by preferencesDataSto
 )
 
 @Serializable
-enum class UiStyle(
-    val displayName: String,
-    val subtitle: String
-) {
-    COLOR_OS_FLUID(
-        displayName = "ColorOS Fluid",
-        subtitle = "Native ColorOS: borderless 24dp cards, airy floating dock"
-    ),
-    MATERIAL_YOU(
-        displayName = "Material You",
-        subtitle = "Dynamic wallpaper palette, 16dp tonal cards"
-    ),
-    STEALTH_GYM(
-        displayName = "Stealth Gym",
-        subtitle = "Obsidian & emerald, 12dp sharp gym focus"
-    )
-}
-
-@Serializable
 enum class DarkMode(val displayName: String) {
     SYSTEM("System"),
     DARK("Dark"),
@@ -43,7 +24,6 @@ enum class DarkMode(val displayName: String) {
 
 @Serializable
 data class ThemeSettings(
-    val uiStyle: UiStyle = UiStyle.COLOR_OS_FLUID,
     val darkMode: DarkMode = DarkMode.SYSTEM,
     val amoledBlack: Boolean = false,
     val keepScreenAwake: Boolean = false
@@ -52,36 +32,18 @@ data class ThemeSettings(
 class ThemePreferences(private val context: Context) {
 
     private object Keys {
-        val UI_STYLE = stringPreferencesKey("ui_style")
         val DARK_MODE = stringPreferencesKey("dark_mode")
         val AMOLED_BLACK = booleanPreferencesKey("amoled_black")
         val KEEP_SCREEN_AWAKE = booleanPreferencesKey("keep_screen_awake")
     }
 
     val themeSettingsFlow: Flow<ThemeSettings> = context.themeDataStore.data.map { prefs ->
-        val uiStyle = prefs[Keys.UI_STYLE]?.let { raw ->
-            runCatching { UiStyle.valueOf(raw) }.getOrNull()
-        } ?: UiStyle.COLOR_OS_FLUID
-
-        val darkMode = prefs[Keys.DARK_MODE]?.let { raw ->
-            runCatching { DarkMode.valueOf(raw) }.getOrNull()
-        } ?: DarkMode.SYSTEM
-
-        val amoledBlack = prefs[Keys.AMOLED_BLACK] ?: false
-        val keepScreenAwake = prefs[Keys.KEEP_SCREEN_AWAKE] ?: false
-
-        ThemeSettings(
-            uiStyle = uiStyle,
-            darkMode = darkMode,
-            amoledBlack = amoledBlack,
-            keepScreenAwake = keepScreenAwake
+        // Any legacy "ui_style" key ("MATERIAL_YOU" / "STEALTH_GYM") is safely ignored.
+        parseThemeSettings(
+            darkModeRaw = prefs[Keys.DARK_MODE],
+            amoledBlack = prefs[Keys.AMOLED_BLACK] ?: false,
+            keepScreenAwake = prefs[Keys.KEEP_SCREEN_AWAKE] ?: false
         )
-    }
-
-    suspend fun setUiStyle(uiStyle: UiStyle) {
-        context.themeDataStore.edit { prefs ->
-            prefs[Keys.UI_STYLE] = uiStyle.name
-        }
     }
 
     suspend fun setDarkMode(darkMode: DarkMode) {
@@ -104,10 +66,31 @@ class ThemePreferences(private val context: Context) {
 
     suspend fun applySettings(settings: ThemeSettings) {
         context.themeDataStore.edit { prefs ->
-            prefs[Keys.UI_STYLE] = settings.uiStyle.name
             prefs[Keys.DARK_MODE] = settings.darkMode.name
             prefs[Keys.AMOLED_BLACK] = settings.amoledBlack
             prefs[Keys.KEEP_SCREEN_AWAKE] = settings.keepScreenAwake
+        }
+    }
+
+    companion object {
+        /**
+         * Safely parses persisted theme fields; any legacy/unknown `ui_style` or invalid
+         * `dark_mode` string falls back to [DarkMode.SYSTEM] without throwing.
+         */
+        fun parseThemeSettings(
+            darkModeRaw: String?,
+            amoledBlack: Boolean = false,
+            keepScreenAwake: Boolean = false,
+            @Suppress("UNUSED_PARAMETER") legacyUiStyleRaw: String? = null
+        ): ThemeSettings {
+            val darkMode = darkModeRaw?.let { raw ->
+                runCatching { DarkMode.valueOf(raw) }.getOrNull()
+            } ?: DarkMode.SYSTEM
+            return ThemeSettings(
+                darkMode = darkMode,
+                amoledBlack = amoledBlack,
+                keepScreenAwake = keepScreenAwake
+            )
         }
     }
 }

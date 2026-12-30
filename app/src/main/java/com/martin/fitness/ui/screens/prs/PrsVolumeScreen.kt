@@ -259,16 +259,15 @@ private fun AnchorMultiLineChart(
     anchors: List<AnchorProgressionUi>,
     modifier: Modifier = Modifier
 ) {
-    val isIris = LocalAppStyle.current.isColorOsFluid
     val allPoints = anchors.flatMap { it.weeklyEpley1Rm.values }
-    val gridColor = if (isIris) IrisTheme.colors.divider else MaterialTheme.colorScheme.outlineVariant
-    val labelColor = if (isIris) IrisTheme.colors.contentSecondary else MaterialTheme.colorScheme.onSurfaceVariant
-    val emptyBg = if (isIris) IrisTheme.colors.field else MaterialTheme.colorScheme.surfaceContainerHigh
+    val gridColor = IrisTheme.colors.divider
+    val labelColor = IrisTheme.colors.contentSecondary
+    val emptyBg = IrisTheme.colors.field
 
     if (allPoints.isEmpty()) {
         Box(
             modifier = modifier
-                .clip(if (isIris) IrisTheme.shapes.small else RoundedCornerShape(14.dp))
+                .clip(IrisTheme.shapes.small)
                 .background(emptyBg),
             contentAlignment = Alignment.Center
         ) {
@@ -397,9 +396,8 @@ private fun AnchorSummaryRow(
     lineColor: Color
 ) {
     val semantics = LocalSemanticColors.current
-    val isIris = LocalAppStyle.current.isColorOsFluid
-    val rowBg = if (isIris) IrisTheme.colors.field else MaterialTheme.colorScheme.surfaceContainerHigh
-    val rowShape = if (isIris) IrisTheme.shapes.small else RoundedCornerShape(10.dp)
+    val rowBg = IrisTheme.colors.field
+    val rowShape = IrisTheme.shapes.small
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -685,10 +683,9 @@ private fun BodyweightRelativeStrengthCard(
     sevenDayDeltaKg: Double?,
     onLogWeight: (Double) -> Unit
 ) {
-    val isIris = LocalAppStyle.current.isColorOsFluid
     val semantics = LocalSemanticColors.current
-    val accent = if (isIris) IrisTheme.colors.accent else MaterialTheme.colorScheme.primary
-    val pillShape = if (isIris) IrisTheme.shapes.pill else RoundedCornerShape(14.dp)
+    val accent = IrisTheme.colors.accent
+    val pillShape = IrisTheme.shapes.pill
 
     var bwInput by remember(latestWeightKg) {
         mutableStateOf(latestWeightKg?.let { TrainingCalculators.formatWeight(it) } ?: "")
@@ -743,7 +740,7 @@ private fun BodyweightRelativeStrengthCard(
                     .height(46.dp)
                     .colorOsInteractiveSurface(
                         shape = pillShape,
-                        backgroundColor = if (canLog) accent else if (isIris) IrisTheme.colors.field else MaterialTheme.colorScheme.surfaceContainerHigh,
+                        backgroundColor = if (canLog) accent else IrisTheme.colors.field,
                         contourStyle = if (canLog) ColorOsContourStyle.ACCENT_PRIMARY else ColorOsContourStyle.RECESSED_PILL,
                         motionMode = ColorOsMotionMode.VERTICAL_LIST_SAFE,
                         haptic = IrisHaptic.Confirm,
@@ -786,11 +783,10 @@ private fun BodyweightTrendSparkline(
     logs: List<BodyweightLogEntity>,
     modifier: Modifier = Modifier
 ) {
-    val isIris = LocalAppStyle.current.isColorOsFluid
     val lineColor = LocalSemanticColors.current.zone2Cyan
-    val gridColor = if (isIris) IrisTheme.colors.divider else MaterialTheme.colorScheme.outlineVariant
-    val labelColor = if (isIris) IrisTheme.colors.contentSecondary else MaterialTheme.colorScheme.onSurfaceVariant
-    val bg = if (isIris) IrisTheme.colors.field else MaterialTheme.colorScheme.surfaceContainerHigh
+    val gridColor = IrisTheme.colors.divider
+    val labelColor = IrisTheme.colors.contentSecondary
+    val bg = IrisTheme.colors.field
 
     val minVal = ((logs.minOfOrNull { it.weightKg } ?: 0.0) - 0.8).coerceAtLeast(0.0)
     val maxVal = ((logs.maxOfOrNull { it.weightKg } ?: 100.0) + 0.8).coerceAtLeast(minVal + 1.0)
@@ -798,7 +794,7 @@ private fun BodyweightTrendSparkline(
 
     Column(
         modifier = modifier
-            .clip(if (isIris) IrisTheme.shapes.small else RoundedCornerShape(14.dp))
+            .clip(IrisTheme.shapes.small)
             .background(bg)
             .padding(10.dp)
     ) {

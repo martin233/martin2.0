@@ -6,27 +6,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-enum class NavBarStyle {
-    FLOATING_PILL,
-    MATERIAL_STANDARD,
-    STEALTH_COMPACT
-}
-
 @Immutable
 data class AppStyleTokens(
-    val uiStyle: UiStyle,
-    val cardCornerRadius: Dp,
-    val chipCornerRadius: Dp,
-    val inputCornerRadius: Dp,
-    val cardBorderWidth: Dp,
-    val cardTonalElevation: Dp,
-    val navBarStyle: NavBarStyle,
-    val cardPadding: Dp,
-    val sectionSpacing: Dp,
-    val bottomContentPadding: Dp
-) {
-    val isColorOsFluid: Boolean get() = uiStyle == UiStyle.COLOR_OS_FLUID
-}
+    val cardCornerRadius: Dp = 22.dp,
+    val chipCornerRadius: Dp = 16.dp,
+    val inputCornerRadius: Dp = 14.dp,
+    val cardBorderWidth: Dp = 0.dp,
+    val cardTonalElevation: Dp = 0.dp,
+    val cardPadding: Dp = 18.dp,
+    val sectionSpacing: Dp = 14.dp,
+    val bottomContentPadding: Dp = 112.dp
+)
 
 @Immutable
 data class SemanticColors(
@@ -49,45 +39,6 @@ data class SemanticColors(
     val supersetIndigoOnContainer: Color,
     val optimalGreenOnContainer: Color
 )
-
-fun appStyleTokensFor(uiStyle: UiStyle): AppStyleTokens = when (uiStyle) {
-    UiStyle.COLOR_OS_FLUID -> AppStyleTokens(
-        uiStyle = UiStyle.COLOR_OS_FLUID,
-        cardCornerRadius = 22.dp,
-        chipCornerRadius = 16.dp,
-        inputCornerRadius = 14.dp,
-        cardBorderWidth = 0.dp,
-        cardTonalElevation = 0.dp,
-        navBarStyle = NavBarStyle.FLOATING_PILL,
-        cardPadding = 18.dp,
-        sectionSpacing = 14.dp,
-        bottomContentPadding = 112.dp
-    )
-    UiStyle.MATERIAL_YOU -> AppStyleTokens(
-        uiStyle = UiStyle.MATERIAL_YOU,
-        cardCornerRadius = 16.dp,
-        chipCornerRadius = 12.dp,
-        inputCornerRadius = 12.dp,
-        cardBorderWidth = 0.dp,
-        cardTonalElevation = 3.dp,
-        navBarStyle = NavBarStyle.MATERIAL_STANDARD,
-        cardPadding = 16.dp,
-        sectionSpacing = 12.dp,
-        bottomContentPadding = 96.dp
-    )
-    UiStyle.STEALTH_GYM -> AppStyleTokens(
-        uiStyle = UiStyle.STEALTH_GYM,
-        cardCornerRadius = 12.dp,
-        chipCornerRadius = 8.dp,
-        inputCornerRadius = 8.dp,
-        cardBorderWidth = 1.dp,
-        cardTonalElevation = 0.dp,
-        navBarStyle = NavBarStyle.STEALTH_COMPACT,
-        cardPadding = 14.dp,
-        sectionSpacing = 10.dp,
-        bottomContentPadding = 84.dp
-    )
-}
 
 fun semanticColorsFor(isDark: Boolean): SemanticColors = if (isDark) {
     SemanticColors(
@@ -121,9 +72,7 @@ fun semanticColorsFor(isDark: Boolean): SemanticColors = if (isDark) {
     )
 }
 
-val LocalAppStyle = staticCompositionLocalOf {
-    appStyleTokensFor(UiStyle.COLOR_OS_FLUID)
-}
+val LocalAppStyle = staticCompositionLocalOf { AppStyleTokens() }
 
 val LocalSemanticColors = staticCompositionLocalOf {
     semanticColorsFor(isDark = true)

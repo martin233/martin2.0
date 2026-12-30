@@ -48,7 +48,6 @@ import com.martin.fitness.BuildConfig
 import com.martin.fitness.data.update.ApkInstaller
 import com.martin.fitness.data.update.AppUpdateRelease
 import com.martin.fitness.data.update.DownloadState
-import com.martin.fitness.ui.theme.LocalAppStyle
 import com.martin.fitness.ui.theme.LocalIsDarkTheme
 import com.martin.fitness.ui.theme.LocalSemanticColors
 import dev.irisui.core.IrisTheme
@@ -80,7 +79,6 @@ fun UpdateAvailableSheet(
 
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    val style = LocalAppStyle.current
     val isDark = LocalIsDarkTheme.current
     val semantics = LocalSemanticColors.current
 
@@ -139,12 +137,12 @@ fun UpdateAvailableSheet(
         showHandle = true
     ) {
         if (release == null) return@AdaptiveBottomSheet
-        val primaryInk = if (style.isColorOsFluid) IrisTheme.colors.content else MaterialTheme.colorScheme.onSurface
-        val secondaryInk = if (style.isColorOsFluid) IrisTheme.colors.contentSecondary else MaterialTheme.colorScheme.onSurfaceVariant
-        val accent = if (style.isColorOsFluid) IrisTheme.colors.accent else MaterialTheme.colorScheme.primary
-        val fieldBg = if (style.isColorOsFluid) IrisTheme.colors.field else MaterialTheme.colorScheme.surfaceContainerHigh
-        val notesShape = if (style.isColorOsFluid) IrisTheme.shapes.small else RoundedCornerShape(16.dp)
-        val pillShape = if (style.isColorOsFluid) IrisTheme.shapes.pill else RoundedCornerShape(14.dp)
+        val primaryInk = IrisTheme.colors.content
+        val secondaryInk = IrisTheme.colors.contentSecondary
+        val accent = IrisTheme.colors.accent
+        val fieldBg = IrisTheme.colors.field
+        val notesShape = IrisTheme.shapes.small
+        val pillShape = IrisTheme.shapes.pill
 
         Column(
             modifier = Modifier
@@ -229,16 +227,10 @@ fun UpdateAvailableSheet(
                     .heightIn(max = 240.dp)
                     .clip(notesShape)
                     .background(fieldBg)
-                    .then(
-                        if (style.isColorOsFluid) {
-                            Modifier.colorOsContour(
-                                shape = notesShape,
-                                style = ColorOsContourStyle.RECESSED_PILL,
-                                isDark = isDark
-                            )
-                        } else {
-                            Modifier
-                        }
+                    .colorOsContour(
+                        shape = notesShape,
+                        style = ColorOsContourStyle.RECESSED_PILL,
+                        isDark = isDark
                     )
                     .padding(14.dp)
                     .verticalScroll(rememberScrollState())

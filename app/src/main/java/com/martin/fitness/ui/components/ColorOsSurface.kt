@@ -1,10 +1,6 @@
 package com.martin.fitness.ui.components
 
-import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -18,7 +14,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import com.martin.fitness.ui.theme.LocalAppStyle
 import com.martin.fitness.ui.theme.LocalIsDarkTheme
 import dev.irisui.effects.IrisHaptic
 import dev.irisui.effects.TouchDragAxes
@@ -60,7 +55,7 @@ fun Modifier.colorOsContour(
     accentFocusColor: Color = Color.Unspecified,
     focused: Boolean = false
 ): Modifier = composed {
-    if (!LocalAppStyle.current.isColorOsFluid || style == ColorOsContourStyle.NONE) return@composed this
+    if (style == ColorOsContourStyle.NONE) return@composed this
 
     val strokeWidth: Dp = when (style) {
         ColorOsContourStyle.NONE -> 0.dp
@@ -171,22 +166,7 @@ fun Modifier.colorOsInteractiveSurface(
     enabled: Boolean = true,
     onClick: (() -> Unit)? = null
 ): Modifier = composed {
-    val style = LocalAppStyle.current
     val isDark = LocalIsDarkTheme.current
-
-    if (!style.isColorOsFluid) {
-        val base = this.clip(shape).background(backgroundColor)
-        return@composed if (onClick != null) {
-            base.clickable(
-                enabled = enabled,
-                interactionSource = remember { MutableInteractionSource() },
-                indication = LocalIndication.current,
-                onClick = onClick
-            )
-        } else {
-            base
-        }
-    }
 
     val motionState = rememberTouchMotionState()
     val (dragAxes, claimAxes, cancelOnLeave) = when (motionMode) {

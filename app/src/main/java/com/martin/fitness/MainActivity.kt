@@ -54,6 +54,7 @@ class MainActivity : ComponentActivity() {
             val pendingFinishReview by mainViewModel.pendingFinishReview.collectAsStateWithLifecycle()
             val pendingOpenSupplements by mainViewModel.pendingOpenSupplements.collectAsStateWithLifecycle()
             val pendingOpenToday by mainViewModel.pendingOpenToday.collectAsStateWithLifecycle()
+            val pendingOpenFocusedWorkout by mainViewModel.pendingOpenFocusedWorkout.collectAsStateWithLifecycle()
             val supplementTopBarDot by mainViewModel.supplementTopBarDot.collectAsStateWithLifecycle()
             val updateDownloadState by mainViewModel.downloadState.collectAsStateWithLifecycle()
             val timerState by mainViewModel.timerState.collectAsStateWithLifecycle()
@@ -67,6 +68,7 @@ class MainActivity : ComponentActivity() {
                     pendingFinishReview = pendingFinishReview,
                     pendingOpenSupplements = pendingOpenSupplements,
                     pendingOpenToday = pendingOpenToday,
+                    pendingOpenFocusedWorkout = pendingOpenFocusedWorkout,
                     updateDownloadState = updateDownloadState,
                     timerState = timerState,
                     onSelectDayFromPlan = mainViewModel::selectDayOverride,
@@ -74,6 +76,7 @@ class MainActivity : ComponentActivity() {
                     onConsumePendingFinishReview = mainViewModel::consumePendingFinishReview,
                     onConsumePendingOpenSupplements = mainViewModel::consumePendingOpenSupplements,
                     onConsumePendingOpenToday = mainViewModel::consumePendingOpenToday,
+                    onConsumePendingOpenFocusedWorkout = mainViewModel::consumePendingOpenFocusedWorkout,
                     onAdjustTimer = mainViewModel::adjustTimer,
                     onToggleTimerPause = mainViewModel::toggleTimerPause,
                     onDismissTimer = mainViewModel::dismissTimer,

@@ -3,6 +3,19 @@
 All notable changes to **Martin 2.0** (`com.martin.fitness`) are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.10.0] - 2026-12-30
+
+### Added & Redesigned (Wave 1 — Pure ColorOS 17 / Iris UI & Two-Stage Today Flow, Zero Room Schema Changes)
+- **Pure ColorOS 17 / Iris UI Architecture:**
+  - Removed legacy `MATERIAL_YOU` and `STEALTH_GYM` theme styles, `Adaptive*` Material fallbacks, and dead conditional branches across all 6 screens, sheets, and dialogs so **ColorOS 17 / Iris UI** is the sole design system.
+  - Preserved **System / Light / Dark / AMOLED Pure Black** appearance modes with safe DataStore preference fallback and backward-compatible JSON backup restore (`ignoreUnknownKeys = true`).
+- **Two-Stage `Today` Workout Flow (`WorkoutOverviewComponents`, `FocusedExerciseOverlay`, `MuscleSilhouette`):**
+  - **Stage 1 — Workout Overview:** Scannable hero summary card with session controls (`Start Workout` / `Resume` / `Finish` / completed banner) paired with a sculpted multi-path **Front & Back Anatomical Muscle Map** (`PathParser` + `drawWithCache` at 120Hz) and a unified exercise list card with an integrated `⚡ Plyo Primer` / `Optional Sprints` row.
+  - **Stage 2 — Focused Single-Exercise Mode:** Full-screen ColorOS lifting overlay with top exercise switcher pills synced to a `HorizontalPager`, elevated active-set pill with quick weight/rep/RIR steppers, live Epley **`1RM`** (`Estimated1RmCalculator`, tabular numerals), inline prior-session history card, and a dedicated floating bottom rest controller.
+- **ColorOS 17 Polish & Competition Plate Launcher Icon:**
+  - Strengthened Light-mode `ProgressiveBlur` top scrim, polished `Today`, `Cardio`, `PRs`, `Plan`, `Settings`, and `Supplements` layouts/copy across Light, Dark, and AMOLED Pure Black (including singularized supplement dosage formatting and zero-truncation headers), and upgraded the adaptive + monochrome launcher icon to the matte gunmetal & brushed-silver **Competition Plate (`25 KG` / `M 2.0`)** design.
+- Bumped version metadata to `versionCode = 30` and `versionName = "1.10.0"`.
+
 ## [1.9.6] - 2026-12-29
 
 ### Added & Polished (Wave 1 — ColorOS 17 Feel Lock-In, Zero Room Schema Changes)

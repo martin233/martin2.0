@@ -7,9 +7,9 @@ import com.martin.fitness.domain.MuscleGroup
 import com.martin.fitness.domain.PlyoContactStatus
 import com.martin.fitness.domain.TrainingCalculators
 import com.martin.fitness.domain.WeeklyWeightPoint
-import com.martin.fitness.ui.theme.NavBarStyle
-import com.martin.fitness.ui.theme.UiStyle
-import com.martin.fitness.ui.theme.appStyleTokensFor
+import com.martin.fitness.ui.theme.AppStyleTokens
+import com.martin.fitness.ui.theme.DarkMode
+import com.martin.fitness.ui.theme.ThemePreferences
 import com.martin.fitness.ui.timer.RestTimerClockMath
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -238,26 +238,31 @@ class TrainingCalculatorsTest {
     }
 
     @Test
-    fun appStyleTokens_applyColorOs17LivingFlowWithoutTouchingOtherPresets() {
-        val colorOs = appStyleTokensFor(UiStyle.COLOR_OS_FLUID)
-        assertTrue(colorOs.isColorOsFluid)
+    fun appStyleTokens_usesColorOs17DefaultsAndLegacyPrefsMigrateSafely() {
+        val colorOs = AppStyleTokens()
         assertEquals(22.dp, colorOs.cardCornerRadius)
         assertEquals(0.dp, colorOs.cardBorderWidth)
         assertEquals(14.dp, colorOs.inputCornerRadius)
         assertEquals(18.dp, colorOs.cardPadding)
         assertEquals(14.dp, colorOs.sectionSpacing)
-        assertEquals(NavBarStyle.FLOATING_PILL, colorOs.navBarStyle)
 
-        val materialYou = appStyleTokensFor(UiStyle.MATERIAL_YOU)
-        assertFalse(materialYou.isColorOsFluid)
-        assertEquals(16.dp, materialYou.cardCornerRadius)
-        assertEquals(0.dp, materialYou.cardBorderWidth)
-        assertEquals(NavBarStyle.MATERIAL_STANDARD, materialYou.navBarStyle)
+        val migratedMaterialYou = ThemePreferences.parseThemeSettings(
+            darkModeRaw = "DARK",
+            amoledBlack = true,
+            keepScreenAwake = true,
+            legacyUiStyleRaw = "MATERIAL_YOU"
+        )
+        assertEquals(DarkMode.DARK, migratedMaterialYou.darkMode)
+        assertTrue(migratedMaterialYou.amoledBlack)
+        assertTrue(migratedMaterialYou.keepScreenAwake)
 
-        val stealthGym = appStyleTokensFor(UiStyle.STEALTH_GYM)
-        assertFalse(stealthGym.isColorOsFluid)
-        assertEquals(12.dp, stealthGym.cardCornerRadius)
-        assertEquals(1.dp, stealthGym.cardBorderWidth)
-        assertEquals(NavBarStyle.STEALTH_COMPACT, stealthGym.navBarStyle)
+        val migratedStealthInvalidDark = ThemePreferences.parseThemeSettings(
+            darkModeRaw = "INVALID_MODE",
+            amoledBlack = false,
+            keepScreenAwake = false,
+            legacyUiStyleRaw = "STEALTH_GYM"
+        )
+        assertEquals(DarkMode.SYSTEM, migratedStealthInvalidDark.darkMode)
+        assertFalse(migratedStealthInvalidDark.amoledBlack)
     }
 }

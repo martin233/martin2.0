@@ -479,7 +479,7 @@ private fun PlyoPrimerLogCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(if (style.isColorOsFluid) IrisTheme.shapes.pill else RoundedCornerShape(12.dp))
+                    .clip(IrisTheme.shapes.pill)
                     .background(semantics.sprintRose)
                     .padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -659,19 +659,9 @@ private fun SoftPillChoice(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val isIris = LocalAppStyle.current.isColorOsFluid
-    val shape = if (isIris) IrisTheme.shapes.pill else RoundedCornerShape(14.dp)
-    val bg = when {
-        selected && isIris -> IrisTheme.colors.accent
-        selected -> MaterialTheme.colorScheme.primary
-        isIris -> IrisTheme.colors.field
-        else -> MaterialTheme.colorScheme.surfaceContainerHigh
-    }
-    val fg = when {
-        selected && isIris -> IrisTheme.colors.onAccent
-        selected -> MaterialTheme.colorScheme.onPrimary
-        else -> MaterialTheme.colorScheme.onSurface
-    }
+    val shape = IrisTheme.shapes.pill
+    val bg = if (selected) IrisTheme.colors.accent else IrisTheme.colors.field
+    val fg = if (selected) IrisTheme.colors.onAccent else IrisTheme.colors.content
     Box(
         modifier = modifier
             .height(38.dp)

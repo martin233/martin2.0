@@ -18,7 +18,6 @@ import com.martin.fitness.domain.MuscleGroup
 import com.martin.fitness.domain.TendonStatus
 import com.martin.fitness.ui.theme.DarkMode
 import com.martin.fitness.ui.theme.ThemeSettings
-import com.martin.fitness.ui.theme.UiStyle
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
@@ -38,7 +37,6 @@ class BackupSerializationTest {
             schemaVersion = 5,
             exportedAtMillis = 1_750_000_000_000L,
             themeSettings = ThemeSettings(
-                uiStyle = UiStyle.STEALTH_GYM,
                 darkMode = DarkMode.DARK,
                 amoledBlack = true,
                 keepScreenAwake = true
@@ -209,7 +207,7 @@ class BackupSerializationTest {
               "schemaVersion": 1,
               "exportedAtMillis": 1750000000000,
               "themeSettings": {
-                "uiStyle": "COLOR_OS_FLUID",
+                "uiStyle": "STEALTH_GYM",
                 "darkMode": "DARK",
                 "amoledBlack": true,
                 "keepScreenAwake": false
@@ -259,6 +257,8 @@ class BackupSerializationTest {
         val decoded = json.decodeFromString<MartinBackupSnapshot>(legacyJson)
 
         assertEquals(1, decoded.schemaVersion)
+        assertEquals(DarkMode.DARK, decoded.themeSettings.darkMode)
+        assertEquals(true, decoded.themeSettings.amoledBlack)
         assertEquals(0.0, decoded.exercisePlans.first().carriageWeightKg, 0.001)
         assertEquals(2.5, decoded.exercisePlans.first().weightStepKg, 0.001)
         assertEquals(false, decoded.workoutSetLogs.first().isWarmup)

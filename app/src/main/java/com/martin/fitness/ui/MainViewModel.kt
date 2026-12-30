@@ -19,7 +19,6 @@ import com.martin.fitness.ui.supplements.SupplementReminderPreferences
 import com.martin.fitness.ui.theme.DarkMode
 import com.martin.fitness.ui.theme.ThemePreferences
 import com.martin.fitness.ui.theme.ThemeSettings
-import com.martin.fitness.ui.theme.UiStyle
 import com.martin.fitness.ui.timer.RestTimerController
 import com.martin.fitness.ui.timer.RestTimerState
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -87,6 +86,9 @@ class MainViewModel @Inject constructor(
     private val _pendingOpenToday = MutableStateFlow(false)
     val pendingOpenToday: StateFlow<Boolean> = _pendingOpenToday.asStateFlow()
 
+    private val _pendingOpenFocusedWorkout = MutableStateFlow(false)
+    val pendingOpenFocusedWorkout: StateFlow<Boolean> = _pendingOpenFocusedWorkout.asStateFlow()
+
     fun handleOpenSupplementsIntent() {
         _pendingOpenSupplements.value = true
     }
@@ -104,6 +106,10 @@ class MainViewModel @Inject constructor(
         _pendingOpenToday.value = false
     }
 
+    fun consumePendingOpenFocusedWorkout() {
+        _pendingOpenFocusedWorkout.value = false
+    }
+
     fun cancelSupplementSlotNotificationAndFollowUp(slotKey: String) {
         val slot = SupplementSlot.fromKey(slotKey)
         supplementAlarmScheduler.cancelSlotNotificationAndFollowUp(slot)
@@ -117,6 +123,7 @@ class MainViewModel @Inject constructor(
     fun handleStartWorkoutFromNotification() {
         resetDayToToday()
         _pendingOpenToday.value = true
+        _pendingOpenFocusedWorkout.value = true
         viewModelScope.launch {
             if (!startWorkoutNotificationMutex.tryLock()) return@launch
             try {
@@ -320,10 +327,6 @@ class MainViewModel @Inject constructor(
             started = SharingStarted.WhileSubscribed(5_000L),
             initialValue = 1
         )
-
-    fun setUiStyle(uiStyle: UiStyle) {
-        viewModelScope.launch { themePreferences.setUiStyle(uiStyle) }
-    }
 
     fun setDarkMode(darkMode: DarkMode) {
         viewModelScope.launch { themePreferences.setDarkMode(darkMode) }

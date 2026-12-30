@@ -112,11 +112,11 @@ fun SupplementsScreen(
     val semantics = LocalSemanticColors.current
     val listState = rememberLazyListState()
 
-    val primaryInk = if (style.isColorOsFluid) IrisTheme.colors.content else MaterialTheme.colorScheme.onSurface
-    val secondaryInk = if (style.isColorOsFluid) IrisTheme.colors.contentSecondary else MaterialTheme.colorScheme.onSurfaceVariant
-    val accent = if (style.isColorOsFluid) IrisTheme.colors.accent else MaterialTheme.colorScheme.primary
-    val fieldBg = if (style.isColorOsFluid) IrisTheme.colors.field else MaterialTheme.colorScheme.surfaceContainerHigh
-    val pillShape = if (style.isColorOsFluid) IrisTheme.shapes.pill else RoundedCornerShape(14.dp)
+    val primaryInk = IrisTheme.colors.content
+    val secondaryInk = IrisTheme.colors.contentSecondary
+    val accent = IrisTheme.colors.accent
+    val fieldBg = IrisTheme.colors.field
+    val pillShape = IrisTheme.shapes.pill
 
     var showEditorSheet by remember { mutableStateOf(false) }
     var editingItem by remember { mutableStateOf<SupplementItemEntity?>(null) }
@@ -446,68 +446,32 @@ fun SupplementsScreen(
     }
 
     val navBottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val statusTopInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
 
-    if (style.isColorOsFluid) {
-        IrisLargeTitleScaffold(
-            title = "Supplements",
-            subtitle = "Daily Stack, Refills & Streaks",
-            scrollOffset = listState.titleScrollOffset(),
-            navigationIcon = {
-                IrisBackButton(onClick = onBack)
-            },
-            actions = {
-                IrisGlassAddButton(
-                    onClick = {
-                        editingItem = null
-                        showEditorSheet = true
-                    }
-                )
-            },
-            bottomBar = null
-        ) { scaffoldPadding ->
-            val merged = PaddingValues(
-                start = 16.dp,
-                end = 16.dp,
-                top = scaffoldPadding.calculateTopPadding() + 8.dp,
-                bottom = maxOf(scaffoldPadding.calculateBottomPadding(), navBottomInset) + 40.dp
+    IrisLargeTitleScaffold(
+        title = "Supplements",
+        subtitle = "Daily Stack, Refills & Streaks",
+        scrollOffset = listState.titleScrollOffset(),
+        navigationIcon = {
+            IrisBackButton(onClick = onBack)
+        },
+        actions = {
+            IrisGlassAddButton(
+                onClick = {
+                    editingItem = null
+                    showEditorSheet = true
+                }
             )
-            listContent(merged) {
-                LargeTitle(horizontalPadding = 0.dp)
-            }
-        }
-    } else {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding()
-        ) {
-            listContent(
-                PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 76.dp),
-                null
-            )
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(16.dp)
-                    .size(52.dp)
-                    .colorOsInteractiveSurface(
-                        shape = pillShape,
-                        backgroundColor = accent,
-                        contourStyle = ColorOsContourStyle.ACCENT_PRIMARY,
-                        motionMode = ColorOsMotionMode.FLOATING_2D,
-                        haptic = IrisHaptic.Confirm,
-                        withGlow = true,
-                        onClick = {
-                            editingItem = null
-                            showEditorSheet = true
-                        }
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Rounded.Add, contentDescription = "Add supplement", tint = Color.White)
-            }
+        },
+        bottomBar = null
+    ) { scaffoldPadding ->
+        val merged = PaddingValues(
+            start = 16.dp,
+            end = 16.dp,
+            top = scaffoldPadding.calculateTopPadding() + 8.dp,
+            bottom = maxOf(scaffoldPadding.calculateBottomPadding(), navBottomInset) + 40.dp
+        )
+        listContent(merged) {
+            LargeTitle(horizontalPadding = 0.dp)
         }
     }
 
@@ -582,11 +546,11 @@ private fun SupplementSlotCard(
     val style = LocalAppStyle.current
     val isDark = LocalIsDarkTheme.current
     val semantics = LocalSemanticColors.current
-    val primaryInk = if (style.isColorOsFluid) IrisTheme.colors.content else MaterialTheme.colorScheme.onSurface
-    val secondaryInk = if (style.isColorOsFluid) IrisTheme.colors.contentSecondary else MaterialTheme.colorScheme.onSurfaceVariant
-    val accent = if (style.isColorOsFluid) IrisTheme.colors.accent else MaterialTheme.colorScheme.primary
-    val fieldBg = if (style.isColorOsFluid) IrisTheme.colors.field else MaterialTheme.colorScheme.surfaceContainerHigh
-    val pillShape = if (style.isColorOsFluid) IrisTheme.shapes.pill else RoundedCornerShape(14.dp)
+    val primaryInk = IrisTheme.colors.content
+    val secondaryInk = IrisTheme.colors.contentSecondary
+    val accent = IrisTheme.colors.accent
+    val fieldBg = IrisTheme.colors.field
+    val pillShape = IrisTheme.shapes.pill
 
     val (slotIcon, slotTint) = slotVisualFor(group.slot, accent, semantics)
     val reminderLabel = when {
@@ -776,46 +740,41 @@ private fun SupplementSlotCard(
                     modifier = Modifier
                         .weight(1f)
                         .alpha(contentAlpha),
-                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(
-                            text = item.name,
-                            style = MaterialTheme.typography.titleSmall.copy(
-                                textDecoration = if (row.isTaken) TextDecoration.LineThrough else TextDecoration.None
-                            ),
-                            fontWeight = FontWeight.SemiBold,
-                            color = primaryInk,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false)
-                        )
-                        if (item.dosage.isNotBlank()) {
-                            SemanticBadge(
-                                text = item.dosage,
-                                containerColor = fieldBg,
-                                contentColor = secondaryInk
-                            )
-                        }
-                    }
+                    Text(
+                        text = item.name,
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            textDecoration = if (row.isTaken) TextDecoration.LineThrough else TextDecoration.None
+                        ),
+                        fontWeight = FontWeight.SemiBold,
+                        color = primaryInk,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
 
-                    // Context / Schedule / Rest-Day / Deload / Servings chips
+                    val formattedDosage = formatSupplementDosage(item.dosage)
+                    // Dosage / Context / Schedule / Rest-Day / Deload / Servings chips
                     val statusTag: Pair<String, Boolean>? = when (row.dueStatus) {
                         SupplementDueStatus.OPTIONAL_REST_DAY -> "Rest day · optional" to false
                         SupplementDueStatus.PAUSED_DELOAD -> "Deload pause" to false
                         SupplementDueStatus.NOT_SCHEDULED_TODAY -> "Off schedule" to false
                         else -> if (schedule != SupplementSchedule.DAILY) schedule.shortBadge to false else null
                     }
-                    val hasChips = contextTag != SupplementContextTag.NONE || statusTag != null || item.servingsRemaining != null
+                    val hasChips = formattedDosage.isNotBlank() || contextTag != SupplementContextTag.NONE || statusTag != null || item.servingsRemaining != null
                     if (hasChips) {
                         Row(
                             modifier = Modifier.horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            if (formattedDosage.isNotBlank()) {
+                                SemanticBadge(
+                                    text = formattedDosage,
+                                    containerColor = fieldBg,
+                                    contentColor = secondaryInk
+                                )
+                            }
                             if (contextTag != SupplementContextTag.NONE) {
                                 SemanticBadge(
                                     text = contextTag.displayName,
@@ -858,11 +817,7 @@ private fun SupplementSlotCard(
 @Composable
 private fun SupplementHairlineDivider() {
     val isDark = LocalIsDarkTheme.current
-    val hairlineColor = if (LocalAppStyle.current.isColorOsFluid) {
-        if (isDark) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.06f)
-    } else {
-        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
-    }
+    val hairlineColor = if (isDark) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.06f)
     HorizontalDivider(
         modifier = Modifier.padding(start = 64.dp, end = 16.dp),
         thickness = 0.6.dp,
@@ -939,11 +894,11 @@ private fun SupplementEditorSheet(
         onDismissRequest = onDismiss,
         showHandle = true
     ) {
-        val primaryInk = if (style.isColorOsFluid) IrisTheme.colors.content else MaterialTheme.colorScheme.onSurface
-        val secondaryInk = if (style.isColorOsFluid) IrisTheme.colors.contentSecondary else MaterialTheme.colorScheme.onSurfaceVariant
-        val accent = if (style.isColorOsFluid) IrisTheme.colors.accent else MaterialTheme.colorScheme.primary
-        val fieldBg = if (style.isColorOsFluid) IrisTheme.colors.field else MaterialTheme.colorScheme.surfaceContainerHigh
-        val pillShape = if (style.isColorOsFluid) IrisTheme.shapes.pill else RoundedCornerShape(14.dp)
+        val primaryInk = IrisTheme.colors.content
+        val secondaryInk = IrisTheme.colors.contentSecondary
+        val accent = IrisTheme.colors.accent
+        val fieldBg = IrisTheme.colors.field
+        val pillShape = IrisTheme.shapes.pill
 
         Column(
             modifier = Modifier
@@ -1282,11 +1237,11 @@ private fun SlotReminderSheet(
         onDismissRequest = onDismiss,
         showHandle = true
     ) {
-        val primaryInk = if (style.isColorOsFluid) IrisTheme.colors.content else MaterialTheme.colorScheme.onSurface
-        val secondaryInk = if (style.isColorOsFluid) IrisTheme.colors.contentSecondary else MaterialTheme.colorScheme.onSurfaceVariant
-        val accent = if (style.isColorOsFluid) IrisTheme.colors.accent else MaterialTheme.colorScheme.primary
-        val fieldBg = if (style.isColorOsFluid) IrisTheme.colors.field else MaterialTheme.colorScheme.surfaceContainerHigh
-        val pillShape = if (style.isColorOsFluid) IrisTheme.shapes.pill else RoundedCornerShape(14.dp)
+        val primaryInk = IrisTheme.colors.content
+        val secondaryInk = IrisTheme.colors.contentSecondary
+        val accent = IrisTheme.colors.accent
+        val fieldBg = IrisTheme.colors.field
+        val pillShape = IrisTheme.shapes.pill
 
         Column(
             modifier = Modifier
@@ -1355,7 +1310,7 @@ private fun SlotReminderSheet(
                                     .height(38.dp)
                                     .colorOsInteractiveSurface(
                                         shape = pillShape,
-                                        backgroundColor = if (style.isColorOsFluid) IrisTheme.colors.surfaceElevated else MaterialTheme.colorScheme.surfaceContainer,
+                                        backgroundColor = IrisTheme.colors.surfaceElevated,
                                         contourStyle = ColorOsContourStyle.RECESSED_PILL,
                                         motionMode = ColorOsMotionMode.FLOATING_2D,
                                         haptic = IrisHaptic.Tick,
@@ -1454,11 +1409,10 @@ private fun SheetOptionPill(
     selected: Boolean,
     onClick: () -> Unit
 ) {
-    val style = LocalAppStyle.current
-    val primaryInk = if (style.isColorOsFluid) IrisTheme.colors.content else MaterialTheme.colorScheme.onSurface
-    val accent = if (style.isColorOsFluid) IrisTheme.colors.accent else MaterialTheme.colorScheme.primary
-    val fieldBg = if (style.isColorOsFluid) IrisTheme.colors.field else MaterialTheme.colorScheme.surfaceContainerHigh
-    val pillShape = if (style.isColorOsFluid) IrisTheme.shapes.pill else RoundedCornerShape(14.dp)
+    val primaryInk = IrisTheme.colors.content
+    val accent = IrisTheme.colors.accent
+    val fieldBg = IrisTheme.colors.field
+    val pillShape = IrisTheme.shapes.pill
 
     Box(
         modifier = Modifier
@@ -1483,5 +1437,15 @@ private fun SheetOptionPill(
             maxLines = 1,
             softWrap = false
         )
+    }
+}
+
+private val SingularDosageRegex = Regex("""^1\s+(softgel|cap|capsule|scoop|tablet|pill|drop|gummy|serving)s\b""", RegexOption.IGNORE_CASE)
+
+private fun formatSupplementDosage(raw: String): String {
+    val trimmed = raw.trim()
+    if (trimmed.isEmpty()) return ""
+    return SingularDosageRegex.replace(trimmed) { match ->
+        "1 ${match.groupValues[1]}"
     }
 }

@@ -109,10 +109,8 @@ import com.martin.fitness.ui.components.colorOsInteractiveSurface
 import com.martin.fitness.ui.notifications.LiveNotificationPermissionHelper
 import com.martin.fitness.ui.notifications.LivePromotionSupportStatus
 import com.martin.fitness.ui.theme.DarkMode
-import com.martin.fitness.ui.theme.LocalAppStyle
 import com.martin.fitness.ui.theme.LocalIsDarkTheme
 import com.martin.fitness.ui.theme.LocalSemanticColors
-import com.martin.fitness.ui.theme.UiStyle
 import dev.irisui.core.IrisTheme
 import dev.irisui.effects.IrisHaptic
 import dev.irisui.navigation.IrisBackButton
@@ -129,17 +127,16 @@ fun SettingsScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    val style = LocalAppStyle.current
     val isDark = LocalIsDarkTheme.current
     val semantics = LocalSemanticColors.current
     val listState = rememberLazyListState()
 
-    val primaryInk = if (style.isColorOsFluid) IrisTheme.colors.content else MaterialTheme.colorScheme.onSurface
-    val secondaryInk = if (style.isColorOsFluid) IrisTheme.colors.contentSecondary else MaterialTheme.colorScheme.onSurfaceVariant
-    val accent = if (style.isColorOsFluid) IrisTheme.colors.accent else MaterialTheme.colorScheme.primary
-    val fieldBg = if (style.isColorOsFluid) IrisTheme.colors.field else MaterialTheme.colorScheme.surfaceContainerHigh
-    val pillShape = if (style.isColorOsFluid) IrisTheme.shapes.pill else RoundedCornerShape(14.dp)
-    val inputShape = if (style.isColorOsFluid) IrisTheme.shapes.small else RoundedCornerShape(style.inputCornerRadius)
+    val primaryInk = IrisTheme.colors.content
+    val secondaryInk = IrisTheme.colors.contentSecondary
+    val accent = IrisTheme.colors.accent
+    val fieldBg = IrisTheme.colors.field
+    val pillShape = IrisTheme.shapes.pill
+    val inputShape = IrisTheme.shapes.small
 
     var permissionSnapshot by remember {
         mutableStateOf(LiveNotificationPermissionHelper.inspect(context))
@@ -429,30 +426,6 @@ fun SettingsScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     SettingsSectionHeader("Appearance & Display")
                     MartinCard(contentPadding = PaddingValues(vertical = 4.dp)) {
-                        // Compact Theme Engine Picker
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text(
-                                text = "Theme Engine",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.SemiBold,
-                                color = primaryInk
-                            )
-                            UiStyle.entries.forEach { preset ->
-                                CompactThemePresetRow(
-                                    preset = preset,
-                                    selected = state.themeSettings.uiStyle == preset,
-                                    onClick = { viewModel.setUiStyle(preset) }
-                                )
-                            }
-                        }
-
-                        SettingsGroupDivider()
-
                         // Brightness Segmented Control
                         Column(
                             modifier = Modifier
@@ -832,20 +805,12 @@ fun SettingsScreen(
                                         .height(46.dp)
                                         .clip(inputShape)
                                         .background(fieldBg)
-                                        .then(
-                                            if (style.isColorOsFluid) {
-                                                Modifier.colorOsContour(
-                                                    shape = inputShape,
-                                                    style = ColorOsContourStyle.RECESSED_PILL,
-                                                    isDark = isDark,
-                                                    accentFocusColor = accent,
-                                                    focused = isTokenFocused
-                                                )
-                                            } else if (isTokenFocused) {
-                                                Modifier.border(1.5.dp, accent.copy(alpha = 0.85f), inputShape)
-                                            } else {
-                                                Modifier
-                                            }
+                                        .colorOsContour(
+                                            shape = inputShape,
+                                            style = ColorOsContourStyle.RECESSED_PILL,
+                                            isDark = isDark,
+                                            accentFocusColor = accent,
+                                            focused = isTokenFocused
                                         )
                                         .padding(start = 14.dp, end = 4.dp),
                                     verticalAlignment = Alignment.CenterVertically
@@ -977,39 +942,24 @@ fun SettingsScreen(
     }
 
     val navBottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val statusTopInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
 
-    if (style.isColorOsFluid) {
-        IrisLargeTitleScaffold(
-            title = "Settings",
-            subtitle = "Live Alerts, Display & Mesocycle Data",
-            scrollOffset = listState.titleScrollOffset(),
-            navigationIcon = {
-                IrisBackButton(onClick = onBack)
-            },
-            bottomBar = null
-        ) { scaffoldPadding ->
-            val merged = PaddingValues(
-                start = 16.dp,
-                end = 16.dp,
-                top = scaffoldPadding.calculateTopPadding() + 8.dp,
-                bottom = maxOf(scaffoldPadding.calculateBottomPadding(), navBottomInset) + 40.dp
-            )
-            settingsListContent(merged) {
-                LargeTitle(horizontalPadding = 0.dp)
-            }
-        }
-    } else {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding()
-        ) {
-            settingsListContent(
-                PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 36.dp),
-                null
-            )
+    IrisLargeTitleScaffold(
+        title = "Settings",
+        subtitle = "Live Alerts, Display & Mesocycle Data",
+        scrollOffset = listState.titleScrollOffset(),
+        navigationIcon = {
+            IrisBackButton(onClick = onBack)
+        },
+        bottomBar = null
+    ) { scaffoldPadding ->
+        val merged = PaddingValues(
+            start = 16.dp,
+            end = 16.dp,
+            top = scaffoldPadding.calculateTopPadding() + 8.dp,
+            bottom = maxOf(scaffoldPadding.calculateBottomPadding(), navBottomInset) + 40.dp
+        )
+        settingsListContent(merged) {
+            LargeTitle(horizontalPadding = 0.dp)
         }
     }
 
@@ -1051,14 +1001,12 @@ private fun SettingsSectionHeader(
     title: String,
     trailingText: String? = null
 ) {
-    val style = LocalAppStyle.current
-    val secondaryInk = if (style.isColorOsFluid) IrisTheme.colors.contentSecondary else MaterialTheme.colorScheme.onSurfaceVariant
-    Row(
+    val secondaryInk = IrisTheme.colors.contentSecondary
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 6.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+        verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         Text(
             text = title,
@@ -1066,16 +1014,14 @@ private fun SettingsSectionHeader(
             fontWeight = FontWeight.SemiBold,
             color = secondaryInk,
             maxLines = 1,
-            softWrap = false,
             overflow = TextOverflow.Ellipsis
         )
         if (!trailingText.isNullOrBlank()) {
             Text(
                 text = trailingText,
                 style = MaterialTheme.typography.labelSmall,
-                color = secondaryInk,
+                color = secondaryInk.copy(alpha = 0.85f),
                 maxLines = 1,
-                softWrap = false,
                 overflow = TextOverflow.Ellipsis
             )
         }
@@ -1085,11 +1031,7 @@ private fun SettingsSectionHeader(
 @Composable
 private fun SettingsGroupDivider() {
     val isDark = LocalIsDarkTheme.current
-    val hairlineColor = if (LocalAppStyle.current.isColorOsFluid) {
-        if (isDark) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.06f)
-    } else {
-        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
-    }
+    val hairlineColor = if (isDark) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.06f)
     HorizontalDivider(
         modifier = Modifier.padding(start = 68.dp, end = 16.dp),
         thickness = 0.6.dp,
@@ -1133,15 +1075,8 @@ private fun SettingsActionRow(
     enabled: Boolean = true,
     haptic: IrisHaptic = IrisHaptic.Tap
 ) {
-    val style = LocalAppStyle.current
-    val primaryInk = if (titleColor != Color.Unspecified) {
-        titleColor
-    } else if (style.isColorOsFluid) {
-        IrisTheme.colors.content
-    } else {
-        MaterialTheme.colorScheme.onSurface
-    }
-    val secondaryInk = if (style.isColorOsFluid) IrisTheme.colors.contentSecondary else MaterialTheme.colorScheme.onSurfaceVariant
+    val primaryInk = if (titleColor != Color.Unspecified) titleColor else IrisTheme.colors.content
+    val secondaryInk = IrisTheme.colors.contentSecondary
 
     Row(
         modifier = Modifier
@@ -1172,8 +1107,7 @@ private fun SettingsActionRow(
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
                 color = primaryInk,
-                maxLines = 1,
-                softWrap = false,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
@@ -1211,9 +1145,8 @@ private fun SettingsToggleRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit
 ) {
-    val style = LocalAppStyle.current
-    val primaryInk = if (style.isColorOsFluid) IrisTheme.colors.content else MaterialTheme.colorScheme.onSurface
-    val secondaryInk = if (style.isColorOsFluid) IrisTheme.colors.contentSecondary else MaterialTheme.colorScheme.onSurfaceVariant
+    val primaryInk = IrisTheme.colors.content
+    val secondaryInk = IrisTheme.colors.contentSecondary
 
     Row(
         modifier = Modifier
@@ -1229,8 +1162,7 @@ private fun SettingsToggleRow(
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
                 color = primaryInk,
-                maxLines = 1,
-                softWrap = false,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
@@ -1245,112 +1177,6 @@ private fun SettingsToggleRow(
             checked = checked,
             onCheckedChange = onCheckedChange
         )
-    }
-}
-
-@Composable
-private fun CompactThemePresetRow(
-    preset: UiStyle,
-    selected: Boolean,
-    onClick: () -> Unit
-) {
-    val style = LocalAppStyle.current
-    val primaryInk = if (style.isColorOsFluid) IrisTheme.colors.content else MaterialTheme.colorScheme.onSurface
-    val secondaryInk = if (style.isColorOsFluid) IrisTheme.colors.contentSecondary else MaterialTheme.colorScheme.onSurfaceVariant
-    val accent = if (style.isColorOsFluid) IrisTheme.colors.accent else MaterialTheme.colorScheme.primary
-    val (bg, card, swatchAccent) = when (preset) {
-        UiStyle.COLOR_OS_FLUID -> Triple(Color(0xFF0A0B0E), Color(0xFF191B1F), Color(0xFF007AFF))
-        UiStyle.MATERIAL_YOU -> Triple(Color(0xFF111318), Color(0xFF1E2128), Color(0xFFA8C7FA))
-        UiStyle.STEALTH_GYM -> Triple(Color(0xFF0F172A), Color(0xFF1E293B), Color(0xFF145346))
-    }
-
-    val rowBg = if (selected) {
-        accent.copy(alpha = 0.14f)
-    } else if (style.isColorOsFluid) {
-        IrisTheme.colors.field
-    } else {
-        MaterialTheme.colorScheme.surfaceContainerLow
-    }
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .colorOsInteractiveSurface(
-                shape = RoundedCornerShape(16.dp),
-                backgroundColor = rowBg,
-                contourStyle = if (selected) ColorOsContourStyle.ACCENT_PRIMARY else ColorOsContourStyle.RECESSED_PILL,
-                motionMode = ColorOsMotionMode.VERTICAL_LIST_SAFE,
-                haptic = IrisHaptic.Selection,
-                withGlow = true,
-                onClick = onClick
-            )
-            .then(
-                if (!style.isColorOsFluid) {
-                    Modifier.border(
-                        width = if (selected) 1.5.dp else 1.dp,
-                        color = if (selected) accent else MaterialTheme.colorScheme.outlineVariant,
-                        shape = RoundedCornerShape(16.dp)
-                    )
-                } else {
-                    Modifier
-                }
-            )
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .size(width = 40.dp, height = 34.dp)
-                .clip(RoundedCornerShape(9.dp))
-                .background(bg)
-                .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(9.dp))
-                .padding(5.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(12.dp)
-                    .clip(RoundedCornerShape(4.dp))
-                    .background(card),
-                contentAlignment = Alignment.CenterStart
-            ) {
-                Box(
-                    modifier = Modifier
-                        .padding(start = 3.dp)
-                        .size(8.dp)
-                        .clip(CircleShape)
-                        .background(swatchAccent)
-                )
-            }
-        }
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = preset.displayName,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                color = primaryInk,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = preset.subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = secondaryInk,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-        if (selected) {
-            Icon(
-                imageVector = Icons.Rounded.CheckCircle,
-                contentDescription = "Selected theme",
-                tint = accent,
-                modifier = Modifier.size(20.dp)
-            )
-        }
     }
 }
 

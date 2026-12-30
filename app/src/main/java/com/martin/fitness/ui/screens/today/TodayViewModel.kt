@@ -12,6 +12,7 @@ import com.martin.fitness.data.local.WorkoutSetLogEntity
 import com.martin.fitness.data.repository.FitnessRepository
 import com.martin.fitness.data.repository.SetLogBatchUpdate
 import com.martin.fitness.domain.DefaultProgramSeed
+import com.martin.fitness.domain.Estimated1RmCalculator
 import com.martin.fitness.domain.HistoricalSetPoint
 import com.martin.fitness.domain.ProgressionCalculator
 import com.martin.fitness.domain.ProgressionRecommendation
@@ -36,7 +37,11 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import javax.inject.Inject
 
 data class TodaySetUiRow(
@@ -68,6 +73,27 @@ data class TodayWarmupUiRow(
     val ghostReps: Int
 )
 
+data class PriorWarmupSetUi(
+    val warmupIndex: Int,
+    val weightKg: Double?,
+    val reps: Int?
+)
+
+data class PriorWorkingSetUi(
+    val setNumber: Int,
+    val weightKg: Double?,
+    val reps: Int?,
+    val rir: Double?,
+    val estimated1RmLabel: String
+)
+
+data class PriorExerciseSessionUi(
+    val dateLabel: String,
+    val splitTitle: String,
+    val warmups: List<PriorWarmupSetUi>,
+    val workingSets: List<PriorWorkingSetUi>
+)
+
 data class TodayExerciseUiItem(
     val exercise: ExercisePlanEntity,
     val displayName: String,
@@ -83,6 +109,7 @@ data class TodayExerciseUiItem(
     val hasFillableDeloadSets: Boolean,
     val progressionRecommendation: ProgressionRecommendation? = null,
     val progressionBumpFromPrevWeekKg: Double? = null,
+    val lastSessionHistory: PriorExerciseSessionUi? = null,
     val warmupSets: List<TodayWarmupUiRow>,
     val sets: List<TodaySetUiRow>
 )
@@ -226,6 +253,7 @@ class TodayViewModel @Inject constructor(
                 val loggedByExercise = allLoggedSets
                     .filter { !it.isWarmup && it.setNumber > 0 }
                     .groupBy { it.exerciseId }
+                val allLoggedWithWarmupsByExercise = allLoggedSets.groupBy { it.exerciseId }
 
                 val prevWeekComputedTonnage = prevSession?.totalTonnageKg?.takeIf { it > 0.0 }
                     ?: SessionStatsCalculator.calculateWorkingTonnageKg(
@@ -382,11 +410,15 @@ class TodayViewModel @Inject constructor(
 
                         val isTopSet = exercise.isTopSetAnchor && setNum == 1
                         val isBackOff = exercise.isTopSetAnchor && setNum > 1
-                        val targetRep = when {
+                        val rawTargetRep = when {
                             isTopSet && !exercise.topSetRepRange.isNullOrBlank() -> exercise.topSetRepRange
                             isBackOff && !exercise.backOffRepRange.isNullOrBlank() -> exercise.backOffRepRange
                             else -> exercise.repRangeLabel
                         }
+                        val targetRep = rawTargetRep
+                            .replace(Regex("^\\d+\\s*[×xX]\\s*"), "")
+                            .substringBefore(" ")
+                            .trim()
 
                         val deloadSuggested = if (spec.isDeload && prev?.weightKg != null && prev.weightKg > 0.0) {
                             TrainingCalculators.calculateBackOffWeight(prev.weightKg, reductionFraction = 0.15)
@@ -510,6 +542,80 @@ class TodayViewModel @Inject constructor(
                         !row.isCompleted && row.suggestedDeloadKg != null
                     }
 
+                    // Most recent prior completed session (warm-ups + working sets) for inline Focused Mode card
+                    val lastSessionHistory: PriorExerciseSessionUi? = if (isSwappedToday) {
+                        null
+                    } else {
+                        val earlierLogs = allLoggedWithWarmupsByExercise[exercise.id].orEmpty()
+                            .filter { hist ->
+                                val isEarlier = hist.mesocycleId < meso.id ||
+                                    (hist.mesocycleId == meso.id && hist.weekNumber < activeWeek)
+                                val wasSwapped = SwapSessionKey(
+                                    hist.mesocycleId,
+                                    hist.weekNumber,
+                                    hist.dayOfWeek,
+                                    hist.exerciseId
+                                ) in allSwappedKeys
+                                isEarlier && !wasSwapped
+                            }
+                        val latestKey = earlierLogs
+                            .filter { !it.isWarmup && it.setNumber > 0 && it.isCompleted && (it.weightKg != null || it.reps != null) }
+                            .groupBy { Triple(it.mesocycleId, it.weekNumber, it.dayOfWeek) }
+                            .keys
+                            .maxWithOrNull(compareBy<Triple<Long, Int, Int>>({ it.first }, { it.second }, { it.third }))
+
+                        if (latestKey != null) {
+                            val sessionLogs = earlierLogs.filter {
+                                it.mesocycleId == latestKey.first &&
+                                    it.weekNumber == latestKey.second &&
+                                    it.dayOfWeek == latestKey.third
+                            }
+                            val working = sessionLogs
+                                .filter { !it.isWarmup && it.setNumber > 0 && (it.weightKg != null || it.reps != null) }
+                                .sortedBy { it.setNumber }
+                                .map { log ->
+                                    PriorWorkingSetUi(
+                                        setNumber = log.setNumber,
+                                        weightKg = log.weightKg,
+                                        reps = log.reps,
+                                        rir = log.rir,
+                                        estimated1RmLabel = Estimated1RmCalculator.format(log.weightKg, log.reps)
+                                    )
+                                }
+                            if (working.isEmpty()) {
+                                null
+                            } else {
+                                val warmups = sessionLogs
+                                    .filter { (it.isWarmup || it.setNumber < 0) && (it.weightKg != null || it.reps != null) }
+                                    .sortedByDescending { it.setNumber }
+                                    .mapIndexed { idx, wLog ->
+                                        PriorWarmupSetUi(
+                                            warmupIndex = idx + 1,
+                                            weightKg = wLog.weightKg,
+                                            reps = wLog.reps
+                                        )
+                                    }
+                                val completedEpoch = sessionLogs.mapNotNull { it.completedAtMillis }.maxOrNull()
+                                val dateLabel = if (completedEpoch != null && completedEpoch > 0L) {
+                                    val localDate = Instant.ofEpochMilli(completedEpoch)
+                                        .atZone(ZoneId.systemDefault())
+                                        .toLocalDate()
+                                    formatHistoryDateWithOrdinal(localDate)
+                                } else {
+                                    "Week ${latestKey.second}"
+                                }
+                                PriorExerciseSessionUi(
+                                    dateLabel = dateLabel,
+                                    splitTitle = DefaultProgramSeed.dayMeta(latestKey.third).splitTitle,
+                                    warmups = warmups,
+                                    workingSets = working
+                                )
+                            }
+                        } else {
+                            null
+                        }
+                    }
+
                     TodayExerciseUiItem(
                         exercise = exercise,
                         displayName = displayName,
@@ -525,6 +631,7 @@ class TodayViewModel @Inject constructor(
                         hasFillableDeloadSets = hasFillableDeload,
                         progressionRecommendation = currentProgressionRec,
                         progressionBumpFromPrevWeekKg = if (set1Log?.isCompleted != true) priorWeekProgression?.bumpKg else null,
+                        lastSessionHistory = lastSessionHistory,
                         warmupSets = warmupRows,
                         sets = setRows
                     )
@@ -713,6 +820,11 @@ class TodayViewModel @Inject constructor(
     ) {
         val state = uiState.value
         val meso = state.mesocycle ?: return
+        val wasAlreadyCompleted = state.exercises
+            .firstOrNull { it.exercise.id == exercise.id }
+            ?.sets
+            ?.firstOrNull { it.setNumber == setNumber }
+            ?.isCompleted == true
         val wasWorkoutComplete = state.exercises.isNotEmpty() && state.exercises.all { it.isAllCompleted }
         val allOtherSetsCompleted = state.exercises.all { exItem ->
             exItem.sets.all { row ->
@@ -746,7 +858,8 @@ class TodayViewModel @Inject constructor(
                 _wrapUpAutoOpenEvent.value = System.currentTimeMillis()
             }
         }
-        if (startRestTimer && isCompleted) {
+        // Safeguard 3: editing an already-completed set never re-triggers the rest timer.
+        if (startRestTimer && isCompleted && !wasAlreadyCompleted) {
             if (allOtherSetsCompleted && state.exercises.isNotEmpty()) {
                 // Entire workout is complete — dismiss any running rest timer instead of starting a new one
                 restTimerController.dismiss()
@@ -1137,6 +1250,69 @@ class TodayViewModel @Inject constructor(
         }
     }
 
+    fun startManualRestTimer(item: TodayExerciseUiItem, customSeconds: Int? = null) {
+        val state = uiState.value
+        val dayMeta = DefaultProgramSeed.dayMeta(state.selectedDayOfWeek)
+        val nextRow = item.sets.firstOrNull { !it.isCompleted }
+        val duration = (customSeconds ?: if (nextRow?.setNumber == 2 && item.exercise.topSetRestSeconds != null) {
+            item.exercise.topSetRestSeconds
+        } else {
+            item.exercise.restSeconds
+        }).coerceAtLeast(15)
+        val nextSetPos = if (nextRow != null && item.effectiveSetCount > 0) {
+            "Set ${nextRow.setNumber}/${item.effectiveSetCount}"
+        } else {
+            item.displayName
+        }
+        val targetWeight = nextRow?.weightKg?.takeIf { it > 0.0 } ?: nextRow?.ghostWeightKg?.takeIf { it > 0.0 }
+        val repTarget = nextRow?.targetRepRange?.substringBefore(" ")?.takeIf { it.isNotBlank() }
+            ?: item.exercise.repRangeLabel.substringBefore(" ")
+        val nextSetTargetText = buildString {
+            append("Next: ")
+            append(nextSetPos)
+            if (targetWeight != null) {
+                append(" · ")
+                append(TrainingCalculators.formatWeight(targetWeight))
+                append(" kg × ")
+                append(repTarget)
+            } else if (repTarget.isNotBlank()) {
+                append(" · ")
+                append(repTarget)
+                append(" reps")
+            }
+        }
+        restTimerController.start(
+            seconds = duration,
+            exerciseName = item.displayName,
+            nextSetLabel = nextSetPos,
+            nextSetTargetText = nextSetTargetText,
+            dayTitle = "${dayMeta.fullDayName} · ${dayMeta.splitTitle}"
+        )
+    }
+
+    fun resetSetsForExercise(item: TodayExerciseUiItem) {
+        val state = uiState.value
+        val meso = state.mesocycle ?: return
+        viewModelScope.launch {
+            item.sets.forEach { row ->
+                repository.deleteSetLog(
+                    mesocycleId = meso.id,
+                    weekNumber = state.activeWeek,
+                    exerciseId = item.exercise.id,
+                    setNumber = row.setNumber
+                )
+            }
+            item.warmupSets.forEach { wRow ->
+                repository.deleteSetLog(
+                    mesocycleId = meso.id,
+                    weekNumber = state.activeWeek,
+                    exerciseId = item.exercise.id,
+                    setNumber = wRow.setNumber
+                )
+            }
+        }
+    }
+
     fun adjustTimer(deltaSeconds: Int) = restTimerController.adjust(deltaSeconds)
     fun toggleTimerPause() = restTimerController.togglePause()
     fun dismissTimer() = restTimerController.dismiss()
@@ -1156,3 +1332,17 @@ private data class SwapSessionKey(
     val dayOfWeek: Int,
     val exerciseId: Long
 )
+
+private val HistoryMonthDayFormatter = DateTimeFormatter.ofPattern("EEE, MMM", Locale.US)
+
+private fun formatHistoryDateWithOrdinal(date: LocalDate): String {
+    val day = date.dayOfMonth
+    val suffix = when {
+        day in 11..13 -> "th"
+        day % 10 == 1 -> "st"
+        day % 10 == 2 -> "nd"
+        day % 10 == 3 -> "rd"
+        else -> "th"
+    }
+    return "${date.format(HistoryMonthDayFormatter)} $day$suffix"
+}

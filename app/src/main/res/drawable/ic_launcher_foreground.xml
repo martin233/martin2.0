@@ -6,209 +6,446 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- Soft Ambient Backlight Behind M (keeps splash screen & adaptive mask luminous) -->
-    <path android:pathData="M18,22h72v64h-72z">
+    <!-- Soft Studio Drop Shadow Under Plate & Barbells -->
+    <path android:pathData="M14,16h80v80h-80z">
         <aapt:attr name="android:fillColor">
             <gradient
-                android:centerX="68"
-                android:centerY="54"
-                android:gradientRadius="28"
+                android:centerX="54"
+                android:centerY="56.5"
+                android:gradientRadius="35"
                 android:type="radial">
-                <item android:offset="0.0" android:color="#300A84FF" />
-                <item android:offset="0.6" android:color="#100A84FF" />
+                <item android:offset="0.0" android:color="#A0000000" />
+                <item android:offset="0.72" android:color="#52000000" />
+                <item android:offset="1.0" android:color="#00000000" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- ===================================================================== -->
+    <!-- 1. CROSSED BRUSHED-STEEL OLYMPIC BARBELL SLEEVES (+45° and -45°)      -->
+    <!-- Tips stay strictly inside adaptive safe zone (x,y: ~27..81 in 21..87) -->
+    <!-- ===================================================================== -->
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:rotation="45">
+        <!-- Barbell Shadow -->
+        <path
+            android:pathData="M18.5,52.2 L89.5,52.2 A2.6,2.6 0 0,1 89.5,57.4 L18.5,57.4 A2.6,2.6 0 0,1 18.5,52.2 Z"
+            android:fillColor="#44000000" />
+        <!-- Brushed-Steel Sleeve Body -->
+        <path android:pathData="M18.0,51.4 L90.0,51.4 A2.6,2.6 0 0,1 90.0,56.6 L18.0,56.6 A2.6,2.6 0 0,1 18.0,51.4 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:startX="54"
+                    android:startY="51.4"
+                    android:endX="54"
+                    android:endY="56.6"
+                    android:type="linear">
+                    <item android:offset="0.0" android:color="#FF7C8694" />
+                    <item android:offset="0.28" android:color="#FFF4F7FA" />
+                    <item android:offset="0.58" android:color="#FF9EA8B5" />
+                    <item android:offset="1.0" android:color="#FF3A414B" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <!-- Left & Right Olympic Collar Rings -->
+        <path android:pathData="M24.2,49.8 L26.8,49.8 A0.8,0.8 0 0,1 27.6,50.6 L27.6,57.4 A0.8,0.8 0 0,1 26.8,58.2 L24.2,58.2 A0.8,0.8 0 0,1 23.4,57.4 L23.4,50.6 A0.8,0.8 0 0,1 24.2,49.8 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:startX="25.5"
+                    android:startY="49.8"
+                    android:endX="25.5"
+                    android:endY="58.2"
+                    android:type="linear">
+                    <item android:offset="0.0" android:color="#FF9CA6B4" />
+                    <item android:offset="0.3" android:color="#FFFFFFFF" />
+                    <item android:offset="0.65" android:color="#FF7F8996" />
+                    <item android:offset="1.0" android:color="#FF2B3038" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:pathData="M81.2,49.8 L83.8,49.8 A0.8,0.8 0 0,1 84.6,50.6 L84.6,57.4 A0.8,0.8 0 0,1 83.8,58.2 L81.2,58.2 A0.8,0.8 0 0,1 80.4,57.4 L80.4,50.6 A0.8,0.8 0 0,1 81.2,49.8 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:startX="82.5"
+                    android:startY="49.8"
+                    android:endX="82.5"
+                    android:endY="58.2"
+                    android:type="linear">
+                    <item android:offset="0.0" android:color="#FF9CA6B4" />
+                    <item android:offset="0.3" android:color="#FFFFFFFF" />
+                    <item android:offset="0.65" android:color="#FF7F8996" />
+                    <item android:offset="1.0" android:color="#FF2B3038" />
+                </gradient>
+            </aapt:attr>
+        </path>
+    </group>
+
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:rotation="-45">
+        <!-- Barbell Shadow -->
+        <path
+            android:pathData="M18.5,52.2 L89.5,52.2 A2.6,2.6 0 0,1 89.5,57.4 L18.5,57.4 A2.6,2.6 0 0,1 18.5,52.2 Z"
+            android:fillColor="#44000000" />
+        <!-- Brushed-Steel Sleeve Body -->
+        <path android:pathData="M18.0,51.4 L90.0,51.4 A2.6,2.6 0 0,1 90.0,56.6 L18.0,56.6 A2.6,2.6 0 0,1 18.0,51.4 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:startX="54"
+                    android:startY="51.4"
+                    android:endX="54"
+                    android:endY="56.6"
+                    android:type="linear">
+                    <item android:offset="0.0" android:color="#FF7C8694" />
+                    <item android:offset="0.28" android:color="#FFF4F7FA" />
+                    <item android:offset="0.58" android:color="#FF9EA8B5" />
+                    <item android:offset="1.0" android:color="#FF3A414B" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <!-- Left & Right Olympic Collar Rings -->
+        <path android:pathData="M24.2,49.8 L26.8,49.8 A0.8,0.8 0 0,1 27.6,50.6 L27.6,57.4 A0.8,0.8 0 0,1 26.8,58.2 L24.2,58.2 A0.8,0.8 0 0,1 23.4,57.4 L23.4,50.6 A0.8,0.8 0 0,1 24.2,49.8 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:startX="25.5"
+                    android:startY="49.8"
+                    android:endX="25.5"
+                    android:endY="58.2"
+                    android:type="linear">
+                    <item android:offset="0.0" android:color="#FF9CA6B4" />
+                    <item android:offset="0.3" android:color="#FFFFFFFF" />
+                    <item android:offset="0.65" android:color="#FF7F8996" />
+                    <item android:offset="1.0" android:color="#FF2B3038" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:pathData="M81.2,49.8 L83.8,49.8 A0.8,0.8 0 0,1 84.6,50.6 L84.6,57.4 A0.8,0.8 0 0,1 83.8,58.2 L81.2,58.2 A0.8,0.8 0 0,1 80.4,57.4 L80.4,50.6 A0.8,0.8 0 0,1 81.2,49.8 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:startX="82.5"
+                    android:startY="49.8"
+                    android:endX="82.5"
+                    android:endY="58.2"
+                    android:type="linear">
+                    <item android:offset="0.0" android:color="#FF9CA6B4" />
+                    <item android:offset="0.3" android:color="#FFFFFFFF" />
+                    <item android:offset="0.65" android:color="#FF7F8996" />
+                    <item android:offset="1.0" android:color="#FF2B3038" />
+                </gradient>
+            </aapt:attr>
+        </path>
+    </group>
+
+    <!-- ===================================================================== -->
+    <!-- 2. CAST-IRON / MATTE GUNMETAL OLYMPIC 25 KG PLATE (R = 25.5)          -->
+    <!-- ===================================================================== -->
+    <!-- Outer Raised Rim -->
+    <path android:pathData="M54,28.5 A25.5,25.5 0 1,1 53.99,28.5 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="34"
+                android:startY="30"
+                android:endX="76"
+                android:endY="78"
+                android:type="linear">
+                <item android:offset="0.0" android:color="#FF4C525C" />
+                <item android:offset="0.45" android:color="#FF2F343C" />
+                <item android:offset="1.0" android:color="#FF181B20" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Crisp Specular Rim Bevel -->
+    <path
+        android:pathData="M54,28.9 A25.1,25.1 0 1,1 53.99,28.9 Z"
+        android:strokeWidth="0.9"
+        android:fillColor="#00000000">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:startX="35"
+                android:startY="29"
+                android:endX="73"
+                android:endY="79"
+                android:type="linear">
+                <item android:offset="0.0" android:color="#66FFFFFF" />
+                <item android:offset="0.48" android:color="#1AFFFFFF" />
+                <item android:offset="1.0" android:color="#77000000" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Inner Recessed Plate Face (R = 21.5) -->
+    <path android:pathData="M54,32.5 A21.5,21.5 0 1,1 53.99,32.5 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="36"
+                android:startY="34"
+                android:endX="72"
+                android:endY="74"
+                android:type="linear">
+                <item android:offset="0.0" android:color="#FF2C3139" />
+                <item android:offset="0.55" android:color="#FF22262D" />
+                <item android:offset="1.0" android:color="#FF16191E" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Inner Dish Lip Shadow / Highlight -->
+    <path
+        android:pathData="M54,32.5 A21.5,21.5 0 1,1 53.99,32.5 Z"
+        android:strokeWidth="1.0"
+        android:fillColor="#00000000">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:startX="36"
+                android:startY="33"
+                android:endX="72"
+                android:endY="75"
+                android:type="linear">
+                <item android:offset="0.0" android:color="#88000000" />
+                <item android:offset="0.5" android:color="#1A000000" />
+                <item android:offset="1.0" android:color="#38FFFFFF" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- 4 Diagonal Cast-Iron Structural Spoke Ribs (45°) -->
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:rotation="45">
+        <!-- Rib Shadows -->
+        <path
+            android:pathData="M33.2,54.4 L74.8,54.4"
+            android:strokeWidth="2.4"
+            android:strokeLineCap="round"
+            android:strokeColor="#55000000" />
+        <path
+            android:pathData="M54.4,33.2 L54.4,74.8"
+            android:strokeWidth="2.4"
+            android:strokeLineCap="round"
+            android:strokeColor="#55000000" />
+        <!-- Raised Rib Tops -->
+        <path
+            android:pathData="M33.0,54.0 L75.0,54.0"
+            android:strokeWidth="1.7"
+            android:strokeLineCap="round"
+            android:strokeColor="#FF383E47" />
+        <path
+            android:pathData="M54.0,33.0 L54.0,75.0"
+            android:strokeWidth="1.7"
+            android:strokeLineCap="round"
+            android:strokeColor="#FF383E47" />
+        <!-- Fine Metallic Catchlight on Ribs -->
+        <path
+            android:pathData="M33.5,53.6 L74.5,53.6"
+            android:strokeWidth="0.45"
+            android:strokeLineCap="round"
+            android:strokeColor="#2EFFFFFF" />
+        <path
+            android:pathData="M53.6,33.5 L53.6,74.5"
+            android:strokeWidth="0.45"
+            android:strokeLineCap="round"
+            android:strokeColor="#2EFFFFFF" />
+    </group>
+
+    <!-- ===================================================================== -->
+    <!-- 3. CENTER HUB BOSS + COLOROS BLUE PRECISION RING + CHROME COLLAR      -->
+    <!-- ===================================================================== -->
+    <!-- Raised Center Boss (R = 9.8) -->
+    <path android:pathData="M54,44.2 A9.8,9.8 0 1,1 53.99,44.2 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="46"
+                android:startY="45"
+                android:endX="62"
+                android:endY="63"
+                android:type="linear">
+                <item android:offset="0.0" android:color="#FF3A404A" />
+                <item android:offset="1.0" android:color="#FF1A1E24" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Subtle ColorOS Blue Glow Around Center Collar -->
+    <path android:pathData="M43,43h22v22h-22z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerX="54"
+                android:centerY="54"
+                android:gradientRadius="10.5"
+                android:type="radial">
+                <item android:offset="0.0" android:color="#000A84FF" />
+                <item android:offset="0.65" android:color="#400A84FF" />
                 <item android:offset="1.0" android:color="#000A84FF" />
             </gradient>
         </aapt:attr>
     </path>
 
-    <path android:pathData="M18,22h72v64h-72z">
-        <aapt:attr name="android:fillColor">
-            <gradient
-                android:centerX="38"
-                android:centerY="54"
-                android:gradientRadius="26"
-                android:type="radial">
-                <item android:offset="0.0" android:color="#22F8FAFC" />
-                <item android:offset="0.6" android:color="#08E2E8F0" />
-                <item android:offset="1.0" android:color="#00FFFFFF" />
-            </gradient>
-        </aapt:attr>
-    </path>
-
-    <!-- 1. Left Vertical Pillar — Frosted Translucent White Glass (Recessed Under Top-Left Fold) -->
-    <path android:pathData="M29.25,37 A5.25,5.25 0 0,1 39.75,37 L39.75,71 A5.25,5.25 0 0,1 29.25,71 Z">
-        <aapt:attr name="android:fillColor">
-            <gradient
-                android:startX="34.5"
-                android:startY="31.75"
-                android:endX="34.5"
-                android:endY="76.25"
-                android:type="linear">
-                <item android:offset="0.0" android:color="#8894A3B8" />
-                <item android:offset="0.22" android:color="#B3CBD5E1" />
-                <item android:offset="0.65" android:color="#DCE2E8F0" />
-                <item android:offset="1.0" android:color="#F2F8FAFC" />
-            </gradient>
-        </aapt:attr>
-    </path>
-
-    <!-- Left Pillar Specular Glass Rim -->
+    <!-- Subtle Anodized ColorOS Blue (#0A84FF) Precision Accent Ring (R = 7.7) -->
     <path
-        android:pathData="M29.75,37 A4.75,4.75 0 0,1 39.25,37 L39.25,71 A4.75,4.75 0 0,1 29.75,71 Z"
-        android:strokeWidth="0.9"
+        android:pathData="M54,46.3 A7.7,7.7 0 1,1 53.99,46.3 Z"
+        android:strokeWidth="1.25"
         android:fillColor="#00000000">
         <aapt:attr name="android:strokeColor">
             <gradient
-                android:startX="29.75"
-                android:startY="37"
-                android:endX="39.25"
-                android:endY="71"
+                android:startX="47"
+                android:startY="47"
+                android:endX="61"
+                android:endY="61"
                 android:type="linear">
-                <item android:offset="0.0" android:color="#70FFFFFF" />
-                <item android:offset="0.5" android:color="#38FFFFFF" />
-                <item android:offset="1.0" android:color="#88FFFFFF" />
+                <item android:offset="0.0" android:color="#FF47B5FF" />
+                <item android:offset="0.5" android:color="#FF0A84FF" />
+                <item android:offset="1.0" android:color="#FF005ED6" />
             </gradient>
         </aapt:attr>
     </path>
 
-    <!-- 2. Right Vertical Pillar — Translucent ColorOS Blue Glass (Recessed Under Top-Right Fold) -->
-    <path android:pathData="M68.25,37 A5.25,5.25 0 0,1 78.75,37 L78.75,71 A5.25,5.25 0 0,1 68.25,71 Z">
-        <aapt:attr name="android:fillColor">
-            <gradient
-                android:startX="73.5"
-                android:startY="31.75"
-                android:endX="73.5"
-                android:endY="76.25"
-                android:type="linear">
-                <item android:offset="0.0" android:color="#A6004EBF" />
-                <item android:offset="0.26" android:color="#D90066EE" />
-                <item android:offset="0.7" android:color="#EE0A84FF" />
-                <item android:offset="1.0" android:color="#FF1E90FF" />
-            </gradient>
-        </aapt:attr>
-    </path>
-
-    <!-- Right Pillar Specular Blue Rim -->
+    <!-- Brushed-Chrome Olympic Sleeve Ring (R = 5.9, stroke 2.1) -->
     <path
-        android:pathData="M68.75,37 A4.75,4.75 0 0,1 78.25,37 L78.25,71 A4.75,4.75 0 0,1 68.75,71 Z"
-        android:strokeWidth="0.9"
+        android:pathData="M54,48.1 A5.9,5.9 0 1,1 53.99,48.1 Z"
+        android:strokeWidth="2.1"
         android:fillColor="#00000000">
         <aapt:attr name="android:strokeColor">
             <gradient
-                android:startX="68.75"
-                android:startY="37"
-                android:endX="78.25"
-                android:endY="71"
-                android:type="linear">
-                <item android:offset="0.0" android:color="#5560A5FA" />
-                <item android:offset="0.5" android:color="#4038BDF8" />
-                <item android:offset="1.0" android:color="#997DD3FC" />
-            </gradient>
-        </aapt:attr>
-    </path>
-
-    <!-- 3. Right Ascending Ribbon — Luminous ColorOS Blue Glass (Top-Right Fold to Center Valley) -->
-    <path
-        android:pathData="M54.0,60.5 L73.5,37.0"
-        android:strokeWidth="10.5"
-        android:strokeLineCap="round"
-        android:fillColor="#00000000">
-        <aapt:attr name="android:strokeColor">
-            <gradient
-                android:startX="52.0"
-                android:startY="62.0"
-                android:endX="75.0"
-                android:endY="35.0"
-                android:type="linear">
-                <item android:offset="0.0" android:color="#D90A75F0" />
-                <item android:offset="0.5" android:color="#F21A8CFF" />
-                <item android:offset="1.0" android:color="#FF47B2FF" />
-            </gradient>
-        </aapt:attr>
-    </path>
-
-    <!-- Right Ascending Ribbon Subtle Specular Edge Highlight -->
-    <path
-        android:pathData="M54.8,59.5 L73.5,37.0"
-        android:strokeWidth="8.7"
-        android:strokeLineCap="round"
-        android:fillColor="#00000000">
-        <aapt:attr name="android:strokeColor">
-            <gradient
-                android:startX="54.0"
-                android:startY="59.0"
-                android:endX="74.5"
-                android:endY="36.0"
-                android:type="linear">
-                <item android:offset="0.0" android:color="#00FFFFFF" />
-                <item android:offset="0.55" android:color="#28BAE6FD" />
-                <item android:offset="1.0" android:color="#66E0F2FE" />
-            </gradient>
-        </aapt:attr>
-    </path>
-
-    <!-- Soft Shadow Cast at Top-Right Fold Over Pillar -->
-    <path
-        android:pathData="M68.4,41.6 L73.5,37.0"
-        android:strokeWidth="1.2"
-        android:strokeLineCap="round"
-        android:strokeColor="#30001E4D"
-        android:fillColor="#00000000" />
-
-    <!-- 4. Left Descending Ribbon — Pure Frosted White Glass Overlapping Blue in Center Valley -->
-    <path
-        android:pathData="M34.5,37.0 L54.0,60.5"
-        android:strokeWidth="10.5"
-        android:strokeLineCap="round"
-        android:fillColor="#00000000">
-        <aapt:attr name="android:strokeColor">
-            <gradient
-                android:startX="33.0"
-                android:startY="35.0"
-                android:endX="56.0"
-                android:endY="62.0"
+                android:startX="48"
+                android:startY="48"
+                android:endX="60"
+                android:endY="60"
                 android:type="linear">
                 <item android:offset="0.0" android:color="#FFFFFFFF" />
-                <item android:offset="0.48" android:color="#F0EFF4FA" />
-                <item android:offset="0.82" android:color="#C8CBE3FA" />
-                <item android:offset="1.0" android:color="#B39ECDF8" />
+                <item android:offset="0.35" android:color="#FF9CA6B4" />
+                <item android:offset="0.65" android:color="#FFE6ECF2" />
+                <item android:offset="1.0" android:color="#FF4B535E" />
             </gradient>
         </aapt:attr>
     </path>
 
-    <!-- Luminous Translucent Glass Overlap Rim in Center Valley -->
+    <!-- Deep Center Borehole (R = 4.6) -->
     <path
-        android:pathData="M48.8,59.9 Q54.0,65.9 59.2,59.9"
-        android:strokeWidth="1.15"
-        android:strokeLineCap="round"
-        android:fillColor="#00000000">
-        <aapt:attr name="android:strokeColor">
+        android:pathData="M54,49.4 A4.6,4.6 0 1,1 53.99,49.4 Z"
+        android:fillColor="#FF0D0F13" />
+
+    <!-- ===================================================================== -->
+    <!-- 4. ENGRAVED BRUSHED-SILVER TYPOGRAPHY: M (TOP), 2.0 (BOT), 25 KG (L/R)-->
+    <!-- ===================================================================== -->
+
+    <!-- TOP: Stencil Brushed-Silver "M" (12 o'clock) -->
+    <!-- Subtle Drop Shadow -->
+    <path
+        android:pathData="M49.1,42.3 L49.1,35.6 L51.1,37.7 L51.1,42.3 Z M56.9,42.3 L56.9,37.7 L58.9,35.6 L58.9,42.3 Z M49.3,34.8 L51.5,34.8 L54.0,38.0 L56.5,34.8 L58.7,34.8 L54.0,40.8 Z"
+        android:fillColor="#66000000" />
+    <!-- Brushed-Silver Stencil M -->
+    <path android:pathData="M49.1,41.8 L49.1,35.1 L51.1,37.2 L51.1,41.8 Z M56.9,41.8 L56.9,37.2 L58.9,35.1 L58.9,41.8 Z M49.3,34.3 L51.5,34.3 L54.0,37.5 L56.5,34.3 L58.7,34.3 L54.0,40.3 Z">
+        <aapt:attr name="android:fillColor">
             <gradient
-                android:startX="48.8"
-                android:startY="59.9"
-                android:endX="59.2"
-                android:endY="59.9"
+                android:startX="49"
+                android:startY="34"
+                android:endX="59"
+                android:endY="42"
                 android:type="linear">
-                <item android:offset="0.0" android:color="#20FFFFFF" />
-                <item android:offset="0.5" android:color="#CCFFFFFF" />
-                <item android:offset="1.0" android:color="#40BAE6FD" />
+                <item android:offset="0.0" android:color="#FFFFFFFF" />
+                <item android:offset="0.55" android:color="#FFD5DCE4" />
+                <item android:offset="1.0" android:color="#FF96A0AD" />
             </gradient>
         </aapt:attr>
     </path>
 
-    <!-- Crisp Specular Rim Catchlights on Top-Left & Top-Right Folds -->
-    <path
-        android:pathData="M30.2,35.6 A4.6,4.6 0 0,1 38.4,34.4"
-        android:strokeWidth="1.1"
-        android:strokeLineCap="round"
-        android:strokeColor="#E6FFFFFF"
-        android:fillColor="#00000000" />
+    <!-- BOTTOM: Brushed-Silver "2.0" (6 o'clock, y: 66.2..71.8) -->
+    <group>
+        <!-- "2" -->
+        <path
+            android:pathData="M48.8,67.6 C48.8,66.4 49.7,65.9 50.8,65.9 C51.9,65.9 52.6,66.5 52.6,67.4 C52.6,68.3 51.9,68.9 50.4,70.1 L48.8,71.4 L52.7,71.4"
+            android:strokeWidth="1.25"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:strokeColor="#FFD5DCE4"
+            android:fillColor="#00000000" />
+        <!-- "." -->
+        <path
+            android:pathData="M54.3,70.7 A0.65,0.65 0 1,1 54.29,70.7 Z"
+            android:fillColor="#FFD5DCE4" />
+        <!-- "0" -->
+        <path
+            android:pathData="M57.6,65.9 A1.85,2.75 0 1,1 57.59,65.9 Z"
+            android:strokeWidth="1.25"
+            android:strokeColor="#FFD5DCE4"
+            android:fillColor="#00000000" />
+    </group>
 
-    <path
-        android:pathData="M69.6,34.4 A4.6,4.6 0 0,1 77.8,35.6"
-        android:strokeWidth="1.1"
-        android:strokeLineCap="round"
-        android:strokeColor="#B8E0F2FE"
-        android:fillColor="#00000000" />
+    <!-- LEFT QUADRANT: "25" over "KG" (9 o'clock) -->
+    <group>
+        <!-- "2" -->
+        <path
+            android:pathData="M35.2,51.2 C35.2,50.3 35.9,49.9 36.7,49.9 C37.5,49.9 38.0,50.4 38.0,51.1 C38.0,51.8 37.4,52.2 36.3,53.1 L35.2,54.0 L38.1,54.0"
+            android:strokeWidth="1.05"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:strokeColor="#FFD5DCE4"
+            android:fillColor="#00000000" />
+        <!-- "5" -->
+        <path
+            android:pathData="M42.3,49.9 L39.8,49.9 L39.7,51.7 C40.1,51.5 40.6,51.4 41.1,51.4 C41.9,51.4 42.5,51.9 42.5,52.7 C42.5,53.5 41.9,54.0 41.0,54.0 C40.3,54.0 39.8,53.7 39.5,53.4"
+            android:strokeWidth="1.05"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:strokeColor="#FFD5DCE4"
+            android:fillColor="#00000000" />
+        <!-- "K" -->
+        <path
+            android:pathData="M36.3,55.6 L36.3,58.1 M38.2,55.6 L36.5,56.9 L38.3,58.1"
+            android:strokeWidth="0.78"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:strokeColor="#FFB3BCC8"
+            android:fillColor="#00000000" />
+        <!-- "G" -->
+        <path
+            android:pathData="M41.6,56.0 C41.3,55.7 41.0,55.6 40.6,55.6 C39.8,55.6 39.4,56.1 39.4,56.85 C39.4,57.6 39.9,58.1 40.6,58.1 C41.3,58.1 41.7,57.7 41.7,57.0 L40.8,57.0"
+            android:strokeWidth="0.78"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:strokeColor="#FFB3BCC8"
+            android:fillColor="#00000000" />
+    </group>
+
+    <!-- RIGHT QUADRANT: "25" over "KG" (3 o'clock) -->
+    <group>
+        <!-- "2" -->
+        <path
+            android:pathData="M65.6,51.2 C65.6,50.3 66.3,49.9 67.1,49.9 C67.9,49.9 68.4,50.4 68.4,51.1 C68.4,51.8 67.8,52.2 66.7,53.1 L65.6,54.0 L68.5,54.0"
+            android:strokeWidth="1.05"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:strokeColor="#FFD5DCE4"
+            android:fillColor="#00000000" />
+        <!-- "5" -->
+        <path
+            android:pathData="M72.7,49.9 L70.2,49.9 L70.1,51.7 C70.5,51.5 71.0,51.4 71.5,51.4 C72.3,51.4 72.9,51.9 72.9,52.7 C72.9,53.5 72.3,54.0 71.4,54.0 C70.7,54.0 70.2,53.7 69.9,53.4"
+            android:strokeWidth="1.05"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:strokeColor="#FFD5DCE4"
+            android:fillColor="#00000000" />
+        <!-- "K" -->
+        <path
+            android:pathData="M66.7,55.6 L66.7,58.1 M68.6,55.6 L66.9,56.9 L68.7,58.1"
+            android:strokeWidth="0.78"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:strokeColor="#FFB3BCC8"
+            android:fillColor="#00000000" />
+        <!-- "G" -->
+        <path
+            android:pathData="M72.0,56.0 C71.7,55.7 71.4,55.6 71.0,55.6 C70.2,55.6 69.8,56.1 69.8,56.85 C69.8,57.6 70.3,58.1 71.0,58.1 C71.7,58.1 72.1,57.7 72.1,57.0 L71.2,57.0"
+            android:strokeWidth="0.78"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:strokeColor="#FFB3BCC8"
+            android:fillColor="#00000000" />
+    </group>
 
 </vector>

@@ -17,7 +17,6 @@ import com.martin.fitness.ui.notifications.UnfinishedWorkoutReminderScheduler
 import com.martin.fitness.ui.theme.DarkMode
 import com.martin.fitness.ui.theme.ThemePreferences
 import com.martin.fitness.ui.theme.ThemeSettings
-import com.martin.fitness.ui.theme.UiStyle
 import com.martin.fitness.ui.timer.RestTimerController
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -83,10 +82,6 @@ class SettingsViewModel @Inject constructor(
         started = SharingStarted.WhileSubscribed(5_000L),
         initialValue = SettingsUiState()
     )
-
-    fun setUiStyle(uiStyle: UiStyle) {
-        viewModelScope.launch { themePreferences.setUiStyle(uiStyle) }
-    }
 
     fun setDarkMode(darkMode: DarkMode) {
         viewModelScope.launch { themePreferences.setDarkMode(darkMode) }

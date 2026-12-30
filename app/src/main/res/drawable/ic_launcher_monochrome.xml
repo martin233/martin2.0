@@ -5,12 +5,57 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- Clean Rounded-Ribbon M Monogram for Android 13-16 Themed Icons -->
+    <!-- Crossed Olympic Barbell Ends (45°) -->
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:rotation="45">
+        <path
+            android:pathData="M18.5,51.8 L28.5,51.8 L28.5,56.2 L18.5,56.2 A2.2,2.2 0 0,1 18.5,51.8 Z M79.5,51.8 L89.5,51.8 A2.2,2.2 0 0,1 89.5,56.2 L79.5,56.2 Z"
+            android:fillColor="#FFFFFFFF" />
+    </group>
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:rotation="-45">
+        <path
+            android:pathData="M18.5,51.8 L28.5,51.8 L28.5,56.2 L18.5,56.2 A2.2,2.2 0 0,1 18.5,51.8 Z M79.5,51.8 L89.5,51.8 A2.2,2.2 0 0,1 89.5,56.2 L79.5,56.2 Z"
+            android:fillColor="#FFFFFFFF" />
+    </group>
+
+    <!-- Olympic Plate Outer Rim -->
     <path
-        android:pathData="M34.5,71.0 L34.5,37.0 L54.0,60.5 L73.5,37.0 L73.5,71.0"
-        android:strokeWidth="10.5"
+        android:pathData="M54,30.0 A24.0,24.0 0 1,1 53.99,30.0 Z"
+        android:strokeWidth="3.2"
+        android:strokeColor="#FFFFFFFF"
+        android:fillColor="#00000000" />
+
+    <!-- Center Olympic Hub Ring -->
+    <path
+        android:pathData="M54,47.5 A6.5,6.5 0 1,1 53.99,47.5 Z"
+        android:strokeWidth="2.8"
+        android:strokeColor="#FFFFFFFF"
+        android:fillColor="#00000000" />
+
+    <!-- Top Stencil "M" -->
+    <path
+        android:pathData="M49.1,42.0 L49.1,35.3 L51.1,37.4 L51.1,42.0 Z M56.9,42.0 L56.9,37.4 L58.9,35.3 L58.9,42.0 Z M49.3,34.5 L51.5,34.5 L54.0,37.7 L56.5,34.5 L58.7,34.5 L54.0,40.5 Z"
+        android:fillColor="#FFFFFFFF" />
+
+    <!-- Bottom "2.0" -->
+    <path
+        android:pathData="M49.0,67.4 C49.0,66.4 49.8,66.0 50.8,66.0 C51.8,66.0 52.5,66.5 52.5,67.3 C52.5,68.1 51.8,68.7 50.4,69.8 L49.0,71.0 L52.6,71.0"
+        android:strokeWidth="1.5"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
+        android:strokeColor="#FFFFFFFF"
+        android:fillColor="#00000000" />
+    <path
+        android:pathData="M54.3,70.3 A0.75,0.75 0 1,1 54.29,70.3 Z"
+        android:fillColor="#FFFFFFFF" />
+    <path
+        android:pathData="M57.6,66.0 A1.8,2.6 0 1,1 57.59,66.0 Z"
+        android:strokeWidth="1.5"
         android:strokeColor="#FFFFFFFF"
         android:fillColor="#00000000" />
 

@@ -36,14 +36,26 @@ fun ProgressiveBlur(
     tint: Color = IrisTheme.colors.background,
     tintAlpha: Float = 0.94f,
 ) {
-    val scrimBrush = remember(tint, tintAlpha) {
+    val isLight = !IrisTheme.colors.isDark
+    val scrimBrush = remember(tint, tintAlpha, isLight) {
         val peak = tintAlpha.coerceIn(0f, 1f)
-        Brush.verticalGradient(
-            0.00f to tint.copy(alpha = peak),
-            0.56f to tint.copy(alpha = peak * 0.84f),
-            0.82f to tint.copy(alpha = peak * 0.36f),
-            1.00f to Color.Transparent,
-        )
+        if (isLight) {
+            // Stronger mid-band dissolve in Light mode so saturated blue buttons/links
+            // disappear completely behind the top glass toolbar icons while scrolling.
+            Brush.verticalGradient(
+                0.00f to tint.copy(alpha = peak),
+                0.56f to tint.copy(alpha = (peak * 0.94f).coerceIn(0f, 1f)),
+                0.80f to tint.copy(alpha = (peak * 0.56f).coerceIn(0f, 1f)),
+                1.00f to Color.Transparent,
+            )
+        } else {
+            Brush.verticalGradient(
+                0.00f to tint.copy(alpha = peak),
+                0.56f to tint.copy(alpha = peak * 0.84f),
+                0.82f to tint.copy(alpha = peak * 0.36f),
+                1.00f to Color.Transparent,
+            )
+        }
     }
 
     Box(modifier) {

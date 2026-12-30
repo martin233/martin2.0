@@ -194,34 +194,18 @@ fun PlanCuesScreen(
                             .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        if (style.isColorOsFluid) {
+                        IrisChip(
+                            text = "All (${state.exercises.sumOf { it.setsCount }})",
+                            selected = selectedDayFilter == 0,
+                            onClick = { selectedDayFilter = 0 }
+                        )
+                        listOf(1, 2, 3, 5, 6).forEach { day ->
+                            val meta = DefaultProgramSeed.dayMeta(day)
                             IrisChip(
-                                text = "All (${state.exercises.sumOf { it.setsCount }})",
-                                selected = selectedDayFilter == 0,
-                                onClick = { selectedDayFilter = 0 }
+                                text = "${meta.shortLabel} · ${meta.splitTitle}",
+                                selected = selectedDayFilter == day,
+                                onClick = { selectedDayFilter = day }
                             )
-                            listOf(1, 2, 3, 5, 6).forEach { day ->
-                                val meta = DefaultProgramSeed.dayMeta(day)
-                                IrisChip(
-                                    text = "${meta.shortLabel} · ${meta.splitTitle}",
-                                    selected = selectedDayFilter == day,
-                                    onClick = { selectedDayFilter = day }
-                                )
-                            }
-                        } else {
-                            FilterChip(
-                                selected = selectedDayFilter == 0,
-                                onClick = { selectedDayFilter = 0 },
-                                label = { Text("All (${state.exercises.sumOf { it.setsCount }} sets)") }
-                            )
-                            listOf(1, 2, 3, 5, 6).forEach { day ->
-                                val meta = DefaultProgramSeed.dayMeta(day)
-                                FilterChip(
-                                    selected = selectedDayFilter == day,
-                                    onClick = { selectedDayFilter = day },
-                                    label = { Text("${meta.shortLabel} ${meta.splitTitle}") }
-                                )
-                            }
                         }
                     }
                 }
@@ -261,10 +245,10 @@ private fun PlanDayScheduleCard(
     val isDone = !day.isRestDay && (day.sessionPhase == WorkoutSessionPhase.COMPLETED || (day.totalSets > 0 && day.completedSets >= day.totalSets))
     val isActive = !day.isRestDay && day.sessionPhase == WorkoutSessionPhase.ACTIVE && !isDone
 
-    val containerBg = when {
-        isDone && style.isColorOsFluid -> emerald.copy(alpha = if (isDark) 0.22f else 0.13f)
-        isDone -> semantics.optimalGreenContainer.copy(alpha = 0.45f)
-        else -> Color.Unspecified
+    val containerBg = if (isDone) {
+        emerald.copy(alpha = if (isDark) 0.22f else 0.13f)
+    } else {
+        Color.Unspecified
     }
     val irisAccentBorder = if (isDone) emerald.copy(alpha = if (isDark) 0.45f else 0.32f) else Color.Unspecified
 
@@ -286,22 +270,27 @@ private fun PlanDayScheduleCard(
         ) {
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(3.dp)
+                verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
+                Text(
+                    text = "${day.fullDayName} · ${day.splitTitle}",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = IrisTheme.colors.content,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = day.muscleFocusSummary,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = IrisTheme.colors.contentSecondary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Text(
-                        text = "${day.fullDayName} · ${day.splitTitle}",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (style.isColorOsFluid) IrisTheme.colors.content else MaterialTheme.colorScheme.onSurface,
-                        softWrap = false,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
                     if (day.isCalendarToday) {
                         SemanticBadge(
                             text = "Today",
@@ -309,58 +298,46 @@ private fun PlanDayScheduleCard(
                             contentColor = MaterialTheme.colorScheme.onPrimaryContainer
                         )
                     }
+                    when {
+                        day.isRestDay -> {
+                            SemanticBadge(
+                                text = if (day.zone2Completed) "Z2 · Done" else "Rest Day",
+                                containerColor = if (day.zone2Completed) semantics.optimalGreenContainer else semantics.zone2CyanContainer,
+                                contentColor = if (day.zone2Completed) semantics.optimalGreenOnContainer else semantics.zone2CyanOnContainer
+                            )
+                        }
+                        isDone -> {
+                            SemanticBadge(
+                                text = "${day.completedSets}/${day.totalSets} · Done",
+                                containerColor = semantics.optimalGreenContainer,
+                                contentColor = semantics.optimalGreenOnContainer
+                            )
+                        }
+                        isActive -> {
+                            SemanticBadge(
+                                text = "${day.completedSets}/${day.totalSets} · Active",
+                                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                leadingDotColor = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        else -> {
+                            SemanticBadge(
+                                text = "${day.completedSets}/${day.totalSets} sets",
+                                containerColor = IrisTheme.colors.field,
+                                contentColor = IrisTheme.colors.contentSecondary
+                            )
+                        }
+                    }
                 }
-                Text(
-                    text = day.muscleFocusSummary,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (style.isColorOsFluid) IrisTheme.colors.contentSecondary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
             }
 
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                when {
-                    day.isRestDay -> {
-                        SemanticBadge(
-                            text = if (day.zone2Completed) "Z2 · Done" else "Rest Day",
-                            containerColor = if (day.zone2Completed) semantics.optimalGreenContainer else semantics.zone2CyanContainer,
-                            contentColor = if (day.zone2Completed) semantics.optimalGreenOnContainer else semantics.zone2CyanOnContainer
-                        )
-                    }
-                    isDone -> {
-                        SemanticBadge(
-                            text = "${day.completedSets}/${day.totalSets} · Done",
-                            containerColor = semantics.optimalGreenContainer,
-                            contentColor = semantics.optimalGreenOnContainer
-                        )
-                    }
-                    isActive -> {
-                        SemanticBadge(
-                            text = "${day.completedSets}/${day.totalSets} · Active",
-                            containerColor = MaterialTheme.colorScheme.primaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                            leadingDotColor = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                    else -> {
-                        SemanticBadge(
-                            text = "${day.completedSets}/${day.totalSets} sets",
-                            containerColor = if (style.isColorOsFluid) IrisTheme.colors.field else MaterialTheme.colorScheme.surfaceContainerHigh,
-                            contentColor = if (style.isColorOsFluid) IrisTheme.colors.contentSecondary else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-                Icon(
-                    imageVector = Icons.Rounded.ChevronRight,
-                    contentDescription = "Open ${day.fullDayName}",
-                    tint = if (style.isColorOsFluid) IrisTheme.colors.contentSecondary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
+            Icon(
+                imageVector = Icons.Rounded.ChevronRight,
+                contentDescription = "Open ${day.fullDayName}",
+                tint = IrisTheme.colors.contentSecondary,
+                modifier = Modifier.size(18.dp)
+            )
         }
     }
 }
@@ -404,12 +381,11 @@ private fun MesocycleWaveOverviewCard(
             for (week in 1..7) {
                 val spec = TrainingCalculators.weekWaveSpec(week)
                 val selected = week == activeWeek
-                val rowShape = if (style.isColorOsFluid) IrisTheme.shapes.small else RoundedCornerShape(12.dp)
-                val rowBg = when {
-                    selected && style.isColorOsFluid -> IrisTheme.colors.accent.copy(alpha = 0.16f)
-                    selected -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-                    style.isColorOsFluid -> IrisTheme.colors.field
-                    else -> MaterialTheme.colorScheme.surfaceContainerHigh
+                val rowShape = IrisTheme.shapes.small
+                val rowBg = if (selected) {
+                    IrisTheme.colors.accent.copy(alpha = 0.16f)
+                } else {
+                    IrisTheme.colors.field
                 }
                 Row(
                     modifier = Modifier
@@ -585,7 +561,6 @@ private fun EditSwapExerciseDialog(
             )
         },
         content = {
-            val style = LocalAppStyle.current
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -597,92 +572,47 @@ private fun EditSwapExerciseDialog(
                     Text("1-Tap Machine / Cable Swaps", style = MaterialTheme.typography.labelLarge)
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         alternatives.forEach { alt ->
-                            if (style.isColorOsFluid) {
-                                IrisChip(
-                                    text = alt,
-                                    selected = name == alt,
-                                    onClick = { name = alt }
-                                )
-                            } else {
-                                FilterChip(
-                                    selected = name == alt,
-                                    onClick = { name = alt },
-                                    label = { Text(alt) }
-                                )
-                            }
+                            IrisChip(
+                                text = alt,
+                                selected = name == alt,
+                                onClick = { name = alt }
+                            )
                         }
                     }
                 }
 
-                if (style.isColorOsFluid) {
+                LabeledPillField(
+                    label = "Exercise Name",
+                    value = name,
+                    onValueChange = { name = it },
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Start,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     LabeledPillField(
-                        label = "Exercise Name",
-                        value = name,
-                        onValueChange = { name = it },
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Start,
-                        modifier = Modifier.fillMaxWidth()
+                        label = "Sets",
+                        value = setsText,
+                        onValueChange = { setsText = it.filter { c -> c.isDigit() } },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.weight(1f)
                     )
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        LabeledPillField(
-                            label = "Sets",
-                            value = setsText,
-                            onValueChange = { setsText = it.filter { c -> c.isDigit() } },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            modifier = Modifier.weight(1f)
-                        )
-                        LabeledPillField(
-                            label = "Rest (s)",
-                            value = restText,
-                            onValueChange = { restText = it.filter { c -> c.isDigit() } },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-
                     LabeledPillField(
-                        label = "Rep Range",
-                        value = repRange,
-                        onValueChange = { repRange = it },
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Start,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                } else {
-                    OutlinedTextField(
-                        value = name,
-                        onValueChange = { name = it },
-                        label = { Text("Exercise Name") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(
-                            value = setsText,
-                            onValueChange = { setsText = it.filter { c -> c.isDigit() } },
-                            label = { Text("Sets") },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            modifier = Modifier.weight(1f)
-                        )
-                        OutlinedTextField(
-                            value = restText,
-                            onValueChange = { restText = it.filter { c -> c.isDigit() } },
-                            label = { Text("Rest (s)") },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-
-                    OutlinedTextField(
-                        value = repRange,
-                        onValueChange = { repRange = it },
-                        label = { Text("Rep Range") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                        label = "Rest (s)",
+                        value = restText,
+                        onValueChange = { restText = it.filter { c -> c.isDigit() } },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.weight(1f)
                     )
                 }
+
+                LabeledPillField(
+                    label = "Rep Range",
+                    value = repRange,
+                    onValueChange = { repRange = it },
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Start,
+                    modifier = Modifier.fillMaxWidth()
+                )
 
                 Text("Muscle Group", style = MaterialTheme.typography.labelLarge)
                 Row(
@@ -692,19 +622,11 @@ private fun EditSwapExerciseDialog(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     MuscleGroup.entries.forEach { group ->
-                        if (style.isColorOsFluid) {
-                            IrisChip(
-                                text = group.displayName,
-                                selected = muscle == group,
-                                onClick = { muscle = group }
-                            )
-                        } else {
-                            FilterChip(
-                                selected = muscle == group,
-                                onClick = { muscle = group },
-                                label = { Text(group.displayName) }
-                            )
-                        }
+                        IrisChip(
+                            text = group.displayName,
+                            selected = muscle == group,
+                            onClick = { muscle = group }
+                        )
                     }
                 }
 
@@ -734,23 +656,13 @@ private fun EditSwapExerciseDialog(
                     AdaptiveSwitch(checked = isPartials, onCheckedChange = { isPartials = it })
                 }
 
-                if (style.isColorOsFluid) {
-                    IrisTextField(
-                        value = cue,
-                        onValueChange = { cue = it },
-                        label = "Biomechanical Setup Cue",
-                        singleLine = false,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                } else {
-                    OutlinedTextField(
-                        value = cue,
-                        onValueChange = { cue = it },
-                        label = { Text("Biomechanical Setup Cue") },
-                        minLines = 3,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
+                IrisTextField(
+                    value = cue,
+                    onValueChange = { cue = it },
+                    label = "Biomechanical Setup Cue",
+                    singleLine = false,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         }
     )
