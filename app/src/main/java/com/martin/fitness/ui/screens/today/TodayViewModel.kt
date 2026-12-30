@@ -11,6 +11,8 @@ import com.martin.fitness.data.local.WorkoutSessionEntity
 import com.martin.fitness.data.local.WorkoutSetLogEntity
 import com.martin.fitness.data.repository.FitnessRepository
 import com.martin.fitness.data.repository.SetLogBatchUpdate
+import com.martin.fitness.domain.DayWarmupProtocol
+import com.martin.fitness.domain.DayWarmupProtocols
 import com.martin.fitness.domain.DefaultProgramSeed
 import com.martin.fitness.domain.Estimated1RmCalculator
 import com.martin.fitness.domain.HistoricalSetPoint
@@ -159,6 +161,8 @@ data class TodayUiState(
     val postLegFlush: PostLegFlushLogEntity? = null,
     val workoutSession: WorkoutSessionEntity? = null,
     val previousWeekSessionTonnageKg: Double? = null,
+    val warmupProtocol: DayWarmupProtocol? = null,
+    val checkedWarmupDrillIds: Set<String> = emptySet(),
     val timerState: RestTimerState = RestTimerState()
 )
 
@@ -168,7 +172,8 @@ class TodayViewModel @Inject constructor(
     private val repository: FitnessRepository,
     private val restTimerController: RestTimerController,
     private val reminderScheduler: UnfinishedWorkoutReminderScheduler,
-    private val supplementAlarmScheduler: SupplementAlarmScheduler
+    private val supplementAlarmScheduler: SupplementAlarmScheduler,
+    private val warmupChecklistPreferences: WarmupChecklistPreferences
 ) : ViewModel() {
 
     private val selectedDayFlow = MutableStateFlow(LocalDate.now().dayOfWeek.value.coerceIn(1, 7))
@@ -231,7 +236,19 @@ class TodayViewModel @Inject constructor(
                 prevSessionFlow
             ) { currentSession, prevSession -> currentSession to prevSession }
 
-            combine(baseDayFlow, dayHistoryFlow, swapsFlow, sessionsFlow) { bundle, allLoggedSets, (daySwaps, allSwaps), (currentSession, prevSession) ->
+            val warmupCheckedFlow = warmupChecklistPreferences.observeCheckedIds(
+                mesocycleId = meso.id,
+                weekNumber = activeWeek,
+                dayOfWeek = day
+            )
+
+            combine(
+                baseDayFlow,
+                dayHistoryFlow,
+                swapsFlow,
+                sessionsFlow,
+                warmupCheckedFlow
+            ) { bundle, allLoggedSets, (daySwaps, allSwaps), (currentSession, prevSession), checkedWarmupIds ->
                 val exercises = bundle.exercises
                 val currentLogs = bundle.currentLogs
                 val prevLogs = bundle.prevLogs
@@ -646,7 +663,9 @@ class TodayViewModel @Inject constructor(
                     cardioEntries = cardioEntries,
                     postLegFlush = flush,
                     workoutSession = currentSession,
-                    previousWeekSessionTonnageKg = prevWeekComputedTonnage
+                    previousWeekSessionTonnageKg = prevWeekComputedTonnage,
+                    warmupProtocol = DayWarmupProtocols.forDay(day),
+                    checkedWarmupDrillIds = checkedWarmupIds
                 )
             }
         }
@@ -1003,6 +1022,24 @@ class TodayViewModel @Inject constructor(
                 mesocycleId = meso.id,
                 weekNumber = state.activeWeek,
                 dayOfWeek = state.selectedDayOfWeek
+            )
+            warmupChecklistPreferences.clearForSession(
+                mesocycleId = meso.id,
+                weekNumber = state.activeWeek,
+                dayOfWeek = state.selectedDayOfWeek
+            )
+        }
+    }
+
+    fun toggleWarmupDrill(drillId: String) {
+        val state = uiState.value
+        val meso = state.mesocycle ?: return
+        viewModelScope.launch {
+            warmupChecklistPreferences.toggleDrill(
+                mesocycleId = meso.id,
+                weekNumber = state.activeWeek,
+                dayOfWeek = state.selectedDayOfWeek,
+                drillId = drillId
             )
         }
     }

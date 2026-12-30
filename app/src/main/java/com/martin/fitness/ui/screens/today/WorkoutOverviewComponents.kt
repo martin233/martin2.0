@@ -1,5 +1,10 @@
 package com.martin.fitness.ui.screens.today
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,22 +25,31 @@ import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Whatshot
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.martin.fitness.data.local.CardioPlyoLogEntity
 import com.martin.fitness.domain.CardioSessionType
+import com.martin.fitness.domain.DayWarmupProtocol
 import com.martin.fitness.domain.MuscleGroup
 import com.martin.fitness.domain.SessionStatsCalculator
 import com.martin.fitness.domain.TrainingCalculators
@@ -370,6 +384,9 @@ internal fun WorkoutOverviewHeroCard(
 @Composable
 internal fun WorkoutOverviewExerciseListCard(
     exercises: List<TodayExerciseUiItem>,
+    warmupProtocol: DayWarmupProtocol? = null,
+    checkedWarmupDrillIds: Set<String> = emptySet(),
+    onToggleWarmupDrill: (String) -> Unit = {},
     primerEntries: List<CardioPlyoLogEntity> = emptyList(),
     activeWeek: Int = 1,
     onOpenCardioTab: () -> Unit = {},
@@ -379,11 +396,182 @@ internal fun WorkoutOverviewExerciseListCard(
     val semantics = LocalSemanticColors.current
     val wave = TrainingCalculators.weekWaveSpec(activeWeek)
     val hairlineColor = if (isDark) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.06f)
+    var warmupExpanded by remember(warmupProtocol?.title) { mutableStateOf(false) }
 
     MartinCard(contentPadding = PaddingValues(vertical = 4.dp)) {
+        // Collapsible Day-Specific Warm-Up Checklist at top of the list (collapsed by default)
+        if (warmupProtocol != null) {
+            val doneCount = warmupProtocol.drills.count { it.id in checkedWarmupDrillIds }
+            val totalCount = warmupProtocol.drills.size
+            val allDone = totalCount > 0 && doneCount >= totalCount
+            val warmAmber = semantics.topSetAmber
+            val badgeBg = if (allDone) {
+                semantics.optimalGreen
+            } else {
+                warmAmber.copy(alpha = if (isDark) 0.18f else 0.13f)
+            }
+            val badgeFg = if (allDone) Color.White else warmAmber
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .colorOsInteractiveSurface(
+                        shape = RoundedCornerShape(16.dp),
+                        backgroundColor = Color.Transparent,
+                        contourStyle = ColorOsContourStyle.NONE,
+                        motionMode = ColorOsMotionMode.VERTICAL_LIST_SAFE,
+                        haptic = IrisHaptic.Tap,
+                        withGlow = true,
+                        onClick = { warmupExpanded = !warmupExpanded }
+                    )
+                    .padding(horizontal = 14.dp, vertical = 13.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(badgeBg),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = if (allDone) Icons.Rounded.Check else Icons.Rounded.Whatshot,
+                        contentDescription = warmupProtocol.title,
+                        tint = badgeFg,
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = warmupProtocol.title,
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontWeight = FontWeight.SemiBold
+                        ),
+                        color = IrisTheme.colors.content,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = warmupProtocol.subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = IrisTheme.colors.contentSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = if (allDone) "Done" else "$doneCount/$totalCount",
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            fontFeatureSettings = "tnum"
+                        ),
+                        color = if (allDone) semantics.optimalGreen else IrisTheme.colors.contentSecondary,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                    Icon(
+                        imageVector = if (warmupExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                        contentDescription = if (warmupExpanded) "Collapse warm-up" else "Expand warm-up",
+                        tint = IrisTheme.colors.contentTertiary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+
+            AnimatedVisibility(
+                visible = warmupExpanded,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut()
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 14.dp, end = 14.dp, bottom = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    warmupProtocol.drills.forEach { drill ->
+                        val isChecked = drill.id in checkedWarmupDrillIds
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .colorOsInteractiveSurface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    backgroundColor = if (isChecked) {
+                                        semantics.optimalGreen.copy(alpha = if (isDark) 0.12f else 0.08f)
+                                    } else {
+                                        IrisTheme.colors.field.copy(alpha = if (isDark) 0.55f else 0.7f)
+                                    },
+                                    contourStyle = ColorOsContourStyle.NONE,
+                                    motionMode = ColorOsMotionMode.VERTICAL_LIST_SAFE,
+                                    haptic = IrisHaptic.Selection,
+                                    withGlow = true,
+                                    onClick = { onToggleWarmupDrill(drill.id) }
+                                )
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(22.dp)
+                                    .clip(RoundedCornerShape(7.dp))
+                                    .background(
+                                        if (isChecked) semantics.optimalGreen
+                                        else IrisTheme.colors.surfaceElevated
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (isChecked) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Check,
+                                        contentDescription = "Checked",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                }
+                            }
+
+                            Text(
+                                text = drill.name,
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontWeight = if (isChecked) FontWeight.Normal else FontWeight.Medium,
+                                    textDecoration = if (isChecked) TextDecoration.LineThrough else TextDecoration.None
+                                ),
+                                color = if (isChecked) IrisTheme.colors.contentSecondary else IrisTheme.colors.content,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+
+                            Text(
+                                text = drill.prescription,
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontFeatureSettings = "tnum"
+                                ),
+                                color = if (isChecked) semantics.optimalGreen else IrisTheme.colors.contentSecondary,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         // Integrated Primer Rows (Wednesday Plyo Primer / Monday Optional Sprints) at top of the list
         primerEntries.forEachIndexed { primerIdx, entry ->
-            if (primerIdx > 0) {
+            if (primerIdx > 0 || warmupProtocol != null) {
                 HorizontalDivider(
                     modifier = Modifier.padding(start = 64.dp, end = 16.dp),
                     thickness = 0.6.dp,
@@ -496,7 +684,7 @@ internal fun WorkoutOverviewExerciseListCard(
         }
 
         exercises.forEachIndexed { index, item ->
-            if (index > 0 || primerEntries.isNotEmpty()) {
+            if (index > 0 || primerEntries.isNotEmpty() || warmupProtocol != null) {
                 HorizontalDivider(
                     modifier = Modifier.padding(start = 64.dp, end = 16.dp),
                     thickness = 0.6.dp,

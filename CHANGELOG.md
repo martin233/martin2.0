@@ -3,6 +3,14 @@
 All notable changes to **Martin 2.0** (`com.martin.fitness`) are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.10.1] - 2026-12-30
+
+### Added (Zero Room Schema Changes)
+- **Day-Specific Pre-Workout Warm-Up Checklist (`DayWarmupProtocol`, `WarmupChecklistPreferences`, `WorkoutOverviewComponents`):**
+  - Added a compact, collapsed-by-default **Warm-Up** row at the top of `Today`'s unified exercise card for all 5 lifting days (**Mon · Push**, **Tue · Pull**, **Wed · Legs A**, **Fri · Upper**, **Sat · Legs B**; hidden on Rest Days) with 4 tailored 3–5 minute mobility/activation drills per day.
+  - Persists check-offs in DataStore scoped to `(mesocycle, week, day)` (auto-resets each week and on `Cancel & Clear Workout`), flipping the amber flame badge to an emerald `✓ Done` when complete.
+- Added `DayWarmupProtocolTest` and bumped version metadata to `versionCode = 31` and `versionName = "1.10.1"`.
+
 ## [1.10.0] - 2026-12-30
 
 ### Added & Redesigned (Wave 1 — Pure ColorOS 17 / Iris UI & Two-Stage Today Flow, Zero Room Schema Changes)

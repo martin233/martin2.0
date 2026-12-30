@@ -397,6 +397,9 @@ fun TodayScreen(
                     Box(modifier = Modifier.padding(horizontal = 16.dp)) {
                         WorkoutOverviewExerciseListCard(
                             exercises = state.exercises,
+                            warmupProtocol = state.warmupProtocol,
+                            checkedWarmupDrillIds = state.checkedWarmupDrillIds,
+                            onToggleWarmupDrill = viewModel::toggleWarmupDrill,
                             primerEntries = primerEntries,
                             activeWeek = state.activeWeek,
                             onOpenCardioTab = onOpenCardioTab,
