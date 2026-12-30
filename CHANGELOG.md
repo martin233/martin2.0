@@ -3,6 +3,16 @@
 All notable changes to **Martin 2.0** (`com.martin.fitness`) are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.10.2] - 2026-12-30
+
+### Fixed (Zero Room Schema Changes)
+- **Focused Mode `...` Overflow Menus & Crash Fix (`FocusedExerciseOverlay`, `TodayScreen`):**
+  - Replaced all three inline `IrisPopupMenuBox` menus inside `FocusedExerciseOverlay` (which fell back to inline composition when `LocalOverlayHost` was `null` inside `OverlayPortal`, exploding the top bar `Row` and crashing inside `LazyColumn` due to nested infinite-height `.verticalScroll(...)`):
+    - Top session `...` now opens the shared ColorOS 17 **`Workout Session`** bottom sheet.
+    - Exercise `...` now opens a hoisted ColorOS 17 **`FocusedExerciseActionsSheet`** (`Form Cues & Notes`, `Plate Calculator`, `Swap Exercise`, `Full History`, `Fill Deload / Last Week`, `Reset Sets`) outside `OverlayPortal` with safe null/empty guards.
+    - Bottom rest pill `...` now opens a hoisted **`FocusedRestPresetsSheet`** (`60s / 90s / 120s / 150s / 180s`), and `Reset Sets?` dialog is hoisted cleanly outside `OverlayPortal`.
+- Bumped version metadata to `versionCode = 32` and `versionName = "1.10.2"`.
+
 ## [1.10.1] - 2026-12-30
 
 ### Added (Zero Room Schema Changes)

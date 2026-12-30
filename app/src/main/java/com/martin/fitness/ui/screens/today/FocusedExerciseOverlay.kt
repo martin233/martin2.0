@@ -67,6 +67,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -84,6 +85,7 @@ import com.martin.fitness.domain.SessionStatsCalculator
 import com.martin.fitness.domain.TrainingCalculators
 import com.martin.fitness.domain.WorkoutSessionLifecycle
 import com.martin.fitness.domain.WorkoutSessionPhase
+import com.martin.fitness.ui.components.AdaptiveBottomSheet
 import com.martin.fitness.ui.components.AdaptiveDialog
 import com.martin.fitness.ui.components.ColorOsContourStyle
 import com.martin.fitness.ui.components.ColorOsMotionMode
@@ -105,9 +107,6 @@ import dev.irisui.effects.IrisHaptic
 import dev.irisui.effects.buttonRim
 import dev.irisui.effects.glass
 import dev.irisui.inputs.IrisProgressBar
-import dev.irisui.popups.IrisMenuDivider
-import dev.irisui.popups.IrisMenuItem
-import dev.irisui.popups.IrisPopupMenuBox
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -125,8 +124,7 @@ fun FocusedExerciseOverlay(
     onClose: () -> Unit,
     onStartWorkout: () -> Unit,
     onFinishWorkoutClick: () -> Unit,
-    onResetSessionTimer: () -> Unit,
-    onRequestCancelWorkout: () -> Unit,
+    onOpenSessionMenu: () -> Unit,
     onUpdateSet: (TodayExerciseUiItem, Int, Double?, Int?, Double?, Boolean, Boolean) -> Unit,
     onUpdateWarmupSet: (TodayExerciseUiItem, Int, Double?, Int?, Boolean) -> Unit,
     onAddWarmupSet: (TodayExerciseUiItem, Boolean) -> Unit,
@@ -153,8 +151,14 @@ fun FocusedExerciseOverlay(
     val keyboardController = LocalSoftwareKeyboardController.current
     val density = LocalDensity.current
 
-    var showSessionMenu by remember { mutableStateOf(false) }
     var resetCandidate by remember { mutableStateOf<TodayExerciseUiItem?>(null) }
+    var exerciseMenuTarget by remember { mutableStateOf<TodayExerciseUiItem?>(null) }
+    var exerciseMenuWeight by remember { mutableStateOf<Double?>(null) }
+    var lastExerciseMenuTarget by remember { mutableStateOf<TodayExerciseUiItem?>(null) }
+    if (exerciseMenuTarget != null) {
+        lastExerciseMenuTarget = exerciseMenuTarget
+    }
+    var showRestPresetsSheet by remember { mutableStateOf(false) }
 
     // Live elapsed workout clock for the compact top bar
     var nowMs by remember { mutableStateOf(System.currentTimeMillis()) }
@@ -325,45 +329,29 @@ fun FocusedExerciseOverlay(
                         }
 
                         if (sessionPhase != WorkoutSessionPhase.IDLE) {
-                            IrisPopupMenuBox(
-                                expanded = showSessionMenu,
-                                onDismissRequest = { showSessionMenu = false },
-                                menu = {
-                                    IrisMenuItem(
-                                        text = "Reset Session Timer",
-                                        icon = Icons.Rounded.RestartAlt,
-                                        onClick = { onResetSessionTimer() }
-                                    )
-                                    IrisMenuDivider()
-                                    IrisMenuItem(
-                                        text = "Cancel & Clear Workout",
-                                        icon = Icons.Rounded.DeleteOutline,
-                                        destructive = true,
-                                        onClick = { onRequestCancelWorkout() }
-                                    )
-                                }
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .colorOsInteractiveSurface(
+                                        shape = CircleShape,
+                                        backgroundColor = IrisTheme.colors.field,
+                                        contourStyle = ColorOsContourStyle.RECESSED_PILL,
+                                        motionMode = ColorOsMotionMode.NONE,
+                                        haptic = IrisHaptic.Tap,
+                                        withGlow = true,
+                                        onClick = {
+                                            focusManager.clearFocus(force = true)
+                                            onOpenSessionMenu()
+                                        }
+                                    ),
+                                contentAlignment = Alignment.Center
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(36.dp)
-                                        .colorOsInteractiveSurface(
-                                            shape = CircleShape,
-                                            backgroundColor = IrisTheme.colors.field,
-                                            contourStyle = ColorOsContourStyle.RECESSED_PILL,
-                                            motionMode = ColorOsMotionMode.NONE,
-                                            haptic = IrisHaptic.Tap,
-                                            withGlow = true,
-                                            onClick = { showSessionMenu = true }
-                                        ),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.MoreHoriz,
-                                        contentDescription = "Session options",
-                                        tint = IrisTheme.colors.content,
-                                        modifier = Modifier.size(19.dp)
-                                    )
-                                }
+                                Icon(
+                                    imageVector = Icons.Rounded.MoreHoriz,
+                                    contentDescription = "Session options",
+                                    tint = IrisTheme.colors.content,
+                                    modifier = Modifier.size(19.dp)
+                                )
                             }
                         }
                     }
@@ -471,10 +459,12 @@ fun FocusedExerciseOverlay(
                         onAddWarmupSet = { seed -> onAddWarmupSet(item, seed) },
                         onDeleteWarmupSet = { setNum -> onDeleteWarmupSet(item, setNum) },
                         onApplyBackOff = { onApplyBackOff(item) },
-                        onFillLastWeek = { onFillLastWeek(item) },
-                        onFillDeload = { onFillDeload(item) },
                         onCycleWeightStep = { onCycleWeightStep(item) },
-                        onRequestResetSets = { resetCandidate = item },
+                        onOpenExerciseMenu = { weight ->
+                            focusManager.clearFocus(force = true)
+                            exerciseMenuTarget = item
+                            exerciseMenuWeight = weight
+                        },
                         onOpenToolsSheet = { weight, openPlates ->
                             onOpenToolsSheet(item, weight, openPlates)
                         },
@@ -489,6 +479,10 @@ fun FocusedExerciseOverlay(
                     timer = timerState,
                     currentExercise = currentExercise,
                     onStartRestTimer = { seconds -> onStartManualRestTimer(currentExercise, seconds) },
+                    onOpenRestPresets = {
+                        focusManager.clearFocus(force = true)
+                        showRestPresetsSheet = true
+                    },
                     onAdjustTimer = onAdjustTimer,
                     onTogglePause = onToggleTimerPause,
                     onDismissTimer = onDismissTimer,
@@ -498,22 +492,68 @@ fun FocusedExerciseOverlay(
                 )
             }
         }
-
-        // Safeguard 3: Confirmation dialog before Reset Sets
-        val pendingReset = resetCandidate
-        AdaptiveDialog(
-            visible = pendingReset != null,
-            onDismissRequest = { resetCandidate = null },
-            title = "Reset Sets?",
-            message = "Clear all logged working and warm-up sets for ${pendingReset?.displayName.orEmpty()} today?",
-            confirmText = "Reset",
-            destructive = true,
-            onConfirm = {
-                pendingReset?.let(onResetExerciseSets)
-                resetCandidate = null
-            }
-        )
     }
+
+    // Hoisted OUTSIDE OverlayPortal so LocalOverlayHost is valid and sheets/dialogs stack cleanly above FocusedExerciseOverlay.
+    FocusedExerciseActionsSheet(
+        visible = exerciseMenuTarget != null,
+        item = exerciseMenuTarget ?: lastExerciseMenuTarget,
+        isDeloadWeek = isDeloadWeek,
+        onOpenFormCuesAndNotes = { target ->
+            exerciseMenuTarget = null
+            onOpenToolsSheet(target, exerciseMenuWeight, false)
+        },
+        onOpenPlateCalculator = { target ->
+            exerciseMenuTarget = null
+            onOpenToolsSheet(target, exerciseMenuWeight, true)
+        },
+        onOpenSwapExercise = { target ->
+            exerciseMenuTarget = null
+            onOpenToolsSheet(target, exerciseMenuWeight, false)
+        },
+        onOpenFullHistory = { target ->
+            exerciseMenuTarget = null
+            onOpenHistorySheet(target)
+        },
+        onFillDeload = { target ->
+            exerciseMenuTarget = null
+            onFillDeload(target)
+        },
+        onFillLastWeek = { target ->
+            exerciseMenuTarget = null
+            onFillLastWeek(target)
+        },
+        onRequestResetSets = { target ->
+            exerciseMenuTarget = null
+            resetCandidate = target
+        },
+        onDismiss = { exerciseMenuTarget = null }
+    )
+
+    FocusedRestPresetsSheet(
+        visible = showRestPresetsSheet,
+        defaultRestSeconds = currentExercise.exercise.restSeconds,
+        onSelectPreset = { seconds ->
+            showRestPresetsSheet = false
+            onStartManualRestTimer(currentExercise, seconds)
+        },
+        onDismiss = { showRestPresetsSheet = false }
+    )
+
+    // Safeguard 3: Confirmation dialog before Reset Sets
+    val pendingReset = resetCandidate
+    AdaptiveDialog(
+        visible = pendingReset != null,
+        onDismissRequest = { resetCandidate = null },
+        title = "Reset Sets?",
+        message = "Clear all logged working and warm-up sets for ${pendingReset?.displayName.orEmpty()} today?",
+        confirmText = "Reset",
+        destructive = true,
+        onConfirm = {
+            pendingReset?.let(onResetExerciseSets)
+            resetCandidate = null
+        }
+    )
 }
 
 @Composable
@@ -526,10 +566,8 @@ private fun FocusedExercisePage(
     onAddWarmupSet: (Boolean) -> Unit,
     onDeleteWarmupSet: (Int) -> Unit,
     onApplyBackOff: () -> Unit,
-    onFillLastWeek: () -> Unit,
-    onFillDeload: () -> Unit,
     onCycleWeightStep: () -> Unit,
-    onRequestResetSets: () -> Unit,
+    onOpenExerciseMenu: (Double?) -> Unit,
     onOpenToolsSheet: (Double?, Boolean) -> Unit,
     onOpenHistorySheet: () -> Unit
 ) {
@@ -542,7 +580,6 @@ private fun FocusedExercisePage(
 
     val weightStepKg = exercise.weightStepKg.takeIf { it > 0.0 } ?: 2.5
     var warmupsExpanded by remember(exercise.id) { mutableStateOf(item.warmupSets.isNotEmpty()) }
-    var showExerciseMenu by remember(exercise.id) { mutableStateOf(false) }
 
     // Default active set = first incomplete set (or Set 1 if all are complete)
     val firstIncompleteSetNum = item.sets.firstOrNull { !it.isCompleted }?.setNumber
@@ -612,76 +649,27 @@ private fun FocusedExercisePage(
                     )
                 }
 
-                // Circular ... IrisPopupMenuBox for exercise actions
-                IrisPopupMenuBox(
-                    expanded = showExerciseMenu,
-                    onDismissRequest = { showExerciseMenu = false },
-                    menu = {
-                        IrisMenuItem(
-                            text = "Form Cues & Notes",
-                            icon = Icons.Outlined.Info,
-                            onClick = { onOpenToolsSheet(currentWeightForPlates, false) }
-                        )
-                        IrisMenuItem(
-                            text = "Plate Calculator",
-                            icon = Icons.Rounded.FitnessCenter,
-                            onClick = { onOpenToolsSheet(currentWeightForPlates, true) }
-                        )
-                        IrisMenuItem(
-                            text = "Swap Exercise",
-                            icon = Icons.Rounded.SwapHoriz,
-                            onClick = { onOpenToolsSheet(currentWeightForPlates, false) }
-                        )
-                        IrisMenuItem(
-                            text = "Full History",
-                            icon = Icons.Rounded.History,
-                            onClick = onOpenHistorySheet
-                        )
-                        if (isDeloadWeek && item.hasFillableDeloadSets) {
-                            IrisMenuDivider()
-                            IrisMenuItem(
-                                text = "Fill Deload (-15%)",
-                                icon = Icons.Rounded.Bolt,
-                                onClick = onFillDeload
-                            )
-                        } else if (item.hasFillableLastWeekSets) {
-                            IrisMenuDivider()
-                            IrisMenuItem(
-                                text = "Fill Last Week",
-                                icon = Icons.Rounded.History,
-                                onClick = onFillLastWeek
-                            )
-                        }
-                        IrisMenuDivider()
-                        IrisMenuItem(
-                            text = "Reset Sets",
-                            icon = Icons.Rounded.RestartAlt,
-                            destructive = true,
-                            onClick = onRequestResetSets
-                        )
-                    }
+                // Circular ... button opening hoisted ColorOS 17 exercise actions bottom sheet
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .colorOsInteractiveSurface(
+                            shape = CircleShape,
+                            backgroundColor = IrisTheme.colors.field,
+                            contourStyle = ColorOsContourStyle.RECESSED_PILL,
+                            motionMode = ColorOsMotionMode.VERTICAL_LIST_SAFE,
+                            haptic = IrisHaptic.Tap,
+                            withGlow = true,
+                            onClick = { onOpenExerciseMenu(currentWeightForPlates) }
+                        ),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .colorOsInteractiveSurface(
-                                shape = CircleShape,
-                                backgroundColor = IrisTheme.colors.field,
-                                contourStyle = ColorOsContourStyle.RECESSED_PILL,
-                                motionMode = ColorOsMotionMode.VERTICAL_LIST_SAFE,
-                                haptic = IrisHaptic.Tap,
-                                withGlow = true,
-                                onClick = { showExerciseMenu = true }
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.MoreHoriz,
-                            contentDescription = "Exercise menu",
-                            tint = IrisTheme.colors.content,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
+                    Icon(
+                        imageVector = Icons.Rounded.MoreHoriz,
+                        contentDescription = "Exercise menu",
+                        tint = IrisTheme.colors.content,
+                        modifier = Modifier.size(20.dp)
+                    )
                 }
             }
 
@@ -1741,6 +1729,7 @@ private fun FocusedFloatingRestControl(
     timer: RestTimerState,
     currentExercise: TodayExerciseUiItem,
     onStartRestTimer: (Int?) -> Unit,
+    onOpenRestPresets: () -> Unit,
     onAdjustTimer: (Int) -> Unit,
     onTogglePause: () -> Unit,
     onDismissTimer: () -> Unit,
@@ -1749,7 +1738,6 @@ private fun FocusedFloatingRestControl(
     val colors = IrisTheme.colors
     val semantics = LocalSemanticColors.current
     val pillShape = IrisTheme.shapes.pill
-    var showPresetsMenu by remember { mutableStateOf(false) }
 
     val isDone = timer.isActive && (timer.finishedAlert || timer.remainingSeconds == 0)
     val accent = if (isDone) semantics.optimalGreen else colors.accent
@@ -1812,40 +1800,26 @@ private fun FocusedFloatingRestControl(
                     )
                 }
 
-                IrisPopupMenuBox(
-                    expanded = showPresetsMenu,
-                    onDismissRequest = { showPresetsMenu = false },
-                    menu = {
-                        listOf(60, 90, 120, 150, 180).forEach { sec ->
-                            IrisMenuItem(
-                                text = "Rest ${sec}s",
-                                icon = Icons.Rounded.Timer,
-                                onClick = { onStartRestTimer(sec) }
-                            )
-                        }
-                    }
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .colorOsInteractiveSurface(
+                            shape = CircleShape,
+                            backgroundColor = Color.Transparent,
+                            contourStyle = ColorOsContourStyle.NONE,
+                            motionMode = ColorOsMotionMode.FLOATING_2D,
+                            haptic = IrisHaptic.Tap,
+                            withGlow = true,
+                            onClick = onOpenRestPresets
+                        ),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .colorOsInteractiveSurface(
-                                shape = CircleShape,
-                                backgroundColor = Color.Transparent,
-                                contourStyle = ColorOsContourStyle.NONE,
-                                motionMode = ColorOsMotionMode.FLOATING_2D,
-                                haptic = IrisHaptic.Tap,
-                                withGlow = true,
-                                onClick = { showPresetsMenu = true }
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.MoreHoriz,
-                            contentDescription = "Rest timer presets",
-                            tint = colors.contentSecondary,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
+                    Icon(
+                        imageVector = Icons.Rounded.MoreHoriz,
+                        contentDescription = "Rest timer presets",
+                        tint = colors.contentSecondary,
+                        modifier = Modifier.size(18.dp)
+                    )
                 }
             }
         } else {
@@ -1960,5 +1934,259 @@ private fun FocusedTimerActionPill(
             maxLines = 1,
             softWrap = false
         )
+    }
+}
+
+
+@Composable
+private fun FocusedExerciseActionsSheet(
+    visible: Boolean,
+    item: TodayExerciseUiItem?,
+    isDeloadWeek: Boolean,
+    onOpenFormCuesAndNotes: (TodayExerciseUiItem) -> Unit,
+    onOpenPlateCalculator: (TodayExerciseUiItem) -> Unit,
+    onOpenSwapExercise: (TodayExerciseUiItem) -> Unit,
+    onOpenFullHistory: (TodayExerciseUiItem) -> Unit,
+    onFillDeload: (TodayExerciseUiItem) -> Unit,
+    onFillLastWeek: (TodayExerciseUiItem) -> Unit,
+    onRequestResetSets: (TodayExerciseUiItem) -> Unit,
+    onDismiss: () -> Unit
+) {
+    AdaptiveBottomSheet(
+        visible = visible && item != null,
+        onDismissRequest = onDismiss,
+        showHandle = true
+    ) {
+        val target = item ?: return@AdaptiveBottomSheet
+        val colors = IrisTheme.colors
+        val exercise = target.exercise
+        val setupCue = exercise.setupCue.trim()
+        val machineNote = exercise.machineNote.trim()
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(top = 6.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = target.displayName.ifBlank { exercise.name },
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.content,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = buildString {
+                        append(exercise.muscleGroup.displayName)
+                        if (target.activeSwap != null) {
+                            append(" · Swapped today")
+                        } else if (machineNote.isNotEmpty()) {
+                            append(" · $machineNote")
+                        }
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.contentSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            FocusedSheetActionRow(
+                icon = Icons.Outlined.Info,
+                title = "Form Cues & Notes",
+                subtitle = setupCue.ifEmpty { "View setup cues, weight step & machine note" },
+                onClick = { onOpenFormCuesAndNotes(target) }
+            )
+
+            FocusedSheetActionRow(
+                icon = Icons.Rounded.FitnessCenter,
+                title = "Plate Calculator",
+                subtitle = "Per-side plates & bar/carriage weight",
+                onClick = { onOpenPlateCalculator(target) }
+            )
+
+            FocusedSheetActionRow(
+                icon = Icons.Rounded.SwapHoriz,
+                title = if (target.activeSwap != null) "Change / Revert Swap" else "Swap Exercise for Today",
+                subtitle = if (target.sameMuscleAlternatives.isNotEmpty()) {
+                    "${target.sameMuscleAlternatives.size} alternatives or custom lift"
+                } else {
+                    "Pick a custom machine or lift for today"
+                },
+                onClick = { onOpenSwapExercise(target) }
+            )
+
+            FocusedSheetActionRow(
+                icon = Icons.Rounded.History,
+                title = "Full History",
+                subtitle = "Past sessions, PRs & 1RM trend",
+                onClick = { onOpenFullHistory(target) }
+            )
+
+            if (isDeloadWeek && target.hasFillableDeloadSets) {
+                FocusedSheetActionRow(
+                    icon = Icons.Rounded.Bolt,
+                    title = "Fill Deload (-15%)",
+                    subtitle = "Pre-fill working sets at deload load",
+                    onClick = { onFillDeload(target) }
+                )
+            } else if (target.hasFillableLastWeekSets) {
+                FocusedSheetActionRow(
+                    icon = Icons.Rounded.History,
+                    title = "Fill Last Week",
+                    subtitle = "Copy previous week weights & reps",
+                    onClick = { onFillLastWeek(target) }
+                )
+            }
+
+            FocusedSheetActionRow(
+                icon = Icons.Rounded.RestartAlt,
+                title = "Reset Sets",
+                subtitle = "Clear logged working & warm-up sets today",
+                destructive = true,
+                onClick = { onRequestResetSets(target) }
+            )
+        }
+    }
+}
+
+@Composable
+private fun FocusedRestPresetsSheet(
+    visible: Boolean,
+    defaultRestSeconds: Int,
+    onSelectPreset: (Int) -> Unit,
+    onDismiss: () -> Unit
+) {
+    AdaptiveBottomSheet(
+        visible = visible,
+        onDismissRequest = onDismiss,
+        showHandle = true
+    ) {
+        val colors = IrisTheme.colors
+        val presets = listOf(60, 90, 120, 150, 180)
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(top = 6.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = "Rest Timer",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.content
+                )
+                Text(
+                    text = "Default for this lift: ${defaultRestSeconds}s",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.contentSecondary
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                presets.forEach { sec ->
+                    val isDefault = sec == defaultRestSeconds
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(46.dp)
+                            .colorOsInteractiveSurface(
+                                shape = IrisTheme.shapes.small,
+                                backgroundColor = if (isDefault) colors.accent else colors.field,
+                                contourStyle = if (isDefault) ColorOsContourStyle.ACCENT_PRIMARY else ColorOsContourStyle.RECESSED_PILL,
+                                motionMode = ColorOsMotionMode.FLOATING_2D,
+                                haptic = IrisHaptic.Tap,
+                                withGlow = true,
+                                onClick = { onSelectPreset(sec) }
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "${sec}s",
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontWeight = FontWeight.SemiBold,
+                                fontFeatureSettings = "tnum"
+                            ),
+                            color = if (isDefault) Color.White else colors.content,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FocusedSheetActionRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    destructive: Boolean = false,
+    onClick: () -> Unit
+) {
+    val colors = IrisTheme.colors
+    val tint = if (destructive) colors.destructive else colors.content
+    val bg = if (destructive) {
+        colors.destructive.copy(alpha = if (colors.isDark) 0.14f else 0.08f)
+    } else {
+        colors.field
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .colorOsInteractiveSurface(
+                shape = IrisTheme.shapes.small,
+                backgroundColor = bg,
+                contourStyle = ColorOsContourStyle.RECESSED_PILL,
+                motionMode = ColorOsMotionMode.FLOATING_2D,
+                haptic = IrisHaptic.Tap,
+                withGlow = true,
+                onClick = onClick
+            )
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = title,
+            tint = if (destructive) colors.destructive else colors.accent,
+            modifier = Modifier.size(20.dp)
+        )
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(1.dp)
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = tint,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (subtitle.isNotBlank()) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (destructive) colors.destructive.copy(alpha = 0.78f) else colors.contentSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
     }
 }

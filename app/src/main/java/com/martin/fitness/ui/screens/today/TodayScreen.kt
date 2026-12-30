@@ -456,8 +456,7 @@ fun TodayScreen(
                 wrapUpDurationCaption = null
                 showWrapUpSheet = true
             },
-            onResetSessionTimer = viewModel::resetSessionTimer,
-            onRequestCancelWorkout = { showCancelConfirmDialog = true },
+            onOpenSessionMenu = { showSessionMenuSheet = true },
             onUpdateSet = { item, setNumber, weight, reps, rir, completed, triggerTimer ->
                 viewModel.updateSet(
                     exercise = item.exercise,
