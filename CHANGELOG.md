@@ -3,6 +3,17 @@
 All notable changes to **Martin 2.0** (`com.martin.fitness`) are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.10.5] - 2027-01-01
+
+### Added & Polished (Iris UI-First Non-Linear Gym Flow — Zero Room Schema Changes)
+- **Reusable 3-State Iris Progress Primitives (`iris-content/ProgressPrimitives.kt`):**
+  - Added `IrisProgressState` (`NOT_STARTED`, `IN_PROGRESS`, `COMPLETED`), `IrisProgressStatusBadge`, `IrisProgressCounterPill`, and `IrisFloatingNextPill` with Light, Dark, and AMOLED Pure Black parity.
+- **Non-Linear Workout Progress Clarity (`WorkoutOverviewComponents`, `FocusedExerciseOverlay`):**
+  - **`Today` Overview Rows:** 3-state leading squircle badges (emerald `✓` completed, active accent ring in-progress, neutral/amber not started), matching trailing counter pills (`1/3`, `3/3 ✓`), and subtle `0.56f` text dimming on completed rows so remaining lifts immediately stand out.
+  - **`Focused Mode` 3-State Strip & Jump Sheet:** Upgraded top exercise switcher pills with emerald `✓` (completed) and active accent dots (in progress); added a tappable `X/Y done` header pill opening a hoisted scrollable **`Remaining / Completed`** Iris Jump Sheet (`OverlayPortal`-safe) to hop directly to any lift.
+  - **"Next Remaining" Smart Pill:** Surfaces a dismissible frosted-glass `"Next remaining: <Exercise> →"` pill above the floating rest timer right after completing a lift's final working set when other lifts remain.
+- Bumped version metadata to `versionCode = 35` and `versionName = "1.10.5"`.
+
 ## [1.10.4] - 2027-01-01
 
 ### Changed (Zero Room Schema Changes)

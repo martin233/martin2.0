@@ -43,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -62,6 +63,9 @@ import com.martin.fitness.ui.components.SemanticBadge
 import com.martin.fitness.ui.components.colorOsInteractiveSurface
 import com.martin.fitness.ui.theme.LocalIsDarkTheme
 import com.martin.fitness.ui.theme.LocalSemanticColors
+import dev.irisui.content.IrisProgressCounterPill
+import dev.irisui.content.IrisProgressState
+import dev.irisui.content.IrisProgressStatusBadge
 import dev.irisui.core.IrisTheme
 import dev.irisui.effects.IrisHaptic
 
@@ -707,6 +711,12 @@ internal fun WorkoutOverviewExerciseListCard(
             }
             val repSchemeText = rawScheme.replace(" Back-Off", "")
 
+            val progressState = when {
+                item.isAllCompleted -> IrisProgressState.COMPLETED
+                item.completedSetCount > 0 -> IrisProgressState.IN_PROGRESS
+                else -> IrisProgressState.NOT_STARTED
+            }
+
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -723,48 +733,31 @@ internal fun WorkoutOverviewExerciseListCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Leading squircle badge: emerald ✓ when complete, subtle amber star/dot for ★ TOP anchors, else index
-                val badgeBg = when {
-                    item.isAllCompleted -> semantics.optimalGreen
-                    exercise.isTopSetAnchor -> semantics.topSetAmberContainer
-                    else -> IrisTheme.colors.field
-                }
-                val badgeFg = when {
-                    item.isAllCompleted -> Color.White
-                    exercise.isTopSetAnchor -> semantics.topSetAmberOnContainer
-                    else -> IrisTheme.colors.contentSecondary
-                }
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(badgeBg),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (item.isAllCompleted) {
-                        Icon(
-                            imageVector = Icons.Rounded.Check,
-                            contentDescription = "Completed",
-                            tint = Color.White,
-                            modifier = Modifier.size(19.dp)
-                        )
+                // 3-state Iris leading squircle badge:
+                // Completed -> emerald ✓, In Progress -> active accent ring + ink, Not Started -> neutral / amber ★
+                IrisProgressStatusBadge(
+                    state = progressState,
+                    label = if (exercise.isTopSetAnchor) "★" else "${index + 1}",
+                    completedColor = semantics.optimalGreen,
+                    notStartedContainerColor = if (exercise.isTopSetAnchor) {
+                        semantics.topSetAmberContainer
                     } else {
-                        Text(
-                            text = if (exercise.isTopSetAnchor) "★" else "${index + 1}",
-                            style = MaterialTheme.typography.labelLarge.copy(
-                                fontWeight = FontWeight.Bold,
-                                fontFeatureSettings = "tnum"
-                            ),
-                            color = badgeFg,
-                            maxLines = 1,
-                            softWrap = false
-                        )
+                        IrisTheme.colors.field
+                    },
+                    notStartedContentColor = if (exercise.isTopSetAnchor) {
+                        semantics.topSetAmberOnContainer
+                    } else {
+                        IrisTheme.colors.contentSecondary
                     }
-                }
+                )
 
-                // Center: Title + compact protocol subtitle + optional progression/swap pill
+                // Center: Title + compact protocol subtitle (subtly dimmed when completed so unfinished lifts pop)
                 Column(
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .graphicsLayer {
+                            alpha = if (progressState == IrisProgressState.COMPLETED) 0.56f else 1f
+                        },
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     Text(
@@ -804,24 +797,19 @@ internal fun WorkoutOverviewExerciseListCard(
                     }
                 }
 
-                // Trailing progress + chevron
+                // Trailing 3-state Iris counter pill + chevron
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Text(
-                        text = if (item.isAllCompleted) {
+                    IrisProgressCounterPill(
+                        text = if (progressState == IrisProgressState.COMPLETED) {
                             "${item.completedSetCount}/${item.effectiveSetCount} ✓"
                         } else {
                             "${item.completedSetCount}/${item.effectiveSetCount}"
                         },
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontWeight = FontWeight.SemiBold,
-                            fontFeatureSettings = "tnum"
-                        ),
-                        color = if (item.isAllCompleted) semantics.optimalGreen else IrisTheme.colors.contentSecondary,
-                        maxLines = 1,
-                        softWrap = false
+                        state = progressState,
+                        completedColor = semantics.optimalGreen
                     )
                     Icon(
                         imageVector = Icons.Rounded.ChevronRight,

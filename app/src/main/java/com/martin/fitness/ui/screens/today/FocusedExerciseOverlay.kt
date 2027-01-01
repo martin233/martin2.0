@@ -5,6 +5,10 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -30,8 +34,10 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -67,6 +73,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -97,7 +104,12 @@ import com.martin.fitness.ui.components.colorOsInteractiveSurface
 import com.martin.fitness.ui.theme.LocalIsDarkTheme
 import com.martin.fitness.ui.theme.LocalSemanticColors
 import com.martin.fitness.ui.timer.RestTimerState
+import dev.irisui.content.IrisCard
 import dev.irisui.content.IrisDivider
+import dev.irisui.content.IrisFloatingNextPill
+import dev.irisui.content.IrisProgressCounterPill
+import dev.irisui.content.IrisProgressState
+import dev.irisui.content.IrisProgressStatusBadge
 import dev.irisui.core.IrisIcon
 import dev.irisui.core.IrisText
 import dev.irisui.core.IrisTheme
@@ -159,6 +171,11 @@ fun FocusedExerciseOverlay(
         lastExerciseMenuTarget = exerciseMenuTarget
     }
     var showRestPresetsSheet by remember { mutableStateOf(false) }
+    var showJumpSheet by remember { mutableStateOf(false) }
+    var nextRemainingPromptIdx by remember { mutableStateOf<Int?>(null) }
+    var prevCompletionById by remember {
+        mutableStateOf(exercises.associate { it.exercise.id to it.isAllCompleted })
+    }
 
     // Live elapsed workout clock for the compact top bar
     var nowMs by remember { mutableStateOf(System.currentTimeMillis()) }
@@ -180,8 +197,37 @@ fun FocusedExerciseOverlay(
     LaunchedEffect(pagerState.currentPage) {
         focusManager.clearFocus(force = true)
         keyboardController?.hide()
+        nextRemainingPromptIdx = null
         val page = pagerState.currentPage.coerceIn(0, exercises.lastIndex)
         chipListState.animateScrollToItem(index = page, scrollOffset = -48)
+    }
+
+    // Detect when the currently visible exercise finishes its final working set and suggest next remaining.
+    val completionSignature = exercises.map { it.exercise.id to it.isAllCompleted }
+    LaunchedEffect(completionSignature) {
+        val currentIdx = pagerState.currentPage.coerceIn(0, exercises.lastIndex)
+        val current = exercises.getOrNull(currentIdx)
+        val wasComplete = current?.let { prevCompletionById[it.exercise.id] } ?: false
+        if (current != null && !wasComplete && current.isAllCompleted) {
+            val nextIdx = exercises.indices.firstOrNull { it > currentIdx && !exercises[it].isAllCompleted }
+                ?: exercises.indices.firstOrNull { it < currentIdx && !exercises[it].isAllCompleted }
+            nextRemainingPromptIdx = nextIdx
+        } else if (exercises.all { it.isAllCompleted }) {
+            nextRemainingPromptIdx = null
+        } else if (nextRemainingPromptIdx != null) {
+            val target = exercises.getOrNull(nextRemainingPromptIdx!!)
+            if (target == null || target.isAllCompleted) {
+                nextRemainingPromptIdx = null
+            }
+        }
+        prevCompletionById = exercises.associate { it.exercise.id to it.isAllCompleted }
+    }
+
+    val completedExercisesCount = exercises.count { it.isAllCompleted }
+    val workoutProgressState = when {
+        completedExercisesCount >= exercises.size -> IrisProgressState.COMPLETED
+        completedExercisesCount > 0 || exercises.any { it.completedSetCount > 0 } -> IrisProgressState.IN_PROGRESS
+        else -> IrisProgressState.NOT_STARTED
     }
 
     val isImeVisible = WindowInsets.ime.getBottom(density) > 0
@@ -221,7 +267,7 @@ fun FocusedExerciseOverlay(
                     )
                 }
 
-                // Compact Top Bar: ← SplitTitle | Elapsed + Finish | ... Session Menu
+                // Compact Top Bar: ← SplitTitle + X/Y done pill | Elapsed + Finish | ... Session Menu
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -230,39 +276,59 @@ fun FocusedExerciseOverlay(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Row(
-                        modifier = Modifier
-                            .colorOsInteractiveSurface(
-                                shape = IrisTheme.shapes.pill,
-                                backgroundColor = IrisTheme.colors.field,
-                                contourStyle = ColorOsContourStyle.RECESSED_PILL,
-                                motionMode = ColorOsMotionMode.NONE,
-                                haptic = IrisHaptic.Tap,
-                                withGlow = true,
-                                onClick = {
-                                    focusManager.clearFocus(force = true)
-                                    onClose()
-                                }
-                            )
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier.weight(1f, fill = false),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = "Back to overview",
-                            tint = IrisTheme.colors.content,
-                            modifier = Modifier.size(17.dp)
-                        )
-                        Text(
-                            text = splitTitle,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            color = IrisTheme.colors.content,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis
+                        Row(
+                            modifier = Modifier
+                                .weight(1f, fill = false)
+                                .colorOsInteractiveSurface(
+                                    shape = IrisTheme.shapes.pill,
+                                    backgroundColor = IrisTheme.colors.field,
+                                    contourStyle = ColorOsContourStyle.RECESSED_PILL,
+                                    motionMode = ColorOsMotionMode.NONE,
+                                    haptic = IrisHaptic.Tap,
+                                    withGlow = true,
+                                    onClick = {
+                                        focusManager.clearFocus(force = true)
+                                        onClose()
+                                    }
+                                )
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                contentDescription = "Back to overview",
+                                tint = IrisTheme.colors.content,
+                                modifier = Modifier.size(17.dp)
+                            )
+                            Text(
+                                text = splitTitle,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = IrisTheme.colors.content,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+
+                        IrisProgressCounterPill(
+                            text = "$completedExercisesCount/${exercises.size} done",
+                            state = workoutProgressState,
+                            showChevron = true,
+                            completedColor = LocalSemanticColors.current.optimalGreen,
+                            onClick = {
+                                focusManager.clearFocus(force = true)
+                                showJumpSheet = true
+                            }
                         )
                     }
+
+                    Spacer(Modifier.width(8.dp))
 
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -369,14 +435,23 @@ fun FocusedExerciseOverlay(
                     itemsIndexed(exercises, key = { _, ex -> ex.exercise.id }) { idx, ex ->
                         val isSelected = idx == pagerState.currentPage
                         val semantics = LocalSemanticColors.current
+                        val isDark = LocalIsDarkTheme.current
+                        val chipState = when {
+                            ex.isAllCompleted -> IrisProgressState.COMPLETED
+                            ex.completedSetCount > 0 -> IrisProgressState.IN_PROGRESS
+                            else -> IrisProgressState.NOT_STARTED
+                        }
                         val bg = when {
                             isSelected -> IrisTheme.colors.accent
-                            ex.isAllCompleted -> semantics.optimalGreenContainer
+                            chipState == IrisProgressState.COMPLETED -> semantics.optimalGreenContainer
+                            chipState == IrisProgressState.IN_PROGRESS ->
+                                IrisTheme.colors.accent.copy(alpha = if (isDark) 0.20f else 0.13f)
                             else -> IrisTheme.colors.field
                         }
                         val fg = when {
                             isSelected -> Color.White
-                            ex.isAllCompleted -> semantics.optimalGreenOnContainer
+                            chipState == IrisProgressState.COMPLETED -> semantics.optimalGreenOnContainer
+                            chipState == IrisProgressState.IN_PROGRESS -> IrisTheme.colors.accentText
                             else -> IrisTheme.colors.contentSecondary
                         }
                         val shortTitle = remember(ex.displayName) {
@@ -393,7 +468,8 @@ fun FocusedExerciseOverlay(
                                     backgroundColor = bg,
                                     contourStyle = when {
                                         isSelected -> ColorOsContourStyle.ACCENT_PRIMARY
-                                        ex.isAllCompleted -> ColorOsContourStyle.COMPLETED_EMERALD
+                                        chipState == IrisProgressState.COMPLETED -> ColorOsContourStyle.COMPLETED_EMERALD
+                                        chipState == IrisProgressState.IN_PROGRESS -> ColorOsContourStyle.ACCENT_PRIMARY
                                         else -> ColorOsContourStyle.RECESSED_PILL
                                     },
                                     motionMode = ColorOsMotionMode.HORIZONTAL_ROW_SAFE,
@@ -407,17 +483,29 @@ fun FocusedExerciseOverlay(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
+                            if (chipState == IrisProgressState.IN_PROGRESS) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(6.dp)
+                                        .clip(CircleShape)
+                                        .background(if (isSelected) Color.White else IrisTheme.colors.accent)
+                                )
+                            }
                             Text(
                                 text = "${idx + 1} · $shortTitle",
                                 style = MaterialTheme.typography.labelMedium.copy(
-                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                    fontWeight = if (isSelected || chipState == IrisProgressState.IN_PROGRESS) {
+                                        FontWeight.SemiBold
+                                    } else {
+                                        FontWeight.Medium
+                                    },
                                     fontFeatureSettings = "tnum"
                                 ),
                                 color = fg,
                                 maxLines = 1,
                                 softWrap = false
                             )
-                            if (ex.isAllCompleted) {
+                            if (chipState == IrisProgressState.COMPLETED) {
                                 Icon(
                                     imageVector = Icons.Rounded.Check,
                                     contentDescription = "Complete",
@@ -473,28 +561,70 @@ fun FocusedExerciseOverlay(
                 }
             }
 
-            // Floating Bottom Frosted-Glass Rest Timer Control (yields cleanly when IME keyboard is open)
+            // Floating Bottom Stack: optional "Next remaining" smart pill + Rest Timer Control
             if (!isImeVisible) {
-                FocusedFloatingRestControl(
-                    timer = timerState,
-                    currentExercise = currentExercise,
-                    onStartRestTimer = { seconds -> onStartManualRestTimer(currentExercise, seconds) },
-                    onOpenRestPresets = {
-                        focusManager.clearFocus(force = true)
-                        showRestPresetsSheet = true
-                    },
-                    onAdjustTimer = onAdjustTimer,
-                    onTogglePause = onToggleTimerPause,
-                    onDismissTimer = onDismissTimer,
+                val nextIdx = nextRemainingPromptIdx
+                val nextItem = nextIdx?.let { exercises.getOrNull(it) }?.takeIf { !it.isAllCompleted }
+                Column(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .padding(horizontal = 16.dp, vertical = 14.dp)
-                )
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    AnimatedVisibility(
+                        visible = nextItem != null,
+                        enter = expandVertically() + fadeIn(),
+                        exit = shrinkVertically() + fadeOut()
+                    ) {
+                        if (nextItem != null) {
+                            val cleanName = remember(nextItem.displayName) {
+                                nextItem.displayName
+                                    .replace(Regex("\\s*\\([^)]*\\)"), "")
+                                    .trim()
+                            }
+                            IrisFloatingNextPill(
+                                prefix = "Next remaining:",
+                                targetLabel = cleanName,
+                                onClick = {
+                                    nextRemainingPromptIdx = null
+                                    scope.launch { pagerState.animateScrollToPage(nextIdx!!) }
+                                },
+                                onDismiss = { nextRemainingPromptIdx = null }
+                            )
+                        }
+                    }
+
+                    FocusedFloatingRestControl(
+                        timer = timerState,
+                        currentExercise = currentExercise,
+                        onStartRestTimer = { seconds -> onStartManualRestTimer(currentExercise, seconds) },
+                        onOpenRestPresets = {
+                            focusManager.clearFocus(force = true)
+                            showRestPresetsSheet = true
+                        },
+                        onAdjustTimer = onAdjustTimer,
+                        onTogglePause = onToggleTimerPause,
+                        onDismissTimer = onDismissTimer
+                    )
+                }
             }
         }
     }
 
     // Hoisted OUTSIDE OverlayPortal so LocalOverlayHost is valid and sheets/dialogs stack cleanly above FocusedExerciseOverlay.
+    FocusedExerciseJumpSheet(
+        visible = showJumpSheet,
+        splitTitle = splitTitle,
+        exercises = exercises,
+        currentPageIndex = pagerState.currentPage,
+        onSelectExercise = { targetIndex ->
+            showJumpSheet = false
+            nextRemainingPromptIdx = null
+            scope.launch { pagerState.animateScrollToPage(targetIndex) }
+        },
+        onDismiss = { showJumpSheet = false }
+    )
     FocusedExerciseActionsSheet(
         visible = exerciseMenuTarget != null,
         item = exerciseMenuTarget ?: lastExerciseMenuTarget,
@@ -2188,5 +2318,196 @@ private fun FocusedSheetActionRow(
                 )
             }
         }
+    }
+}
+
+
+@Composable
+private fun FocusedExerciseJumpSheet(
+    visible: Boolean,
+    splitTitle: String,
+    exercises: List<TodayExerciseUiItem>,
+    currentPageIndex: Int,
+    onSelectExercise: (Int) -> Unit,
+    onDismiss: () -> Unit
+) {
+    AdaptiveBottomSheet(
+        visible = visible,
+        onDismissRequest = onDismiss,
+        showHandle = true
+    ) {
+        val colors = IrisTheme.colors
+        val semantics = LocalSemanticColors.current
+        val indexed = exercises.mapIndexed { idx, item -> idx to item }
+        val remaining = indexed.filter { (_, item) -> !item.isAllCompleted }
+        val completed = indexed.filter { (_, item) -> item.isAllCompleted }
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp)
+                .padding(top = 6.dp, bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = "$splitTitle Exercises",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.content
+                )
+                Text(
+                    text = "${completed.size} of ${exercises.size} completed · Tap any lift to jump",
+                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                    color = colors.contentSecondary
+                )
+            }
+
+            if (remaining.isNotEmpty()) {
+                Text(
+                    text = "Remaining (${remaining.size})",
+                    style = IrisTheme.typography.sectionHeader,
+                    color = colors.contentSecondary,
+                    modifier = Modifier.padding(start = 4.dp, top = 2.dp)
+                )
+                IrisCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(vertical = 4.dp)
+                ) {
+                    remaining.forEachIndexed { pos, (originalIdx, item) ->
+                        if (pos > 0) {
+                            IrisDivider(start = 64.dp, end = 14.dp)
+                        }
+                        FocusedJumpRow(
+                            originalIndex = originalIdx,
+                            item = item,
+                            isCurrentPage = originalIdx == currentPageIndex,
+                            completedColor = semantics.optimalGreen,
+                            anchorBg = semantics.topSetAmberContainer,
+                            anchorFg = semantics.topSetAmberOnContainer,
+                            onClick = { onSelectExercise(originalIdx) }
+                        )
+                    }
+                }
+            }
+
+            if (completed.isNotEmpty()) {
+                Text(
+                    text = "Completed (${completed.size})",
+                    style = IrisTheme.typography.sectionHeader,
+                    color = colors.contentSecondary,
+                    modifier = Modifier.padding(start = 4.dp, top = 4.dp)
+                )
+                IrisCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(vertical = 4.dp)
+                ) {
+                    completed.forEachIndexed { pos, (originalIdx, item) ->
+                        if (pos > 0) {
+                            IrisDivider(start = 64.dp, end = 14.dp)
+                        }
+                        FocusedJumpRow(
+                            originalIndex = originalIdx,
+                            item = item,
+                            isCurrentPage = originalIdx == currentPageIndex,
+                            completedColor = semantics.optimalGreen,
+                            anchorBg = semantics.topSetAmberContainer,
+                            anchorFg = semantics.topSetAmberOnContainer,
+                            onClick = { onSelectExercise(originalIdx) }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FocusedJumpRow(
+    originalIndex: Int,
+    item: TodayExerciseUiItem,
+    isCurrentPage: Boolean,
+    completedColor: Color,
+    anchorBg: Color,
+    anchorFg: Color,
+    onClick: () -> Unit
+) {
+    val colors = IrisTheme.colors
+    val progressState = when {
+        item.isAllCompleted -> IrisProgressState.COMPLETED
+        item.completedSetCount > 0 -> IrisProgressState.IN_PROGRESS
+        else -> IrisProgressState.NOT_STARTED
+    }
+    val rowBg = if (isCurrentPage) {
+        colors.accent.copy(alpha = if (colors.isDark) 0.14f else 0.08f)
+    } else {
+        Color.Transparent
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .colorOsInteractiveSurface(
+                shape = RoundedCornerShape(14.dp),
+                backgroundColor = rowBg,
+                contourStyle = ColorOsContourStyle.NONE,
+                motionMode = ColorOsMotionMode.VERTICAL_LIST_SAFE,
+                haptic = IrisHaptic.Selection,
+                withGlow = true,
+                onClick = onClick
+            )
+            .padding(horizontal = 12.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        IrisProgressStatusBadge(
+            state = progressState,
+            label = if (item.exercise.isTopSetAnchor) "★" else "${originalIndex + 1}",
+            size = 36.dp,
+            completedColor = completedColor,
+            notStartedContainerColor = if (item.exercise.isTopSetAnchor) anchorBg else colors.field,
+            notStartedContentColor = if (item.exercise.isTopSetAnchor) anchorFg else colors.contentSecondary
+        )
+
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .graphicsLayer {
+                    alpha = if (progressState == IrisProgressState.COMPLETED) 0.56f else 1f
+                },
+            verticalArrangement = Arrangement.spacedBy(1.dp)
+        ) {
+            Text(
+                text = item.displayName,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = if (isCurrentPage) FontWeight.Bold else FontWeight.SemiBold,
+                color = colors.content,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = buildString {
+                    append(item.exercise.muscleGroup.displayName)
+                    if (isCurrentPage) append(" · Viewing")
+                    else if (progressState == IrisProgressState.IN_PROGRESS) append(" · In progress")
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = if (isCurrentPage) colors.accentText else colors.contentSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        IrisProgressCounterPill(
+            text = if (progressState == IrisProgressState.COMPLETED) {
+                "${item.completedSetCount}/${item.effectiveSetCount} ✓"
+            } else {
+                "${item.completedSetCount}/${item.effectiveSetCount}"
+            },
+            state = progressState,
+            completedColor = completedColor
+        )
     }
 }
