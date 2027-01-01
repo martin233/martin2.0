@@ -3,6 +3,13 @@
 All notable changes to **Martin 2.0** (`com.martin.fitness`) are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.10.4] - 2027-01-01
+
+### Changed (Zero Room Schema Changes)
+- **Clean Competition Plate App Icon (`ic_launcher_foreground.xml`, `ic_launcher_monochrome.xml`):**
+  - Removed the crossed barbells behind the matte gunmetal & brushed-silver Olympic 25 kg plate (`M`, `25 KG`, `2.0`, ColorOS Blue center collar ring) and gently scaled the plate (`1.10×`) inside the `66dp` adaptive safe zone across both standard and Android 13–16 monochrome layers.
+- Bumped version metadata to `versionCode = 34` and `versionName = "1.10.4"`.
+
 ## [1.10.3] - 2027-01-01
 
 ### Fixed & Polished (Wave 2 — Zero Room Schema Changes)

@@ -6,13 +6,13 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- Soft Studio Drop Shadow Under Plate & Barbells -->
+    <!-- Soft Studio Drop Shadow Under Plate -->
     <path android:pathData="M14,16h80v80h-80z">
         <aapt:attr name="android:fillColor">
             <gradient
                 android:centerX="54"
                 android:centerY="56.5"
-                android:gradientRadius="35"
+                android:gradientRadius="36"
                 android:type="radial">
                 <item android:offset="0.0" android:color="#A0000000" />
                 <item android:offset="0.72" android:color="#52000000" />
@@ -22,126 +22,13 @@
     </path>
 
     <!-- ===================================================================== -->
-    <!-- 1. CROSSED BRUSHED-STEEL OLYMPIC BARBELL SLEEVES (+45° and -45°)      -->
-    <!-- Tips stay strictly inside adaptive safe zone (x,y: ~27..81 in 21..87) -->
+    <!-- CAST-IRON / MATTE GUNMETAL OLYMPIC 25 KG PLATE (scaled 1.10x in 66dp) -->
     <!-- ===================================================================== -->
     <group
         android:pivotX="54"
         android:pivotY="54"
-        android:rotation="45">
-        <!-- Barbell Shadow -->
-        <path
-            android:pathData="M18.5,52.2 L89.5,52.2 A2.6,2.6 0 0,1 89.5,57.4 L18.5,57.4 A2.6,2.6 0 0,1 18.5,52.2 Z"
-            android:fillColor="#44000000" />
-        <!-- Brushed-Steel Sleeve Body -->
-        <path android:pathData="M18.0,51.4 L90.0,51.4 A2.6,2.6 0 0,1 90.0,56.6 L18.0,56.6 A2.6,2.6 0 0,1 18.0,51.4 Z">
-            <aapt:attr name="android:fillColor">
-                <gradient
-                    android:startX="54"
-                    android:startY="51.4"
-                    android:endX="54"
-                    android:endY="56.6"
-                    android:type="linear">
-                    <item android:offset="0.0" android:color="#FF7C8694" />
-                    <item android:offset="0.28" android:color="#FFF4F7FA" />
-                    <item android:offset="0.58" android:color="#FF9EA8B5" />
-                    <item android:offset="1.0" android:color="#FF3A414B" />
-                </gradient>
-            </aapt:attr>
-        </path>
-        <!-- Left & Right Olympic Collar Rings -->
-        <path android:pathData="M24.2,49.8 L26.8,49.8 A0.8,0.8 0 0,1 27.6,50.6 L27.6,57.4 A0.8,0.8 0 0,1 26.8,58.2 L24.2,58.2 A0.8,0.8 0 0,1 23.4,57.4 L23.4,50.6 A0.8,0.8 0 0,1 24.2,49.8 Z">
-            <aapt:attr name="android:fillColor">
-                <gradient
-                    android:startX="25.5"
-                    android:startY="49.8"
-                    android:endX="25.5"
-                    android:endY="58.2"
-                    android:type="linear">
-                    <item android:offset="0.0" android:color="#FF9CA6B4" />
-                    <item android:offset="0.3" android:color="#FFFFFFFF" />
-                    <item android:offset="0.65" android:color="#FF7F8996" />
-                    <item android:offset="1.0" android:color="#FF2B3038" />
-                </gradient>
-            </aapt:attr>
-        </path>
-        <path android:pathData="M81.2,49.8 L83.8,49.8 A0.8,0.8 0 0,1 84.6,50.6 L84.6,57.4 A0.8,0.8 0 0,1 83.8,58.2 L81.2,58.2 A0.8,0.8 0 0,1 80.4,57.4 L80.4,50.6 A0.8,0.8 0 0,1 81.2,49.8 Z">
-            <aapt:attr name="android:fillColor">
-                <gradient
-                    android:startX="82.5"
-                    android:startY="49.8"
-                    android:endX="82.5"
-                    android:endY="58.2"
-                    android:type="linear">
-                    <item android:offset="0.0" android:color="#FF9CA6B4" />
-                    <item android:offset="0.3" android:color="#FFFFFFFF" />
-                    <item android:offset="0.65" android:color="#FF7F8996" />
-                    <item android:offset="1.0" android:color="#FF2B3038" />
-                </gradient>
-            </aapt:attr>
-        </path>
-    </group>
-
-    <group
-        android:pivotX="54"
-        android:pivotY="54"
-        android:rotation="-45">
-        <!-- Barbell Shadow -->
-        <path
-            android:pathData="M18.5,52.2 L89.5,52.2 A2.6,2.6 0 0,1 89.5,57.4 L18.5,57.4 A2.6,2.6 0 0,1 18.5,52.2 Z"
-            android:fillColor="#44000000" />
-        <!-- Brushed-Steel Sleeve Body -->
-        <path android:pathData="M18.0,51.4 L90.0,51.4 A2.6,2.6 0 0,1 90.0,56.6 L18.0,56.6 A2.6,2.6 0 0,1 18.0,51.4 Z">
-            <aapt:attr name="android:fillColor">
-                <gradient
-                    android:startX="54"
-                    android:startY="51.4"
-                    android:endX="54"
-                    android:endY="56.6"
-                    android:type="linear">
-                    <item android:offset="0.0" android:color="#FF7C8694" />
-                    <item android:offset="0.28" android:color="#FFF4F7FA" />
-                    <item android:offset="0.58" android:color="#FF9EA8B5" />
-                    <item android:offset="1.0" android:color="#FF3A414B" />
-                </gradient>
-            </aapt:attr>
-        </path>
-        <!-- Left & Right Olympic Collar Rings -->
-        <path android:pathData="M24.2,49.8 L26.8,49.8 A0.8,0.8 0 0,1 27.6,50.6 L27.6,57.4 A0.8,0.8 0 0,1 26.8,58.2 L24.2,58.2 A0.8,0.8 0 0,1 23.4,57.4 L23.4,50.6 A0.8,0.8 0 0,1 24.2,49.8 Z">
-            <aapt:attr name="android:fillColor">
-                <gradient
-                    android:startX="25.5"
-                    android:startY="49.8"
-                    android:endX="25.5"
-                    android:endY="58.2"
-                    android:type="linear">
-                    <item android:offset="0.0" android:color="#FF9CA6B4" />
-                    <item android:offset="0.3" android:color="#FFFFFFFF" />
-                    <item android:offset="0.65" android:color="#FF7F8996" />
-                    <item android:offset="1.0" android:color="#FF2B3038" />
-                </gradient>
-            </aapt:attr>
-        </path>
-        <path android:pathData="M81.2,49.8 L83.8,49.8 A0.8,0.8 0 0,1 84.6,50.6 L84.6,57.4 A0.8,0.8 0 0,1 83.8,58.2 L81.2,58.2 A0.8,0.8 0 0,1 80.4,57.4 L80.4,50.6 A0.8,0.8 0 0,1 81.2,49.8 Z">
-            <aapt:attr name="android:fillColor">
-                <gradient
-                    android:startX="82.5"
-                    android:startY="49.8"
-                    android:endX="82.5"
-                    android:endY="58.2"
-                    android:type="linear">
-                    <item android:offset="0.0" android:color="#FF9CA6B4" />
-                    <item android:offset="0.3" android:color="#FFFFFFFF" />
-                    <item android:offset="0.65" android:color="#FF7F8996" />
-                    <item android:offset="1.0" android:color="#FF2B3038" />
-                </gradient>
-            </aapt:attr>
-        </path>
-    </group>
-
-    <!-- ===================================================================== -->
-    <!-- 2. CAST-IRON / MATTE GUNMETAL OLYMPIC 25 KG PLATE (R = 25.5)          -->
-    <!-- ===================================================================== -->
+        android:scaleX="1.10"
+        android:scaleY="1.10">
     <!-- Outer Raised Rim -->
     <path android:pathData="M54,28.5 A25.5,25.5 0 1,1 53.99,28.5 Z">
         <aapt:attr name="android:fillColor">
@@ -446,6 +333,7 @@
             android:strokeLineJoin="round"
             android:strokeColor="#FFB3BCC8"
             android:fillColor="#00000000" />
+    </group>
     </group>
 
 </vector>

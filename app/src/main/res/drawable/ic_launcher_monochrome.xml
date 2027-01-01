@@ -5,24 +5,12 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- Crossed Olympic Barbell Ends (45°) -->
+    <!-- Olympic Plate (scaled 1.10x inside 66dp safe zone, no crossed barbells) -->
     <group
         android:pivotX="54"
         android:pivotY="54"
-        android:rotation="45">
-        <path
-            android:pathData="M18.5,51.8 L28.5,51.8 L28.5,56.2 L18.5,56.2 A2.2,2.2 0 0,1 18.5,51.8 Z M79.5,51.8 L89.5,51.8 A2.2,2.2 0 0,1 89.5,56.2 L79.5,56.2 Z"
-            android:fillColor="#FFFFFFFF" />
-    </group>
-    <group
-        android:pivotX="54"
-        android:pivotY="54"
-        android:rotation="-45">
-        <path
-            android:pathData="M18.5,51.8 L28.5,51.8 L28.5,56.2 L18.5,56.2 A2.2,2.2 0 0,1 18.5,51.8 Z M79.5,51.8 L89.5,51.8 A2.2,2.2 0 0,1 89.5,56.2 L79.5,56.2 Z"
-            android:fillColor="#FFFFFFFF" />
-    </group>
-
+        android:scaleX="1.10"
+        android:scaleY="1.10">
     <!-- Olympic Plate Outer Rim -->
     <path
         android:pathData="M54,30.0 A24.0,24.0 0 1,1 53.99,30.0 Z"
@@ -58,5 +46,6 @@
         android:strokeWidth="1.5"
         android:strokeColor="#FFFFFFFF"
         android:fillColor="#00000000" />
+    </group>
 
 </vector>
