@@ -1,102 +1,143 @@
+<div align="center">
+
+<img src="app/src/main/res/mipmap-xxxhdpi/ic_launcher.png" width="120" height="120" alt="Heracles app icon" />
+
 # Heracles
 
-A native, offline-first Android hypertrophy, plyometric, and conditioning tracker built with **Kotlin**, **Jetpack Compose (Material 3)**, **Room Database**, **Hilt (KSP)**, **Jetpack DataStore**, and **MVVM + StateFlow**.
+**Offline-first Android hypertrophy, plyometric, conditioning & supplement tracker.**  
+Built with Kotlin, Jetpack Compose, and a native **ColorOS 17 / Iris UI** design system.
 
-Designed for distraction-free, one-handed gym execution with zero barbell dependency, strict biomechanical cues, and instant local persistence.
+[![Latest Release](https://img.shields.io/github/v/release/martin233/martin2.0?label=Release&color=1A8CFF&style=flat-square)](https://github.com/martin233/martin2.0/releases/latest)
+[![Android](https://img.shields.io/badge/Android-8.0%2B%20(API%2026%E2%80%9336)-3DDC84?style=flat-square&logo=android&logoColor=white)](https://github.com/martin233/martin2.0/releases/latest)
+[![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?style=flat-square&logo=kotlin&logoColor=white)](#tech-stack--architecture)
+[![Room](https://img.shields.io/badge/Offline%20First-Room%20v7-0F172A?style=flat-square)](#data-privacy--backup)
 
----
+[Download Latest APK](https://github.com/martin233/martin2.0/releases/latest) · [Changelog](CHANGELOG.md) · [Developer Guide](docs/DEVELOPMENT.md)
 
-## Core Features
-
-### Pre-Seeded 7-Day / 7-Week Mesocycle (99 Weekly Lifting Sets)
-- **7-Week RIR Wave:** W1 Calibration (`3 RIR`, skip shock plyos/sprints), W2–W3 Accumulation (`2 RIR`), W4–W5 Intensification (`1 RIR`), W6 Peak (`0–1 RIR`, skip sprints, optional `2×3` plyo), and W7 Deload (`~85%` load, `~40%` set reduction, `3–4 RIR`, easy Zone 2 only).
-- **Lengthened Partials (`+4–5`):** Automatically surfaced strictly in **W5–W6** on the 8 tagged isolation movements.
-- **Zero-Barbell 99-Set Split:** Mon Push (`18`), Tue Pull (`19`), Wed Legs A (`18` + Block A Plyo Primer + Post-Leg Flush), Thu Rest / Zone 2 #1, Fri Upper (`24` w/ arm superset), Sat Legs B (`20` + Post-Leg Flush), Sun Rest / Zone 2 #2.
-
-### Fast One-Handed Gym UX (`Today`)
-- **Top-Set `-15%` Back-Off Auto-Calculator:** Entering Set 1 weight on any of the 5 ★ anchors computes the `-15%` back-off load rounded to the nearest `2.5 kg` with a 1-tap **Fill Sets** apply pill.
-- **Smart Double-Progression Engine:** Automatically evaluates completed unswapped working sets against rep ceilings & weekly RIR targets (with blank-RIR fallback & deload awareness), shows `+step kg next` badges, and pre-fills next week's Set 1 ghost target (`+1.25 / +2.5 / +5 kg`).
-- **Explicit Timed Workout Sessions & Pre-Commit Wrap-Up:** Clean session control bar directly under the `Today` header (`Start Workout` with forgiving auto-start on first working set, live drift-free `MM:SS` clock, `Finish`, and `•••` options for `Reset Timer` / `Cancel & Clear Workout`). Tapping `Finish` (or logging the final set) opens an Iris **Finish Workout** review sheet with `-5m / -1m / numeric / +1m / +5m` duration editing, working-only tonnage + weekly delta, PRs hit, Ready-to-Progress cues, and `Save & End Workout` / `Keep Training`. Completed days display an emerald `Completed · Xm` bar supporting `Resume Workout`.
-- **Collapsible Warm-Up (`W`) Sets:** Tap `+ Warm-up` on any exercise card to expand `W1` / `W2` rows with auto-suggested 50% × 6 and 75% × 3 ramp-up ghost loads (rounded to the exercise's weight step) — strictly isolated from daily set counts, 15-Muscle Weekly Volume, PRs, 5-Anchor 1RM charts, and full working-set rest timers.
-- **Per-Side Plate-Load Calculator:** Built-in metric plate calculator (`25, 20, 15, 10, 5, 2.5, 1.25 kg`) with per-exercise persisted bar/carriage presets (`0, 10, 15, 20 kg`), reachable from both the Exercise `(i)` Iris sheet and the active weight stepper bar.
-- **Busy-Gym "Swap for Today":** Swap a busy machine for the current session only (same-muscle preset or custom name, with 1-tap **Revert to Planned**) without mutating your 7-week plan or polluting Exercise History / PR / 1RM trends.
-- **Quick-Steppers, Auto-Cascade & 1-Tap Ghost Commit:** Compact weight (`1.25 / 2.5 / 5 kg`), rep, and 1-tap `0..4` RIR pills paired with borderless rounded pill inputs, Set 1 → Sets 2..N auto-cascade, persistent 1-line machine notes, auto-collapse on completion, and Workout Complete summary banner.
-- **Interactive Exercise History & Live `PR` Badges:** Tap any exercise title for an Iris bottom sheet showing all past sessions across mesocycles, Best All-Time Set, and a Compose `Canvas` 1RM trend sparkline; completed sets that beat previous best Epley 1RM automatically earn a gold **`PR`** pill.
-- **Android 16 / ColorOS Live Pill, Lockscreen Notifications & Inactivity Reminder:** Unified promoted ongoing live notification (`NotificationCompat.ProgressStyle`, `setRequestPromotedOngoing(true)`, `POST_PROMOTED_NOTIFICATIONS`, DataStore toggles, and `Test Live Pill (15s)` diagnostic) rendering live ticking workout elapsed time (`<DayTitle>`, `X/18 sets`) and rest countdowns (`Rest · <Exercise>`, `-15s`, `+15s`, `Skip`) in the status bar pill & lockscreen — paired with a battery-safe `WorkManager` **Unfinished Workout Reminder** (`20m / 30m / 45m / 60m`) offering 1-tap `Still Training` snooze and smart `Finish Workout` duration handoff based on your last logged set.
-- **Keep Screen Awake:** Optional DataStore toggle applying `FLAG_KEEP_SCREEN_ON` strictly while viewing `Today`.
-
-### Conditioning, Plyometrics & Analytics
-- **Cardio & Plyo (`Single Source of Truth`):** Pre-scheduled Mon Sprints, Thu/Sun Zone 2 (duration, avg HR, watts/resistance, strict nasal toggle, leg fatigue `1–5`), and Wed Block A Plyo Primer with live foot-contact warnings (`>20` amber / `>25` red), tendon status, and **Landing Symmetry** (`Crisp BUM`, `Slight Drift`, **`ta-dam STOP`** triggering a prominent red termination banner + haptic alert).
-- **PRs & Volume:** 5-Anchor Epley 1RM Dashboard with custom Compose `Canvas` multi-line chart (Baseline, Peak, Gain kg & %, plus **`× BW` relative strength badges**), **Bodyweight & Relative Strength** quick-logger with `Canvas` trend sparkline & 7-day delta, **15-Muscle Weekly Set Audit** (`Low / Optimal / High` bars), and **12-Week Body & Recovery Log** with skip-proof weekly & cumulative weight deltas + auto-summed weekly Zone 2 minutes.
-- **ColorOS Home-Screen Widget (Jetpack Glance):** Resizable `4×1` / `4×2` ColorOS widget displaying today's scheduled workout, `W# · RIR` pill, working set progress bar, and weekly Zone 2 minutes, auto-refreshing on every logged set or Zone 2 update.
-- **7-Day Schedule Hub (`Plan`), Supplement Stack Manager & Reworked ColorOS `Settings`:** All 4 bottom tabs (`Today`, `Cardio`, `PRs`, `Plan`) stay purely training-focused — `Today` defaults automatically to the current calendar day, `Plan` hosts the interactive 7-day schedule hub, 7-week wave overview, and biomechanical setup cues, the top-bar capsule button (`💊`) opens the full-screen **Supplements** stack manager (7-day adherence streaks, `Yesterday | Today` backfill, servings/refill tracking, Deload/Rest-Day awareness, and daily `AlarmManager` stack reminders with `Take All` / `Snooze 30m` & smart post-workout trigger), and the Settings gear (`⚙️`) opens the 5-group ColorOS `Settings` hub.
+</div>
 
 ---
 
-## Live-Switchable UI Presets
+## Why Heracles?
 
-Switch live from **Settings (`⚙️`) → Appearance & Display** (persisted via DataStore):
+Heracles *(formerly Martin 2.0)* is designed for fast, distraction-free, one-handed gym execution with **zero accounts, zero ads, and zero cloud lock-in**. Everything persists locally in Room (`v7`) with instant 120Hz responsiveness, while optional private Google Drive sync and GitHub Releases updates stay completely under your control.
 
-| Preset | Aesthetic & Geometry |
+---
+
+## Highlights
+
+### Two-Stage Gym Execution (`Today`)
+- **Stage 1 — Workout Overview:** Scannable hero card with a **multi-path Front & Back anatomical muscle map**, timed session controls (`Start Workout`, drift-free `MM:SS` clock, `Finish`, `Resume`), integrated `⚡ Plyo Primer` / `Optional Sprints` row, and 3-state non-linear exercise rows (`Not Started`, `In Progress`, `Completed`) so you can jump around busy gym equipment effortlessly.
+- **Stage 2 — Focused Single-Exercise Mode:** Smooth `HorizontalPager` with full-name auto-scrolling exercise chips, a Quick Jump Sheet (`Remaining / Completed`), elevated active-set pill with **live Epley 1RM** (`tnum`), fractional weight steppers (`±1.25 / ±2.5 / ±5 kg`), 1-tap `0..4` RIR pills, Set 1 → Sets 2..N auto-cascade, inline prior-session history, and a floating **"Next remaining"** shortcut when you finish a lift.
+- **Top-Set `-15%` Back-Off & Smart Double Progression:** Entering Set 1 on any of the **5 ★ anchor lifts** calculates the `-15%` back-off target rounded to the nearest `2.5 kg` with a 1-tap **Fill Sets** pill. Completed working sets automatically evaluate against rep ceilings & weekly RIR targets to surface `+step kg next` badges and pre-fill next week's ghost load.
+- **Strict Warm-Up Isolation & Metric Plate Calculator:** Expandable `W1` / `W2` ramp-up rows (`50% × 6`, `75% × 3`) stay completely isolated from working set counts, 15-muscle volume, PR detection, and 1RM trends. Includes a per-side metric plate calculator (`25` down to `1.25 kg`) with per-exercise bar/carriage presets.
+- **Pre-Commit Session Wrap-Up:** Finishing a workout opens an Iris review sheet with quick duration editing (`-5m / -1m / +1m / +5m`), working-only tonnage + weekly delta, PRs hit, and Ready-to-Progress highlights.
+
+### Offline RepDB Catalog, Smart Swap & Pose Previews
+- **712 Bundled Exercises:** Offline [RepDB Free](https://repdb.co) catalog with zero-Regex instant search, movement-pattern matching, and equipment filters (`All`, `Machine`, `Smith`, `Cable`, `Dumbbell`, `Barbell`, `BW`).
+- **Iris Smart Swap:** Swap a taken machine for the current session only with 1-tap **Revert**. Swapped working sets are attributed to the swapped exercise's primary muscle in the 15-Muscle Weekly Audit while preserving canonical **5-Anchor 1RM** tracking.
+- **1-Tap `ⓘ` Exercise Detail:** Animated `start ↔ peak` pose preview (GPU crossfade with tap-to-pause, AMOLED brightness comfort, and Coil disk caching), offline fallback to a dual-layer primary/secondary anatomical SVG map, and step-by-step form cues.
+
+### Conditioning, Analytics & Supplement Stack
+- **Cardio & Plyo:** Pre-scheduled Monday Sprints, Thursday/Sunday Zone 2 (duration, avg HR, watts/resistance, nasal toggle, stepped `IrisSlider` leg fatigue `1–5`), and Wednesday **Plyo Primer** with live foot-contact safety thresholds (`>20` amber / `>25` red), tendon status, and **Landing Symmetry** alerts (`Crisp`, `Slight Drift`, `ta-dam STOP`).
+- **PRs & Volume:** **5-Anchor Epley 1RM Dashboard** (custom multi-line Compose `Canvas` chart + **`× BW` relative strength**), **Bodyweight Tracker** with trend sparkline & 7-day delta, **15-Muscle Weekly Set Audit** (`Low / Optimal / High`), and **12-Week Body & Recovery Log** with auto-summed Zone 2 minutes.
+- **7-Day Schedule Hub (`Plan`):** Interactive weekly schedule switcher, 7-week RIR wave overview, and searchable biomechanical setup cues across all 35 planned exercises.
+- **Supplement Stack Manager (`💊`):** Time-slot checklists (`Morning` → `Night`), 7-day adherence streaks, `Yesterday | Today` backfill, servings/refill tracking, Deload & Rest-Day rules, and reliable `AlarmManager` reminders with `Take All` / `Snooze 30m` and post-workout triggers.
+
+### Native ColorOS 17 System Integration
+- **Pure ColorOS 17 / Iris UI (`iris/`):** Supports **System / Light / Dark / AMOLED Pure Black** (`#000000` canvas, `#121214` elevated cards), **OPPO Sans 4.0** typography with tabular numerals (`tnum`), progressive top-bar blur scrims, and a continuous touch-scrubbing `IrisBottomNavPill`.
+- **Android 16/17 Fluid Cloud Live Pill & Inactivity Reminder:** Promoted ongoing live notifications (`NotificationCompat.ProgressStyle`, `POST_PROMOTED_NOTIFICATIONS`, redacted `setPublicVersion` lockscreen privacy) showing live ticking workout time (`[Start Rest, Open]`) and rest countdowns (`-15s`, `+15s`, `Skip`), plus a `WorkManager` **Unfinished Workout Reminder** (`20 / 30 / 45 / 60 min`) and `Test Live Pill (15s)` diagnostic in Settings.
+- **Translucent Glass Multi-Widget (`Workout | Supps`):** Resizable Jetpack Glance (`1.1.1`) home-screen widget (`2×2`, `4×2`, `4×3+`) with per-instance segmented tabs, crisp XML hairline borders, untaken-first interactive supplement check-offs, and direct Focused-Mode deep links.
+
+---
+
+## Pre-Seeded 7-Week / 99-Set Split
+
+Heracles ships ready to train on a zero-barbell hypertrophy + conditioning split structured across a **7-Week RIR Wave** (`W1` Calibration `3 RIR` → `W2–W3` Accumulation `2 RIR` → `W4–W5` Intensification `1 RIR` → `W6` Peak `0–1 RIR` → `W7` Deload `~85%` load / `3–4 RIR`, with **Lengthened Partials `+4–5`** surfaced automatically in `W5–W6`):
+
+| Day | Focus | Lifting Sets | Conditioning / Notes |
+| --- | --- | :---: | --- |
+| **Mon** | Push | `18` | ★ Incline Press · Optional Sprints (`W2–W5`) |
+| **Tue** | Pull | `19` | ★ Wide T-Bar Row |
+| **Wed** | Legs A | `18` | ★ Hack / Pendulum · Plyo Primer + Post-Leg Flush |
+| **Thu** | Rest / Recovery | — | Zone 2 Aerobic #1 |
+| **Fri** | Upper | `24` | ★ Flat Press · Arm Superset |
+| **Sat** | Legs B | `20` | ★ Smith Machine RDL · Post-Leg Flush |
+| **Sun** | Rest / Recovery | — | Zone 2 Aerobic #2 |
+
+---
+
+## Data Privacy & Backup
+
+- **100% Local-First:** Zero analytics, zero tracking, zero ads.
+- **Local JSON & CSV Export:** Full database JSON backup/restore (backward-compatible with legacy `martin_*` backups) plus flat CSV set export from **Settings → Data & Backups**.
+- **Optional Google Drive Cloud Sync (`appDataFolder`):** Uses Play Services `AuthorizationClient` (`https://www.googleapis.com/auth/drive.appdata`, zero OAuth tokens persisted on disk) and a lightweight OkHttp Drive REST v3 client. Supports 1-tap **Back Up Now**, automatic pruning beyond the newest 7 snapshots, transactional **Restore** picker, and daily Wi-Fi **Auto-Backup**.
+- **In-App Updater:** Built-in GitHub Releases update checker with Wi-Fi auto-update support (`Settings → App Updates & About`).
+
+---
+
+## Tech Stack & Architecture
+
+| Layer | Implementation |
 | --- | --- |
-| **ColorOS Fluid** *(default)* | **Native ColorOS 17 Iris UI Kit (`iris/`)** — Neutral light / `#0A0B0E` dark / `#000000` AMOLED Pure Black canvas with borderless `IrisCard` surfaces & soft-filled rounded pill inputs, native `RenderEffect` progressive blur & `IrisBottomNavPill`, single merged `32.sp` collapsing Large Title with circular glass `W#` + palette actions, `IrisOverscrollFactory` bounce physics, native Iris sheets/switches/segmented tabs, and a frosted single-row Live Alert rest timer capsule. |
-| **Material You** | Android 12+ (`API 31+`) dynamic wallpaper color scheme with M3 fallback, `16.dp` tonal cards (`0.dp` border), standard M3 `NavigationBar`. |
-| **Stealth Gym** | Deep obsidian `#0F172A` canvas, `#1E293B` cards, `12.dp` corners, `1.dp` borders, emerald `#145346` accent, compact bottom bar. |
-
-All presets support **System / Dark / Light** brightness mode and an **AMOLED Pure Black** override (`#000000` background / `#121214` cards in Dark Mode), while preserving locked contrast-safe semantic colors (`topSetAmber`, `plyoViolet`, `zone2Cyan`, `sprintRose`, `supersetIndigo`, `optimalGreen`).
+| **UI & Design System** | Kotlin, Jetpack Compose (BOM `2025.05.00`), vendored ColorOS 17 **Iris UI** modules (`iris/*`), OPPO Sans 4.0 |
+| **Architecture** | MVVM + unidirectional `StateFlow`, Hilt (`2.52`) + KSP, pure Kotlin domain calculators (`119` JUnit tests) |
+| **Persistence** | Room (`2.6.1`, schema `v7`, explicit non-destructive migrations), Jetpack DataStore (`1.1.1`) |
+| **System & Background** | Jetpack Glance (`1.1.1`), WorkManager (`2.10.0`), `AlarmManager`, Android 16 Promoted Ongoing FGS |
+| **Networking & Media** | OkHttp (`4.12.0`), Kotlinx Serialization (`1.7.3`), Coil (`2.7.0`), Play Services Auth (`21.5.0`) |
 
 ---
 
-## Build, Second-PC Setup & Sideload Guide
+## Install & Build Guide
 
-See **[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)** for the full architecture map, pinned dependency versions, and release publishing checklist.
+### 1. Quick Install (Android 8.0+)
+1. Download `app-release.apk` from the [Latest Release](https://github.com/martin233/martin2.0/releases/latest).
+2. Enable **Install unknown apps** for your browser/file manager and install.
+   - *Upgrading from Martin 2.0?* Installs cleanly **in place** — `applicationId` (`com.martin.fitness`), Room `v7`, preferences, and backups remain 100% compatible.
 
-### Prerequisites
-- **JDK 17 or 21** (e.g., Eclipse Temurin 17/21). *Note: Gradle `8.10.2` does not support JDK 24/25 (such as newer Android Studio bundled JBRs); point `JAVA_HOME` to JDK 17 or 21.*
-- **Android SDK** with `platforms;android-35`, `build-tools;34.0.0`, and `platform-tools`
+### 2. Build from Source
+See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for full developer notes.
 
-### Clone & Configure
+**Prerequisites:**
+- **JDK 21** (Gradle `8.11.1`)
+- **Android SDK** (`compileSdk 36`, `targetSdk 36`, `minSdk 26`)
+
 ```bash
 git clone https://github.com/martin233/martin2.0.git
 cd martin2.0
 ```
 
-Create `local.properties` at the repo root (git-ignored, machine-specific):
-- **Linux:** `sdk.dir=/home/<user>/Android/Sdk`
-- **macOS:** `sdk.dir=/Users/<user>/Library/Android/sdk`
-- **Windows:** `sdk.dir=C\:\\Users\\<user>\\AppData\\Local\\Android\\Sdk`
-
-### Headless Verification & Build
-```bash
-# Run all JUnit unit tests
-./gradlew testDebugUnitTest
-
-# Assemble debug APK
-./gradlew assembleDebug
-
-# Assemble R8-minified, resource-shrunk release APK (debug-keystore signed for personal sideloading)
-./gradlew assembleRelease
+Create `local.properties` at the repository root (git-ignored):
+```properties
+# Example (Windows)
+sdk.dir=C\:\\Users\\<user>\\AppData\\Local\\Android\\Sdk
 ```
-On Windows PowerShell, use `.\gradlew.bat`.
-- **Minified Release APK:** `app/build/outputs/apk/release/app-release.apk`
-- **Debug APK:** `app/build/outputs/apk/debug/app-debug.apk`
 
-### Push Directly via ADB (USB Debugging)
-With **USB debugging** enabled on your phone (on Windows, `adb.exe` is in `%LOCALAPPDATA%\Android\Sdk\platform-tools\`):
+Optional release signing: place a git-ignored `keystore.properties` at the repo root (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`). Without it, Gradle falls back to the local debug keystore.
+
 ```bash
-# 1. Verify connection (tap "Allow USB debugging" on your phone if it shows "unauthorized")
-adb devices -l
+# Run unit tests + lint + debug APK (use .\gradlew.bat on Windows PowerShell)
+./gradlew testDebugUnitTest lintDebug :app:assembleDebug --no-daemon
 
-# 2. Install or update the APK
+# Build R8-minified, resource-shrunk release APK
+./gradlew :app:assembleRelease --no-daemon
+```
+
+### 3. Push via ADB
+```bash
 adb install -r app/build/outputs/apk/debug/app-debug.apk
-
-# 3. Launch the app
 adb shell am start -n com.martin.fitness/.MainActivity
 ```
-> **Switching PCs / `INSTALL_FAILED_UPDATE_INCOMPATIBLE`:** Because both debug and personal release builds currently sign with your machine's local `~/.android/debug.keystore`, installing from a different PC fails with a signature mismatch. Either copy the same keystore to both PCs, or export a backup in **Plan & Cues → Export Backup**, run `adb uninstall com.martin.fitness`, install the new APK, and re-import your backup.
+On Windows PowerShell, you can also run `.\scripts\push-to-phone.ps1` (pass `-CleanInstall` if switching between signing keystores).
 
-### OPPO / ColorOS & Android 15 Sideload Notes
-1. **Allow Sideloading:** Enable **Install unknown apps** for your file manager/browser (and for **Heracles** if using the built-in GitHub Releases Auto-Updater).
-2. **Lock-Screen & Live Alert Rest Timer:** Grant the **Notifications** permission on first launch (`POST_NOTIFICATIONS`) so `RestTimerService` can display the live countdown chronometer on the lock screen and ColorOS status bar.
-3. **Prevent Aggressive Battery Killing:** On OPPO/ColorOS devices, go to **App Info → Battery usage → Allow background activity** so the rest timer foreground service and completion haptic alert run reliably while the screen is locked.
-4. **Private Repo Auto-Updates:** In **Plan & Cues → App Updates**, optionally paste a GitHub Fine-Grained Personal Access Token scoped strictly to **Contents: Read-only** on this repository.
+### ColorOS / Android 15–17 Setup Tips
+1. **Live Pill & Lockscreen Timer:** Allow **Notifications** and enable **Promoted Live Updates** in **Settings → Live Alerts & Notifications** (verify live with `Test Live Pill (15s)`).
+2. **Background Reliability:** In Android **App Info → Battery usage**, allow background activity so rest timers, inactivity reminders, and supplement alarms fire reliably with the screen locked.
+3. **Private Repo Updates (Optional):** In **Settings → App Updates & About**, you can supply a fine-grained GitHub token (`Contents: Read-only`) if checking against a private mirror.
+
+---
+
+## Attribution
+
+- **Typography:** OPPO Sans
+- **Exercise Catalog & Pose Illustrations:** [RepDB](https://repdb.co)
