@@ -24,7 +24,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.rounded.Restore
-import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -382,26 +381,14 @@ private fun SmartSwapCatalogRow(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.SwapHoriz,
-                    contentDescription = null,
-                    tint = if (isActiveSwap) colors.accentText else colors.contentTertiary,
-                    modifier = Modifier.size(15.dp)
-                )
-                Text(
-                    text = candidate.name,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = if (isActiveSwap) FontWeight.Bold else FontWeight.SemiBold,
-                    color = colors.content,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false)
-                )
-            }
+            Text(
+                text = candidate.name,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = if (isActiveSwap) FontWeight.Bold else FontWeight.SemiBold,
+                color = if (isActiveSwap) colors.accentText else colors.content,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)

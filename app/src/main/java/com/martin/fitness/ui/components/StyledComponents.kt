@@ -1,5 +1,6 @@
 package com.martin.fitness.ui.components
 
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -34,6 +35,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -137,7 +139,10 @@ fun AdaptiveTabScaffold(
     }
     val selectedIndex = MainTab.entries.indexOf(chrome.currentTab).coerceAtLeast(0)
     val showGlobalTimer = chrome.timerState.isActive && !chrome.suppressFloatingTimer
-    val extraTimerBottom = if (showGlobalTimer) 92.dp else 20.dp
+    val extraTimerBottom by animateDpAsState(
+        targetValue = if (showGlobalTimer) 96.dp else 20.dp,
+        label = "tabTimerBottomClearance"
+    )
 
     IrisLargeTitleScaffold(
         title = title,

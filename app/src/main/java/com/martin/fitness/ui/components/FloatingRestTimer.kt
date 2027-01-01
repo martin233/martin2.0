@@ -9,6 +9,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -35,6 +36,7 @@ import dev.irisui.core.IrisText
 import dev.irisui.core.IrisTheme
 import dev.irisui.effects.GlassDefaults
 import dev.irisui.effects.IrisHaptic
+import dev.irisui.effects.buttonRim
 import dev.irisui.effects.glass
 import dev.irisui.inputs.IrisProgressBar
 import java.util.Locale
@@ -59,7 +61,7 @@ fun FloatingRestTimerOverlay(
         exit = slideOutVertically(targetOffsetY = { it / 2 }) + fadeOut(),
         modifier = modifier
     ) {
-        FloatingRestTimerCapsule(
+        IrisRestTimerPill(
             timer = timer,
             onAdjust = onAdjust,
             onTogglePause = onTogglePause,
@@ -68,12 +70,21 @@ fun FloatingRestTimerOverlay(
     }
 }
 
+/**
+ * Shared ColorOS 17 frosted-glass rest timer pill used identically across the global tabs
+ * and Focused Single-Exercise Mode:
+ * - Consistent `-15s`, `Pause/Play`, `+15s`, and `×` dismiss actions
+ * - Done state shows `✓ Rest Done`, `+15s`, and `×`
+ * - `IrisProgressBar` is cleanly inset and clipped strictly inside the pill's rounded bottom bounds
+ */
 @Composable
-private fun FloatingRestTimerCapsule(
+fun IrisRestTimerPill(
     timer: RestTimerState,
     onAdjust: (Int) -> Unit,
     onTogglePause: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+    wrapInGlass: Boolean = true
 ) {
     val semantics = LocalSemanticColors.current
     val mins = timer.remainingSeconds / 60
@@ -86,16 +97,25 @@ private fun FloatingRestTimerCapsule(
     val accent = if (isDone) semantics.optimalGreen else colors.accent
     val capsuleShape = IrisTheme.shapes.pill
 
-    Box(
-        modifier = Modifier
+    val containerModifier = if (wrapInGlass) {
+        modifier
             .fillMaxWidth()
             .glass(capsuleShape, GlassDefaults.bottomBar())
             .clip(capsuleShape)
+            .buttonRim(capsuleShape, strength = 0.24f)
+    } else {
+        modifier
+            .fillMaxWidth()
+            .clip(capsuleShape)
+    }
+
+    Column(
+        modifier = containerModifier
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(50.dp)
+                .height(48.dp)
                 .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
@@ -153,15 +173,16 @@ private fun FloatingRestTimerCapsule(
             }
         }
 
+        // Inset inside capsule's rounded bottom edge so progress bar never clips/bleeds at corners
         IrisProgressBar(
             progress = progressFraction,
             color = accent,
             trackColor = colors.trackEmpty.copy(alpha = 0.35f),
             modifier = Modifier
-                .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp)
+                .padding(start = 24.dp, end = 24.dp, bottom = 3.dp)
                 .height(3.dp)
+                .clip(capsuleShape)
         )
     }
 }

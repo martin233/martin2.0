@@ -3,6 +3,23 @@
 All notable changes to **Martin 2.0** (`com.martin.fitness`) are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.11.1] - 2027-01-01
+
+### Fixed & Polished (UI Bug Sweep & ColorOS 17 `iris/` Audit — Zero Room Schema Changes)
+- **Unified Rest Timer Pill & Scroll Clearance (`FloatingRestTimer`, `FocusedExerciseOverlay`, `StyledComponents`):**
+  - Consolidated global and Focused Mode active/done rest timers into a single shared `IrisRestTimerPill` glass capsule with consistent `×` dismiss and an `IrisProgressBar` inset cleanly inside the pill's rounded bottom edge.
+  - Added smoothly animated bottom `contentPadding` clearance (`extraTimerBottom`) across `Today`, `Cardio`, `PRs`, and `Plan` plus dynamic bottom clearance in Focused Mode so bottom cards always scroll cleanly above the timer.
+- **Focused Mode Polish (`FocusedExerciseOverlay`, `ProgressPrimitives`):**
+  - Clamped top horizontal exercise strip auto-scroll to `scrollOffset <= 0` so active exercise chips never clip off the left edge.
+  - Refined `• X/Y done >` pill padding and chevron contrast (`15.dp`, full alpha) and standardized completed set checkmarks to rounded-square squircles (`10.dp`) matching `IrisSetCheckButton`.
+- **Supplements, Cardio & Session Wrap-Up (`SupplementsScreen`, `CardioPlyoScreen`, `Slider`, `TodayScreen`, `AdaptiveControls`):**
+  - Replaced the custom supplement check circle with native `IrisCheckbox` and enforced uniform `TextDecoration.LineThrough` + dimmed alpha across all taken supplements.
+  - Wrapped `Cardio & Plyo` Sprints, Plyos, and Zone 2 icons in tinted rounded-square `CardioIconTile`s and replaced the 5 floating `Leg Fatigue` pills with a stepped ColorOS `IrisSlider` (`1..5`, haptic ticks, dimmed unset track, `"Clear"` pill, release-only DB commit, and vertical-scroll cancellation guard).
+  - Equalized `SessionWrapUpSheet` `Working Tonnage` & `Sets Completed` card widths/heights (`IntrinsicSize.Min` + 1-line captions), matched the center duration input to capsule `pillShape`, and updated the green trophy badge to a `12.dp` rounded square.
+- **Smart Swap, Exercise Detail, Today & Settings (`SmartSwapSheet`, `ExerciseDetailSheet`, `DefaultProgramSeed`, `TodayViewModel`, `WorkoutOverviewComponents`, `SettingsScreen`):**
+  - Removed the leading `⇄` icon on Smart Swap rows, shortened Exercise Detail muscle legends to `Upper/Mid Back, Lats`, removed `(Alt: DB RDL)` from `Smith Machine RDL` (zero Room migration), kept `★` anchor badges consistently amber in-progress, and shortened the `Live Pill` subtitle to `"System status"`.
+- Bumped version metadata to `versionCode = 38` and `versionName = "1.11.1"`.
+
 ## [1.11] - 2027-01-01
 
 ### Added & Upgraded (RepDB Catalog, Iris Smart Swap & Exercise Detail — Zero Room Schema Changes)

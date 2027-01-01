@@ -303,7 +303,7 @@ fun SettingsScreen(
                                 accent
                             },
                             title = "Live Pill",
-                            subtitle = "System promotion",
+                            subtitle = "System status",
                             trailingBadgeText = promoBadge,
                             trailingBadgeBg = promoBg,
                             trailingBadgeFg = promoFg,

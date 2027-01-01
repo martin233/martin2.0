@@ -610,7 +610,7 @@ object DefaultProgramSeed {
             id = 602L,
             dayOfWeek = 6,
             orderIndex = 2,
-            name = "Smith Machine RDL (Alt: DB RDL)",
+            name = "Smith Machine RDL",
             muscleGroup = MuscleGroup.HAMSTRINGS,
             setsCount = 3,
             repRangeLabel = "1×6–8 Top + 2×8–10 Back-Off (-15%)",

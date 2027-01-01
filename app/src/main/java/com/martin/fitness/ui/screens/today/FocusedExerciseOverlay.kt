@@ -100,6 +100,7 @@ import com.martin.fitness.ui.components.AdaptiveDialog
 import com.martin.fitness.ui.components.ColorOsContourStyle
 import com.martin.fitness.ui.components.ColorOsMotionMode
 import com.martin.fitness.ui.components.CompactNumberPillField
+import com.martin.fitness.ui.components.IrisRestTimerPill
 import com.martin.fitness.ui.components.IrisSetCheckButton
 import com.martin.fitness.ui.components.MartinCard
 import com.martin.fitness.ui.components.SemanticBadge
@@ -199,13 +200,26 @@ fun FocusedExerciseOverlay(
         0
     }
 
-    // Safeguard 1: Clear IME focus on page switch & auto-center the top exercise strip without scroll loops.
-    LaunchedEffect(pagerState.currentPage) {
+    // Safeguard 1: Clear IME focus on page switch & auto-scroll the top exercise strip
+    // keeping scrollOffset <= 0 so the active chip's left edge never clips off the viewport.
+    LaunchedEffect(pagerState.currentPage, exercises.size) {
         focusManager.clearFocus(force = true)
         keyboardController?.hide()
         nextRemainingPromptIdx = null
         val page = pagerState.currentPage.coerceIn(0, exercises.lastIndex)
-        chipListState.animateScrollToItem(index = page, scrollOffset = -48)
+        if (page == 0) {
+            chipListState.animateScrollToItem(index = 0, scrollOffset = 0)
+        } else {
+            val layout = chipListState.layoutInfo
+            val viewportWidth = (layout.viewportEndOffset - layout.viewportStartOffset).coerceAtLeast(0)
+            val itemWidth = layout.visibleItemsInfo.firstOrNull { it.index == page }?.size
+            val scrollOffset = if (itemWidth != null && viewportWidth > itemWidth) {
+                -((viewportWidth - itemWidth) / 2).coerceAtLeast(0)
+            } else {
+                0
+            }
+            chipListState.animateScrollToItem(index = page, scrollOffset = scrollOffset.coerceAtMost(0))
+        }
     }
 
     // Detect when the currently visible exercise finishes its final working set and suggest next remaining.
@@ -494,10 +508,7 @@ fun FocusedExerciseOverlay(
                                     haptic = IrisHaptic.Selection,
                                     withGlow = true,
                                     onClick = {
-                                        scope.launch {
-                                            chipListState.animateScrollToItem(index = idx, scrollOffset = -48)
-                                            pagerState.animateScrollToPage(idx)
-                                        }
+                                        scope.launch { pagerState.animateScrollToPage(idx) }
                                     }
                                 )
                                 .padding(horizontal = 12.dp),
@@ -559,6 +570,7 @@ fun FocusedExerciseOverlay(
                         item = item,
                         isDeloadWeek = isDeloadWeek,
                         weekTargetRirHint = weekTargetRirHint,
+                        hasExtraFloatingBottom = nextRemainingPromptIdx != null || timerState.isActive,
                         onUpdateSet = { setNum, w, r, rir, done, startTimer ->
                             onUpdateSet(item, setNum, w, r, rir, done, startTimer)
                         },
@@ -716,6 +728,7 @@ private fun FocusedExercisePage(
     item: TodayExerciseUiItem,
     isDeloadWeek: Boolean,
     weekTargetRirHint: String,
+    hasExtraFloatingBottom: Boolean,
     onUpdateSet: (Int, Double?, Int?, Double?, Boolean, Boolean) -> Unit,
     onUpdateWarmupSet: (Int, Double?, Int?, Boolean) -> Unit,
     onAddWarmupSet: (Boolean) -> Unit,
@@ -770,7 +783,7 @@ private fun FocusedExercisePage(
             .imePadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp)
-            .padding(bottom = 104.dp),
+            .padding(bottom = if (hasExtraFloatingBottom) 144.dp else 104.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         // 1. Focused Exercise Header
@@ -1567,10 +1580,11 @@ private fun FocusedCompletedSetRow(
             modifier = Modifier.width(44.dp),
             contentAlignment = Alignment.Center
         ) {
+            // Standardized squircle check matching IrisSetCheckButton (no circle <-> rounded-square jump)
             Box(
                 modifier = Modifier
-                    .size(28.dp)
-                    .clip(CircleShape)
+                    .size(30.dp)
+                    .clip(RoundedCornerShape(10.dp))
                     .background(semantics.optimalGreen),
                 contentAlignment = Alignment.Center
             ) {
@@ -1916,14 +1930,7 @@ private fun FocusedFloatingRestControl(
     modifier: Modifier = Modifier
 ) {
     val colors = IrisTheme.colors
-    val semantics = LocalSemanticColors.current
     val pillShape = IrisTheme.shapes.pill
-
-    val isDone = timer.isActive && (timer.finishedAlert || timer.remainingSeconds == 0)
-    val accent = if (isDone) semantics.optimalGreen else colors.accent
-    val mins = timer.remainingSeconds / 60
-    val secs = timer.remainingSeconds % 60
-    val formatted = String.format(Locale.US, "%d:%02d", mins, secs)
 
     Box(
         modifier = modifier
@@ -2003,120 +2010,17 @@ private fun FocusedFloatingRestControl(
                 }
             }
         } else {
-            // Active / Done: morphs smoothly into live countdown pill synced with RestTimerController
-            Box {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp)
-                        .padding(horizontal = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(7.dp)
-                    ) {
-                        IrisIcon(
-                            imageVector = if (isDone) Icons.Rounded.CheckCircle else Icons.Rounded.Timer,
-                            contentDescription = "Rest timer",
-                            tint = accent,
-                            size = 18.dp
-                        )
-                        IrisText(
-                            text = if (isDone) "Rest Done" else formatted,
-                            style = IrisTheme.typography.title.copy(
-                                fontWeight = FontWeight.Bold,
-                                fontFeatureSettings = "tnum"
-                            ),
-                            color = if (isDone) accent else colors.content,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        if (!isDone) {
-                            FocusedTimerActionPill("-15s") { onAdjustTimer(-15) }
-                            Box(
-                                modifier = Modifier
-                                    .size(30.dp)
-                                    .colorOsInteractiveSurface(
-                                        shape = CircleShape,
-                                        backgroundColor = accent.copy(alpha = 0.22f),
-                                        contourStyle = ColorOsContourStyle.ACCENT_PRIMARY,
-                                        motionMode = ColorOsMotionMode.FLOATING_2D,
-                                        haptic = IrisHaptic.Tap,
-                                        withGlow = true,
-                                        onClick = onTogglePause
-                                    ),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                IrisIcon(
-                                    imageVector = if (timer.isPaused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
-                                    contentDescription = if (timer.isPaused) "Resume" else "Pause",
-                                    tint = accent,
-                                    size = 16.dp
-                                )
-                            }
-                        }
-                        FocusedTimerActionPill("+15s") { onAdjustTimer(15) }
-                        FocusedTimerActionPill(if (isDone) "Done" else "Skip") { onDismissTimer() }
-                    }
-                }
-
-                IrisProgressBar(
-                    progress = if (isDone) 1f else timer.progress,
-                    color = accent,
-                    trackColor = colors.trackEmpty.copy(alpha = 0.35f),
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp)
-                        .height(3.dp)
-                )
-            }
+            // Active / Done: shares the unified IrisRestTimerPill component with global tabs
+            IrisRestTimerPill(
+                timer = timer,
+                onAdjust = onAdjustTimer,
+                onTogglePause = onTogglePause,
+                onDismiss = onDismissTimer,
+                wrapInGlass = false
+            )
         }
     }
 }
-
-@Composable
-private fun FocusedTimerActionPill(
-    label: String,
-    onClick: () -> Unit
-) {
-    val colors = IrisTheme.colors
-    Box(
-        modifier = Modifier
-            .height(30.dp)
-            .colorOsInteractiveSurface(
-                shape = IrisTheme.shapes.pill,
-                backgroundColor = colors.content.copy(alpha = 0.08f),
-                contourStyle = ColorOsContourStyle.RECESSED_PILL,
-                motionMode = ColorOsMotionMode.FLOATING_2D,
-                haptic = IrisHaptic.Tap,
-                withGlow = true,
-                onClick = onClick
-            )
-            .padding(horizontal = 10.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        IrisText(
-            text = label,
-            style = IrisTheme.typography.label.copy(
-                fontWeight = FontWeight.SemiBold,
-                fontFeatureSettings = "tnum"
-            ),
-            color = colors.content,
-            maxLines = 1,
-            softWrap = false
-        )
-    }
-}
-
 
 @Composable
 private fun FocusedExerciseActionsSheet(

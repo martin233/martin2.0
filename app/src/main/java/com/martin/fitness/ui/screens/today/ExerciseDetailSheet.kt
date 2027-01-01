@@ -202,13 +202,13 @@ fun ExerciseDetailSheet(
                             MuscleLegendGroup(
                                 label = "Primary",
                                 dotColor = colors.accent,
-                                muscles = primaryMuscles.joinToString(", ") { it.displayName }
+                                muscles = primaryMuscles.joinToString(", ") { it.shortLegendLabel() }
                             )
                             if (secondaryMuscles.isNotEmpty()) {
                                 MuscleLegendGroup(
                                     label = "Secondary",
                                     dotColor = colors.accent.copy(alpha = 0.42f),
-                                    muscles = secondaryMuscles.joinToString(", ") { it.displayName }
+                                    muscles = secondaryMuscles.joinToString(", ") { it.shortLegendLabel() }
                                 )
                             }
                         }
@@ -515,6 +515,12 @@ private fun AnimatedPosePreviewCard(
             }
         }
     }
+}
+
+private fun MuscleGroup.shortLegendLabel(): String = when (this) {
+    MuscleGroup.UPPER_MID_BACK -> "Upper/Mid Back"
+    MuscleGroup.LATS -> "Lats"
+    else -> displayName
 }
 
 @Composable

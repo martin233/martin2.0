@@ -192,6 +192,7 @@ fun IrisSlider(
     endIcon: ImageVector? = null,
     hapticFeedback: Boolean = true,
     showMarks: Boolean = true,
+    activeTrackColor: Color = IrisTheme.colors.accent,
 ) {
     val colors = IrisTheme.colors
     val haptics = LocalColorOSHaptics.current
@@ -332,9 +333,11 @@ fun IrisSlider(
                         val onThumb = abs(down.position.x - xOf(startFraction)) <= reach
                         anchorFinger = down.position.x
                         lastFinger = down.position.x
+                        var committed = false
 
                         if (stepped) {
                             if (onThumb) {
+                                committed = true
                                 dragging = true
                                 drag(down.id) { change ->
                                     updateStepped(change.position.x)
@@ -342,11 +345,13 @@ fun IrisSlider(
                                 }
                             } else {
                                 val slop = awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ ->
+                                    committed = true
                                     dragging = true
                                     updateStepped(change.position.x)
                                     change.consume()
                                 }
                                 if (slop != null) {
+                                    committed = true
                                     horizontalDrag(down.id) { change ->
                                         updateStepped(change.position.x)
                                         change.consume()
@@ -355,18 +360,22 @@ fun IrisSlider(
                                     val last = currentEvent.changes.firstOrNull { it.id == down.id }
                                     if (last != null && !last.pressed && !last.isConsumed) {
                                         // tap on the bar: the thumb goes to the mark nearest to the tap
+                                        committed = true
                                         targetF = markIndex(fOf(down.position.x)) / gaps.toFloat()
                                         tick(markIndex(targetF))
                                     }
                                 }
                             }
-                            // let go: slide to the mark nearest to the thumb
-                            val index = markIndex(targetF)
-                            slideTo(index / gaps.toFloat())
-                            val v = valueAtMark(index)
-                            if (v != currentValue) currentOnChange(v)
+                            if (committed) {
+                                // let go: slide to the mark nearest to the thumb
+                                val index = markIndex(targetF)
+                                slideTo(index / gaps.toFloat())
+                                val v = valueAtMark(index)
+                                if (v != currentValue) currentOnChange(v)
+                            }
                         } else if (onThumb) {
                             // Grabbed the thumb: follow the finger from the first pixel.
+                            committed = true
                             dragging = true
                             updateContinuous(down.position.x)
                             drag(down.id) { change ->
@@ -376,11 +385,13 @@ fun IrisSlider(
                         } else {
                             // Pressed on the bar: pick the value when the finger goes sideways or lifts.
                             val slop = awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ ->
+                                committed = true
                                 dragging = true
                                 updateContinuous(change.position.x)
                                 change.consume()
                             }
                             if (slop != null) {
+                                committed = true
                                 horizontalDrag(down.id) { change ->
                                     updateContinuous(change.position.x)
                                     change.consume()
@@ -388,14 +399,17 @@ fun IrisSlider(
                             } else {
                                 // null: the finger lifted (a tap on the bar) or a scrolling parent took the gesture over
                                 val last = currentEvent.changes.firstOrNull { it.id == down.id }
-                                if (last != null && !last.pressed && !last.isConsumed) updateContinuous(down.position.x)
+                                if (last != null && !last.pressed && !last.isConsumed) {
+                                    committed = true
+                                    updateContinuous(down.position.x)
+                                }
                             }
                         }
                         if (!stepped) thumb.springTo(targetF, ClickResponse) // back from beyond an end
                         pressed = false
                         dragging = false
                         interacting = false
-                        currentFinished?.invoke()
+                        if (committed) currentFinished?.invoke()
                     }
                 },
         ) {
@@ -424,7 +438,7 @@ fun IrisSlider(
                 val marks = if (stepped && showMarks) (0..gaps).map { travelLeft + it / gaps.toFloat() * (travelRight - travelLeft) } else emptyList()
                 // marks on the empty part of the bar
                 marks.forEach { x -> if (x >= fillEnd - markRadius) drawCircle(colors.contentTertiary, markRadius, Offset(x, centerY)) }
-                drawRoundRect(colors.accent, Offset(barLeft, top), Size(fillEnd - barLeft, h), corner)
+                drawRoundRect(activeTrackColor, Offset(barLeft, top), Size(fillEnd - barLeft, h), corner)
                 // marks on the fill
                 marks.forEach { x -> if (x < fillEnd - markRadius) drawCircle(Color.White, markRadius, Offset(x, centerY)) }
 

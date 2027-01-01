@@ -27,6 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -34,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
@@ -66,6 +68,8 @@ import com.martin.fitness.ui.theme.LocalAppStyle
 import com.martin.fitness.ui.theme.LocalSemanticColors
 import dev.irisui.core.IrisTheme
 import dev.irisui.effects.IrisHaptic
+import dev.irisui.inputs.IrisSlider
+import kotlin.math.roundToInt
 
 @Composable
 fun CardioPlyoScreen(
@@ -154,10 +158,13 @@ private fun SprintsLogCard(
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.weight(1f)
             ) {
-                Icon(Icons.AutoMirrored.Rounded.DirectionsRun, contentDescription = null, tint = semantics.sprintRose)
+                CardioIconTile(
+                    icon = Icons.AutoMirrored.Rounded.DirectionsRun,
+                    tint = semantics.sprintRose
+                )
                 Column {
                     Text(
                         text = "Monday · Sprints",
@@ -235,7 +242,8 @@ private fun SprintsLogCard(
         Spacer(Modifier.height(10.dp))
         LegFatigueSelector(
             selected = entry.legFatigue,
-            onSelect = { onUpdate(entry.copy(legFatigue = it)) }
+            onSelect = { onUpdate(entry.copy(legFatigue = it)) },
+            onClear = { onUpdate(entry.copy(legFatigue = null)) }
         )
     }
 }
@@ -290,10 +298,13 @@ private fun PlyoPrimerLogCard(
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.weight(1f)
             ) {
-                Icon(Icons.Rounded.Bolt, contentDescription = null, tint = semantics.plyoViolet)
+                CardioIconTile(
+                    icon = Icons.Rounded.Bolt,
+                    tint = semantics.plyoViolet
+                )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "Wednesday · Plyos",
@@ -532,10 +543,13 @@ private fun Zone2LogCard(
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.weight(1f)
             ) {
-                Icon(Icons.Rounded.Favorite, contentDescription = null, tint = semantics.zone2Cyan)
+                CardioIconTile(
+                    icon = Icons.Rounded.Favorite,
+                    tint = semantics.zone2Cyan
+                )
                 Column {
                     Text(
                         text = "$dayName — $sessionLabel",
@@ -620,7 +634,29 @@ private fun Zone2LogCard(
         Spacer(Modifier.height(10.dp))
         LegFatigueSelector(
             selected = entry.legFatigue,
-            onSelect = { onUpdate(entry.copy(legFatigue = it)) }
+            onSelect = { onUpdate(entry.copy(legFatigue = it)) },
+            onClear = { onUpdate(entry.copy(legFatigue = null)) }
+        )
+    }
+}
+
+@Composable
+private fun CardioIconTile(
+    icon: ImageVector,
+    tint: Color
+) {
+    Box(
+        modifier = Modifier
+            .size(36.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(tint.copy(alpha = 0.14f)),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(19.dp)
         )
     }
 }
@@ -628,61 +664,115 @@ private fun Zone2LogCard(
 @Composable
 private fun LegFatigueSelector(
     selected: Int?,
-    onSelect: (Int) -> Unit
+    onSelect: (Int) -> Unit,
+    onClear: () -> Unit
 ) {
+    val colors = IrisTheme.colors
+    var sliderValue by remember(selected) {
+        mutableFloatStateOf((selected ?: 1).coerceIn(1, 5).toFloat())
+    }
+    var isAdjusting by remember(selected) { mutableStateOf(false) }
+    val displayLevel = if (isAdjusting) sliderValue.roundToInt().coerceIn(1, 5) else selected
+    val levelLabel = when (displayLevel) {
+        1 -> "1 / 5 · Fresh"
+        2 -> "2 / 5 · Light"
+        3 -> "3 / 5 · Moderate"
+        4 -> "4 / 5 · Tired"
+        5 -> "5 / 5 · Heavy"
+        else -> "Not set"
+    }
+
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(
-            text = "Leg Fatigue (1 = Fresh, 5 = Heavy)",
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurface
-        )
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            for (level in 1..5) {
-                SoftPillChoice(
-                    label = "$level",
-                    selected = selected == level,
-                    onClick = { onSelect(level) },
-                    modifier = Modifier.weight(1f)
+            Text(
+                text = "Leg Fatigue",
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = colors.content
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = levelLabel,
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        fontFeatureSettings = "tnum"
+                    ),
+                    color = if (displayLevel != null) colors.accentText else colors.contentSecondary,
+                    maxLines = 1,
+                    softWrap = false
                 )
+                if (selected != null) {
+                    Box(
+                        modifier = Modifier
+                            .colorOsInteractiveSurface(
+                                shape = IrisTheme.shapes.pill,
+                                backgroundColor = colors.field,
+                                contourStyle = ColorOsContourStyle.RECESSED_PILL,
+                                motionMode = ColorOsMotionMode.VERTICAL_LIST_SAFE,
+                                haptic = IrisHaptic.Tap,
+                                withGlow = true,
+                                onClick = onClear
+                            )
+                            .padding(horizontal = 9.dp, vertical = 3.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "Clear",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.contentSecondary,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
             }
         }
-    }
-}
 
-@Composable
-private fun SoftPillChoice(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val shape = IrisTheme.shapes.pill
-    val bg = if (selected) IrisTheme.colors.accent else IrisTheme.colors.field
-    val fg = if (selected) IrisTheme.colors.onAccent else IrisTheme.colors.content
-    Box(
-        modifier = modifier
-            .height(38.dp)
-            .colorOsInteractiveSurface(
-                shape = shape,
-                backgroundColor = bg,
-                contourStyle = if (selected) ColorOsContourStyle.ACCENT_PRIMARY else ColorOsContourStyle.RECESSED_PILL,
-                motionMode = ColorOsMotionMode.VERTICAL_LIST_SAFE,
-                haptic = IrisHaptic.Selection,
-                withGlow = true,
-                onClick = onClick
-            )
-            .padding(horizontal = 14.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.SemiBold,
-            color = fg,
-            maxLines = 1
+        IrisSlider(
+            value = sliderValue,
+            onValueChange = { raw ->
+                isAdjusting = true
+                sliderValue = raw.roundToInt().coerceIn(1, 5).toFloat()
+            },
+            onValueChangeFinished = {
+                // Commits once on release (only when gesture actually committed, never on cancelled vertical scroll)
+                val snapped = sliderValue.roundToInt().coerceIn(1, 5)
+                isAdjusting = false
+                if (selected != snapped) {
+                    onSelect(snapped)
+                }
+            },
+            valueRange = 1f..5f,
+            steps = 3,
+            showMarks = true,
+            hapticFeedback = true,
+            activeTrackColor = if (displayLevel != null) colors.accent else colors.contentTertiary.copy(alpha = 0.45f)
         )
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 6.dp),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = "1 · Fresh",
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.contentSecondary
+            )
+            Text(
+                text = "5 · Heavy",
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.contentSecondary
+            )
+        }
     }
 }

@@ -17,9 +17,11 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -3737,7 +3739,7 @@ private fun SessionWrapUpSheet(
                 Box(
                     modifier = Modifier
                         .size(40.dp)
-                        .clip(CircleShape)
+                        .clip(RoundedCornerShape(12.dp))
                         .background(semantics.optimalGreenContainer),
                     contentAlignment = Alignment.Center
                 ) {
@@ -3873,6 +3875,8 @@ private fun SessionWrapUpSheet(
                                 applyMinutes(parsed)
                             }
                         },
+                        shape = pillShape,
+                        fieldHeight = 42.dp,
                         modifier = Modifier.width(68.dp)
                     )
 
@@ -3881,14 +3885,17 @@ private fun SessionWrapUpSheet(
                 }
             }
 
-            // Working Tonnage & Sets Completed row
+            // Working Tonnage & Sets Completed row (equalized width + matched height + 1-line captions)
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Min),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Column(
                     modifier = Modifier
-                        .weight(1.3f)
+                        .weight(1f)
+                        .fillMaxHeight()
                         .clip(cardShape)
                         .background(fieldBg)
                         .padding(12.dp),
@@ -3897,7 +3904,10 @@ private fun SessionWrapUpSheet(
                     Text(
                         text = "Working Tonnage",
                         style = MaterialTheme.typography.labelSmall,
-                        color = secondaryInk
+                        color = secondaryInk,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = tonnageFormatted,
@@ -3905,7 +3915,9 @@ private fun SessionWrapUpSheet(
                             fontWeight = FontWeight.Bold,
                             fontFeatureSettings = "tnum"
                         ),
-                        color = primaryInk
+                        color = primaryInk,
+                        maxLines = 1,
+                        softWrap = false
                     )
                     if (tonnageDelta != null) {
                         val positive = tonnageDelta.deltaKg >= 0.0
@@ -3914,11 +3926,21 @@ private fun SessionWrapUpSheet(
                             containerColor = if (positive) semantics.optimalGreenContainer else semantics.sprintRoseContainer,
                             contentColor = if (positive) semantics.optimalGreenOnContainer else semantics.sprintRoseOnContainer
                         )
+                    } else {
+                        Text(
+                            text = "Working sets only",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = secondaryInk,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
                 Column(
                     modifier = Modifier
-                        .weight(0.9f)
+                        .weight(1f)
+                        .fillMaxHeight()
                         .clip(cardShape)
                         .background(fieldBg)
                         .padding(12.dp),
@@ -3927,7 +3949,10 @@ private fun SessionWrapUpSheet(
                     Text(
                         text = "Sets Completed",
                         style = MaterialTheme.typography.labelSmall,
-                        color = secondaryInk
+                        color = secondaryInk,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = "$completedSets/$totalSets",
@@ -3935,12 +3960,17 @@ private fun SessionWrapUpSheet(
                             fontWeight = FontWeight.Bold,
                             fontFeatureSettings = "tnum"
                         ),
-                        color = primaryInk
+                        color = primaryInk,
+                        maxLines = 1,
+                        softWrap = false
                     )
                     Text(
                         text = "Warm-ups excluded",
                         style = MaterialTheme.typography.labelSmall,
-                        color = secondaryInk
+                        color = secondaryInk,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }

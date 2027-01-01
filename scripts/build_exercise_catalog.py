@@ -301,7 +301,7 @@ SPLIT_PARITY_ALIAS_TARGETS: dict[str, list[str]] = {
     "face-pull": ["High-to-Forehead Rope Face Pull"],
     # Legs B
     "lying-leg-curl": ["Lying Leg Curl (Machine)"],
-    "smith-machine-rdl": ["Smith Machine RDL (Alt: DB RDL)", "Smith RDL"],
+    "smith-machine-rdl": ["Smith Machine RDL", "Smith Machine RDL (Alt: DB RDL)", "Smith RDL"],
     "smith-machine-bulgarian-split": ["Smith Bulgarian Split Squat"],
     "hip-thrust": ["Hip Thrust / Glute Drive Machine", "Glute Drive Machine"],
     "hip-adduction": ["Hip Adduction Machine"],

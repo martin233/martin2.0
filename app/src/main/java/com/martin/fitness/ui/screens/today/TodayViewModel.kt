@@ -290,14 +290,22 @@ class TodayViewModel @Inject constructor(
 
                 val uiExercises = exercises.map { exercise ->
                     val activeSwap = daySwapByExercise[exercise.id]
-                    val displayName = activeSwap?.swappedExerciseName ?: exercise.name
+                    val cleanedPlannedName = exercise.name
+                        .replace(" (Alt: DB RDL)", "")
+                        .trim()
+                    val displayName = activeSwap?.swappedExerciseName ?: cleanedPlannedName
                     val isSwappedToday = activeSwap != null
                     val weightStepKg = exercise.weightStepKg.takeIf { it > 0.0 } ?: 2.5
 
                     val sameMuscleAlts = buildList {
                         exercise.swapAlternativesList().forEach { add(it) }
                         DefaultProgramSeed.exercises
-                            .filter { it.muscleGroup == exercise.muscleGroup && !it.name.equals(exercise.name, ignoreCase = true) }
+                            .filter {
+                                it.muscleGroup == exercise.muscleGroup &&
+                                    it.id != exercise.id &&
+                                    !it.name.equals(exercise.name, ignoreCase = true) &&
+                                    !it.name.equals(cleanedPlannedName, ignoreCase = true)
+                            }
                             .forEach { seedEx ->
                                 if (none { it.equals(seedEx.name, ignoreCase = true) }) {
                                     add(seedEx.name)

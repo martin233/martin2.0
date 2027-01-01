@@ -740,7 +740,7 @@ internal fun WorkoutOverviewExerciseListCard(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 // 3-state Iris leading squircle badge:
-                // Completed -> emerald ✓, In Progress -> active accent ring + ink, Not Started -> neutral / amber ★
+                // Completed -> emerald ✓, In Progress -> active ring (anchors keep consistent amber ★), Not Started -> neutral / amber ★
                 IrisProgressStatusBadge(
                     state = progressState,
                     label = if (exercise.isTopSetAnchor) "★" else "${index + 1}",
@@ -754,6 +754,21 @@ internal fun WorkoutOverviewExerciseListCard(
                         semantics.topSetAmberOnContainer
                     } else {
                         IrisTheme.colors.contentSecondary
+                    },
+                    inProgressContainerColor = if (exercise.isTopSetAnchor) {
+                        semantics.topSetAmberContainer
+                    } else {
+                        Color.Unspecified
+                    },
+                    inProgressContentColor = if (exercise.isTopSetAnchor) {
+                        semantics.topSetAmberOnContainer
+                    } else {
+                        Color.Unspecified
+                    },
+                    inProgressRingColor = if (exercise.isTopSetAnchor) {
+                        semantics.topSetAmber
+                    } else {
+                        Color.Unspecified
                     }
                 )
 

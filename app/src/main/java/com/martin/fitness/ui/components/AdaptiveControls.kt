@@ -321,11 +321,12 @@ fun CompactNumberPillField(
     modifier: Modifier = Modifier,
     highlighted: Boolean = false,
     horizontalPadding: Dp = 8.dp,
-    placeholderFontSize: TextUnit = 16.sp
+    placeholderFontSize: TextUnit = 16.sp,
+    shape: Shape = IrisTheme.shapes.small,
+    fieldHeight: Dp = 44.dp
 ) {
     val isDark = LocalIsDarkTheme.current
     var isFocused by remember { mutableStateOf(false) }
-    val shape = IrisTheme.shapes.small
     val fill = IrisTheme.colors.field
     val focusRing = IrisTheme.colors.accent
     val textColor = IrisTheme.colors.content
@@ -334,7 +335,7 @@ fun CompactNumberPillField(
 
     Box(
         modifier = modifier
-            .height(44.dp)
+            .height(fieldHeight)
             .clip(shape)
             .background(fill)
             .colorOsContour(

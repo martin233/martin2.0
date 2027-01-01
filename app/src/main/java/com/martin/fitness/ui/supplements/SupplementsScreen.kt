@@ -94,6 +94,8 @@ import com.martin.fitness.ui.theme.LocalIsDarkTheme
 import com.martin.fitness.ui.theme.LocalSemanticColors
 import dev.irisui.core.IrisTheme
 import dev.irisui.effects.IrisHaptic
+import dev.irisui.effects.LocalColorOSHaptics
+import dev.irisui.inputs.IrisCheckbox
 import dev.irisui.navigation.IrisBackButton
 import dev.irisui.navigation.IrisLargeTitleScaffold
 import dev.irisui.navigation.IrisTopBarDefaults
@@ -676,11 +678,16 @@ private fun SupplementSlotCard(
         }
 
         // Supplement Rows
+        val haptics = LocalColorOSHaptics.current
         group.rows.forEach { row ->
             SupplementHairlineDivider()
             val item = row.item
             val isOptionalOrPaused = row.dueStatus != SupplementDueStatus.REQUIRED
-            val contentAlpha = if (isOptionalOrPaused && !row.isTaken) 0.62f else 1f
+            val contentAlpha = when {
+                row.isTaken -> 0.58f
+                isOptionalOrPaused -> 0.62f
+                else -> 1f
+            }
             val contextTag = SupplementContextTag.fromKey(item.contextTag)
             val schedule = SupplementSchedule.fromKey(item.schedule)
 
@@ -698,43 +705,16 @@ private fun SupplementSlotCard(
                     )
                     .padding(horizontal = 16.dp, vertical = 13.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Individual Check Circle
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .colorOsInteractiveSurface(
-                            shape = CircleShape,
-                            backgroundColor = if (row.isTaken) semantics.optimalGreen else fieldBg,
-                            contourStyle = if (row.isTaken) ColorOsContourStyle.COMPLETED_EMERALD else ColorOsContourStyle.RECESSED_PILL,
-                            motionMode = ColorOsMotionMode.VERTICAL_LIST_SAFE,
-                            haptic = IrisHaptic.Selection,
-                            withGlow = true,
-                            onClick = { onToggleItem(item) }
-                        )
-                        .then(
-                            if (!row.isTaken) {
-                                Modifier.border(
-                                    width = 1.dp,
-                                    color = if (isDark) Color.White.copy(alpha = 0.20f) else Color.Black.copy(alpha = 0.16f),
-                                    shape = CircleShape
-                                )
-                            } else {
-                                Modifier
-                            }
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (row.isTaken) {
-                        Icon(
-                            imageVector = Icons.Rounded.Check,
-                            contentDescription = "Taken",
-                            tint = Color.White,
-                            modifier = Modifier.size(18.dp)
-                        )
+                // Native ColorOS IrisCheckbox (consumes its own toggleable gesture so row edit click never double-fires)
+                IrisCheckbox(
+                    checked = row.isTaken,
+                    onCheckedChange = {
+                        haptics.perform(IrisHaptic.Selection)
+                        onToggleItem(item)
                     }
-                }
+                )
 
                 Column(
                     modifier = Modifier

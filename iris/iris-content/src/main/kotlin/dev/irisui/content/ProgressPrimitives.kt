@@ -72,18 +72,36 @@ fun IrisProgressStatusBadge(
     completedColor: Color = if (IrisTheme.colors.isDark) IrisEmeraldDark else IrisEmeraldLight,
     notStartedContainerColor: Color = IrisTheme.colors.field,
     notStartedContentColor: Color = IrisTheme.colors.contentSecondary,
+    inProgressContainerColor: Color = Color.Unspecified,
+    inProgressContentColor: Color = Color.Unspecified,
+    inProgressRingColor: Color = Color.Unspecified,
 ) {
     val colors = IrisTheme.colors
     val motion = IrisTheme.motion
     val shape = RoundedCornerShape(12.dp)
+    val resolvedInProgressBg = if (inProgressContainerColor != Color.Unspecified) {
+        inProgressContainerColor
+    } else {
+        colors.accent.copy(alpha = if (colors.isDark) 0.22f else 0.14f)
+    }
+    val resolvedInProgressFg = if (inProgressContentColor != Color.Unspecified) {
+        inProgressContentColor
+    } else {
+        colors.accentText
+    }
+    val resolvedInProgressRing = if (inProgressRingColor != Color.Unspecified) {
+        inProgressRingColor
+    } else {
+        colors.accent
+    }
     val targetBg = when (state) {
         IrisProgressState.COMPLETED -> completedColor
-        IrisProgressState.IN_PROGRESS -> colors.accent.copy(alpha = if (colors.isDark) 0.22f else 0.14f)
+        IrisProgressState.IN_PROGRESS -> resolvedInProgressBg
         IrisProgressState.NOT_STARTED -> notStartedContainerColor
     }
     val targetFg = when (state) {
         IrisProgressState.COMPLETED -> Color.White
-        IrisProgressState.IN_PROGRESS -> colors.accentText
+        IrisProgressState.IN_PROGRESS -> resolvedInProgressFg
         IrisProgressState.NOT_STARTED -> notStartedContentColor
     }
     val bg by animateColorAsState(targetValue = targetBg, animationSpec = motion.fade(), label = "badgeBg")
@@ -102,7 +120,7 @@ fun IrisProgressStatusBadge(
     val ringModifier = if (state == IrisProgressState.IN_PROGRESS) {
         Modifier.border(
             width = 1.dp,
-            color = colors.accent.copy(alpha = if (colors.isDark) 0.55f else 0.40f),
+            color = resolvedInProgressRing.copy(alpha = if (colors.isDark) 0.65f else 0.45f),
             shape = shape,
         )
     } else {
@@ -194,7 +212,12 @@ fun IrisProgressCounterPill(
                     onClick()
                 },
             )
-            .padding(horizontal = 10.dp, vertical = 6.dp)
+            .padding(
+                start = 11.dp,
+                end = if (showChevron) 8.dp else 11.dp,
+                top = 6.dp,
+                bottom = 6.dp,
+            )
     } else {
         val horizontalPad = if (state == IrisProgressState.NOT_STARTED) 0.dp else 8.dp
         val verticalPad = if (state == IrisProgressState.NOT_STARTED) 0.dp else 3.dp
@@ -207,7 +230,7 @@ fun IrisProgressCounterPill(
     Row(
         modifier = modifier.then(clickModifier),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         if (state == IrisProgressState.IN_PROGRESS && onClick != null) {
             Box(
@@ -226,8 +249,8 @@ fun IrisProgressCounterPill(
             IrisIcon(
                 imageVector = IrisIcons.ChevronRight,
                 contentDescription = null,
-                tint = fg.copy(alpha = 0.85f),
-                size = 14.dp,
+                tint = fg,
+                size = 15.dp,
             )
         }
     }

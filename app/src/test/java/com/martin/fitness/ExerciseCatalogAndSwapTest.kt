@@ -257,16 +257,18 @@ class ExerciseCatalogAndSwapTest {
         assertEquals(MuscleGroup.CHEST, smithIncline!!.primaryMuscle)
         assertEquals("incline_push", smithIncline.movementPattern)
 
-        // Legs B anchor resolves directly to RepDB's smith-machine-rdl with full WebP pose previews
-        val smithRdl = SmartSwapRanker.resolveExercise(
-            name = "Smith Machine RDL (Alt: DB RDL)",
-            fallbackPrimaryMuscle = MuscleGroup.HAMSTRINGS,
-            catalog = catalog
-        )
-        assertNotNull(smithRdl)
-        assertEquals("smith-machine-rdl", smithRdl!!.id)
-        assertEquals(MuscleGroup.HAMSTRINGS, smithRdl.primaryMuscle)
-        assertTrue("smith-machine-rdl should retain RepDB media preview URLs", smithRdl.hasMediaPreview)
+        // Legs B anchor resolves directly to RepDB's smith-machine-rdl (both renamed and legacy strings)
+        listOf("Smith Machine RDL", "Smith Machine RDL (Alt: DB RDL)").forEach { label ->
+            val smithRdl = SmartSwapRanker.resolveExercise(
+                name = label,
+                fallbackPrimaryMuscle = MuscleGroup.HAMSTRINGS,
+                catalog = catalog
+            )
+            assertNotNull("Failed to resolve $label", smithRdl)
+            assertEquals("smith-machine-rdl", smithRdl!!.id)
+            assertEquals(MuscleGroup.HAMSTRINGS, smithRdl.primaryMuscle)
+            assertTrue("smith-machine-rdl should retain RepDB media preview URLs", smithRdl.hasMediaPreview)
+        }
 
         // Canonical name "Preacher Curl" must not be shadowed by machine-preacher-curl's alias
         val preacher = SmartSwapRanker.resolveExercise(
