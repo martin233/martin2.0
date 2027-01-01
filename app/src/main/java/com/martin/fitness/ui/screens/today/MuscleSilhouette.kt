@@ -29,7 +29,8 @@ import dev.irisui.core.IrisTheme
 @Composable
 fun DualMuscleSilhouette(
     muscleGroups: List<MuscleGroup>,
-    modifier: Modifier = Modifier.size(width = 112.dp, height = 108.dp)
+    modifier: Modifier = Modifier.size(width = 112.dp, height = 108.dp),
+    secondaryMuscleGroups: List<MuscleGroup> = emptyList()
 ) {
     val isDark = LocalIsDarkTheme.current
     val accent = IrisTheme.colors.accent
@@ -40,8 +41,12 @@ fun DualMuscleSilhouette(
     val subtleContour = if (isDark) Color.Black.copy(alpha = 0.36f) else Color.White.copy(alpha = 0.55f)
     val activeFill = accent.copy(alpha = if (isDark) 0.92f else 0.88f)
     val activeSoftGlow = accent.copy(alpha = if (isDark) 0.24f else 0.16f)
+    val secondaryFill = accent.copy(alpha = if (isDark) 0.36f else 0.30f)
 
     val activeZones = remember(muscleGroups) { MuscleMapResolver.resolveZones(muscleGroups) }
+    val secondaryZones = remember(secondaryMuscleGroups, activeZones) {
+        MuscleMapResolver.resolveZones(secondaryMuscleGroups) - activeZones
+    }
 
     Box(
         modifier = modifier.drawWithCache {
@@ -95,14 +100,28 @@ fun DualMuscleSilhouette(
 
                 // 2. Inactive muscle groups with clean internal contour separation
                 frontParts.forEach { (zone, p) ->
-                    if (zone == null || zone !in activeZones) {
+                    if (zone == null || (zone !in activeZones && zone !in secondaryZones)) {
                         drawPath(path = p, color = inactiveMuscleFill)
                         drawPath(path = p, color = subtleContour, style = grooveStroke)
                     }
                 }
                 backParts.forEach { (zone, p) ->
-                    if (zone == null || zone !in activeZones) {
+                    if (zone == null || (zone !in activeZones && zone !in secondaryZones)) {
                         drawPath(path = p, color = inactiveMuscleFill)
+                        drawPath(path = p, color = subtleContour, style = grooveStroke)
+                    }
+                }
+
+                // 2.5 Secondary muscle groups in softer accent tint
+                frontParts.forEach { (zone, p) ->
+                    if (zone != null && zone in secondaryZones) {
+                        drawPath(path = p, color = secondaryFill)
+                        drawPath(path = p, color = subtleContour, style = grooveStroke)
+                    }
+                }
+                backParts.forEach { (zone, p) ->
+                    if (zone != null && zone in secondaryZones) {
+                        drawPath(path = p, color = secondaryFill)
                         drawPath(path = p, color = subtleContour, style = grooveStroke)
                     }
                 }

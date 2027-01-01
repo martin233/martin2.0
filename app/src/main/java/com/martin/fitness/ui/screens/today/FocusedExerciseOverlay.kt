@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -150,6 +151,8 @@ fun FocusedExerciseOverlay(
     onCycleWeightStep: (TodayExerciseUiItem) -> Unit,
     onResetExerciseSets: (TodayExerciseUiItem) -> Unit,
     onOpenToolsSheet: (TodayExerciseUiItem, Double?, Boolean) -> Unit,
+    onOpenSmartSwap: (TodayExerciseUiItem) -> Unit,
+    onOpenExerciseDetail: (TodayExerciseUiItem) -> Unit,
     onOpenHistorySheet: (TodayExerciseUiItem) -> Unit,
     onStartManualRestTimer: (TodayExerciseUiItem, Int?) -> Unit,
     onAdjustTimer: (Int) -> Unit,
@@ -294,13 +297,13 @@ fun FocusedExerciseOverlay(
                     Row(
                         modifier = Modifier.weight(1f, fill = false),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Row(
+                        Box(
                             modifier = Modifier
-                                .weight(1f, fill = false)
+                                .size(36.dp)
                                 .colorOsInteractiveSurface(
-                                    shape = IrisTheme.shapes.pill,
+                                    shape = CircleShape,
                                     backgroundColor = IrisTheme.colors.field,
                                     contourStyle = ColorOsContourStyle.RECESSED_PILL,
                                     motionMode = ColorOsMotionMode.NONE,
@@ -310,25 +313,14 @@ fun FocusedExerciseOverlay(
                                         focusManager.clearFocus(force = true)
                                         onClose()
                                     }
-                                )
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ),
+                            contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                contentDescription = "Back to overview",
+                                contentDescription = "Back to $splitTitle overview",
                                 tint = IrisTheme.colors.content,
-                                modifier = Modifier.size(17.dp)
-                            )
-                            Text(
-                                text = splitTitle,
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.SemiBold,
-                                color = IrisTheme.colors.content,
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis
+                                modifier = Modifier.size(18.dp)
                             )
                         }
 
@@ -480,11 +472,11 @@ fun FocusedExerciseOverlay(
                             animationSpec = IrisTheme.motion.fade(),
                             label = "stripChipFg"
                         )
-                        val shortTitle = remember(ex.displayName) {
+                        val chipTitle = remember(ex.displayName) {
                             ex.displayName
                                 .replace(Regex("\\s*\\([^)]*\\)"), "")
                                 .trim()
-                                .let { if (it.length > 20) it.take(19) + "…" else it }
+                                .ifEmpty { ex.displayName.trim() }
                         }
                         Row(
                             modifier = Modifier
@@ -502,7 +494,10 @@ fun FocusedExerciseOverlay(
                                     haptic = IrisHaptic.Selection,
                                     withGlow = true,
                                     onClick = {
-                                        scope.launch { pagerState.animateScrollToPage(idx) }
+                                        scope.launch {
+                                            chipListState.animateScrollToItem(index = idx, scrollOffset = -48)
+                                            pagerState.animateScrollToPage(idx)
+                                        }
                                     }
                                 )
                                 .padding(horizontal = 12.dp),
@@ -518,7 +513,7 @@ fun FocusedExerciseOverlay(
                                 )
                             }
                             Text(
-                                text = "${idx + 1} · $shortTitle",
+                                text = "${idx + 1} · $chipTitle",
                                 style = MaterialTheme.typography.labelMedium.copy(
                                     fontWeight = if (isSelected || chipState == IrisProgressState.IN_PROGRESS) {
                                         FontWeight.SemiBold
@@ -574,6 +569,10 @@ fun FocusedExerciseOverlay(
                         onDeleteWarmupSet = { setNum -> onDeleteWarmupSet(item, setNum) },
                         onApplyBackOff = { onApplyBackOff(item) },
                         onCycleWeightStep = { onCycleWeightStep(item) },
+                        onOpenExerciseDetail = {
+                            focusManager.clearFocus(force = true)
+                            onOpenExerciseDetail(item)
+                        },
                         onOpenExerciseMenu = { weight ->
                             focusManager.clearFocus(force = true)
                             exerciseMenuTarget = item
@@ -665,7 +664,7 @@ fun FocusedExerciseOverlay(
         },
         onOpenSwapExercise = { target ->
             exerciseMenuTarget = null
-            onOpenToolsSheet(target, exerciseMenuWeight, false)
+            onOpenSmartSwap(target)
         },
         onOpenFullHistory = { target ->
             exerciseMenuTarget = null
@@ -723,6 +722,7 @@ private fun FocusedExercisePage(
     onDeleteWarmupSet: (Int) -> Unit,
     onApplyBackOff: () -> Unit,
     onCycleWeightStep: () -> Unit,
+    onOpenExerciseDetail: () -> Unit,
     onOpenExerciseMenu: (Double?) -> Unit,
     onOpenToolsSheet: (Double?, Boolean) -> Unit,
     onOpenHistorySheet: () -> Unit
@@ -805,27 +805,54 @@ private fun FocusedExercisePage(
                     )
                 }
 
-                // Circular ... button opening hoisted ColorOS 17 exercise actions bottom sheet
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .colorOsInteractiveSurface(
-                            shape = CircleShape,
-                            backgroundColor = IrisTheme.colors.field,
-                            contourStyle = ColorOsContourStyle.RECESSED_PILL,
-                            motionMode = ColorOsMotionMode.VERTICAL_LIST_SAFE,
-                            haptic = IrisHaptic.Tap,
-                            withGlow = true,
-                            onClick = { onOpenExerciseMenu(currentWeightForPlates) }
-                        ),
-                    contentAlignment = Alignment.Center
+                // Compact circular ⓘ (1-tap How-To) + ... (exercise actions) buttons
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.MoreHoriz,
-                        contentDescription = "Exercise menu",
-                        tint = IrisTheme.colors.content,
-                        modifier = Modifier.size(20.dp)
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .colorOsInteractiveSurface(
+                                shape = CircleShape,
+                                backgroundColor = IrisTheme.colors.field,
+                                contourStyle = ColorOsContourStyle.RECESSED_PILL,
+                                motionMode = ColorOsMotionMode.VERTICAL_LIST_SAFE,
+                                haptic = IrisHaptic.Tap,
+                                withGlow = true,
+                                onClick = onOpenExerciseDetail
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Info,
+                            contentDescription = "How-to and form guide",
+                            tint = IrisTheme.colors.content,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .colorOsInteractiveSurface(
+                                shape = CircleShape,
+                                backgroundColor = IrisTheme.colors.field,
+                                contourStyle = ColorOsContourStyle.RECESSED_PILL,
+                                motionMode = ColorOsMotionMode.VERTICAL_LIST_SAFE,
+                                haptic = IrisHaptic.Tap,
+                                withGlow = true,
+                                onClick = { onOpenExerciseMenu(currentWeightForPlates) }
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.MoreHoriz,
+                            contentDescription = "Exercise menu",
+                            tint = IrisTheme.colors.content,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 }
             }
 
@@ -2119,6 +2146,8 @@ private fun FocusedExerciseActionsSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .heightIn(max = 620.dp)
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
                 .padding(top = 6.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -2149,10 +2178,10 @@ private fun FocusedExerciseActionsSheet(
             }
 
             FocusedSheetActionRow(
-                icon = Icons.Outlined.Info,
-                title = "Form Cues & Notes",
-                subtitle = setupCue.ifEmpty { "View setup cues, weight step & machine note" },
-                onClick = { onOpenFormCuesAndNotes(target) }
+                icon = Icons.Rounded.SwapHoriz,
+                title = if (target.activeSwap != null) "Change / Revert Swap" else "Smart Swap Exercise",
+                subtitle = "Best matches, search & equipment",
+                onClick = { onOpenSwapExercise(target) }
             )
 
             FocusedSheetActionRow(
@@ -2163,14 +2192,10 @@ private fun FocusedExerciseActionsSheet(
             )
 
             FocusedSheetActionRow(
-                icon = Icons.Rounded.SwapHoriz,
-                title = if (target.activeSwap != null) "Change / Revert Swap" else "Swap Exercise for Today",
-                subtitle = if (target.sameMuscleAlternatives.isNotEmpty()) {
-                    "${target.sameMuscleAlternatives.size} alternatives or custom lift"
-                } else {
-                    "Pick a custom machine or lift for today"
-                },
-                onClick = { onOpenSwapExercise(target) }
+                icon = Icons.Rounded.Tune,
+                title = "Machine Note & Step",
+                subtitle = setupCue.ifEmpty { "Seat note, weight step & bar carriage" },
+                onClick = { onOpenFormCuesAndNotes(target) }
             )
 
             FocusedSheetActionRow(
@@ -2199,7 +2224,7 @@ private fun FocusedExerciseActionsSheet(
             FocusedSheetActionRow(
                 icon = Icons.Rounded.RestartAlt,
                 title = "Reset Sets",
-                subtitle = "Clear logged working & warm-up sets today",
+                subtitle = "Clear all logged sets for today",
                 destructive = true,
                 onClick = { onRequestResetSets(target) }
             )

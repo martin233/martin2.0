@@ -34,7 +34,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Brightness2
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Download
@@ -672,26 +671,14 @@ fun SettingsScreen(
 
                         SettingsGroupDivider()
 
-                        // Row 2b: Auto-download updates on Wi-Fi
+                        // Row 2b: Unified Auto-Update on Wi-Fi (drives auto-download + Android 12+ silent install)
                         SettingsToggleRow(
                             icon = Icons.Rounded.Wifi,
                             iconTint = semantics.zone2Cyan,
-                            title = "Auto-download updates on Wi-Fi",
-                            subtitle = "Checks GitHub every 12h on Wi-Fi and pre-downloads verified APKs",
+                            title = "Auto-Update on Wi-Fi",
+                            subtitle = "Checks every 12h & installs when permitted",
                             checked = state.autoDownloadOnWifi,
-                            onCheckedChange = viewModel::setAutoDownloadOnWifi
-                        )
-
-                        SettingsGroupDivider()
-
-                        // Row 2c: Silent install mode (Android 12+)
-                        SettingsToggleRow(
-                            icon = Icons.Rounded.Bolt,
-                            iconTint = semantics.optimalGreen,
-                            title = "Silent install mode (Android 12+)",
-                            subtitle = "Uses PackageInstaller without prompts when permitted by Android",
-                            checked = state.silentInstallEnabled,
-                            onCheckedChange = viewModel::setSilentInstallEnabled
+                            onCheckedChange = viewModel::setAutoUpdateOnWifi
                         )
 
                         if (!canInstallUnknownApps) {
@@ -928,15 +915,26 @@ fun SettingsScreen(
             }
 
             item(key = "settings_typography_attribution") {
-                Text(
-                    text = "Typography: OPPO Sans",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = secondaryInk.copy(alpha = 0.7f),
-                    textAlign = TextAlign.Center,
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 8.dp)
-                )
+                        .padding(vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Text(
+                        text = "Typography: OPPO Sans",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = secondaryInk.copy(alpha = 0.7f),
+                        textAlign = TextAlign.Center
+                    )
+                    Text(
+                        text = "Exercise data by RepDB (repdb.co)",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = secondaryInk.copy(alpha = 0.7f),
+                        textAlign = TextAlign.Center
+                    )
+                }
             }
         }
     }
@@ -955,7 +953,7 @@ fun SettingsScreen(
         val merged = PaddingValues(
             start = 16.dp,
             end = 16.dp,
-            top = scaffoldPadding.calculateTopPadding() + 8.dp,
+            top = scaffoldPadding.calculateTopPadding(),
             bottom = maxOf(scaffoldPadding.calculateBottomPadding(), navBottomInset) + 40.dp
         )
         settingsListContent(merged) {

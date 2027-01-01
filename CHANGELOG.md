@@ -3,6 +3,21 @@
 All notable changes to **Martin 2.0** (`com.martin.fitness`) are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.11] - 2027-01-01
+
+### Added & Upgraded (RepDB Catalog, Iris Smart Swap & Exercise Detail — Zero Room Schema Changes)
+- **Offline RepDB Free Exercise Catalog (`assets/exercises_catalog.json`, `scripts/build_exercise_catalog.py`, `ExerciseCatalogRepository`):**
+  - Bundled 712 normalized exercises (708 RepDB Free + 4 Martin 2.0 split-parity entries, ~115.5 KB compressed) with 100% split-seed parity, biomechanical prime-mover mapping across all 15 `MuscleGroup`s, lazy `Dispatchers.IO` loading, and zero-Regex precomputed instant search.
+  - Updated the **15-Muscle Weekly Set Audit** (`PrsVolumeViewModel`) to attribute swapped working sets to the swapped catalog exercise's primary muscle by `(dayOfWeek, exercisePlanId)` while preserving canonical `5-Anchor Epley 1RM` tracking.
+- **Iris UI-First Smart Swap (`SmartSwapSheet`, `SmartSwapRanker`, `IrisTagPill`):**
+  - Replaced basic swap input with a hoisted ColorOS 17 **Smart Swap** sheet featuring native `IrisSearchBar`, `IrisChipRow` equipment filters (`All`, `Machine`, `Smith`, `Cable`, `Dumbbell`, `Barbell`, `BW`), ranked **Best Matches** (movement pattern + equipment affinity + curated alternatives), AMOLED-clean `IrisTagPill` rows, custom fallback, 1-tap `Revert`, and per-row `ⓘ` inspection that preserves search & filter state on return.
+- **Exercise Detail ("How-To") Previews (`ExerciseDetailSheet`, `DualMuscleSilhouette`, Coil 64 MB disk cache):**
+  - Added a hoisted **Exercise Detail** sheet with a clipped `16.dp`-rounded `start ↔ peak` animated pose preview (1100 ms GPU-only crossfade starting only once both poses load, lifecycle-aware auto-pause, tap-to-pause pill inside the artwork frame, and `0.80×` AMOLED dimming), offline/loading fallback to a dual-layer primary + secondary anatomical SVG silhouette, step-by-step form cues, a pinned bottom **`Swap to <Exercise>`** CTA when opened from Smart Swap, and `"Exercise data by RepDB (repdb.co)"` attribution in `Settings → About`.
+- **Focused Mode & Settings Polish (`FocusedExerciseOverlay`, `SettingsScreen`, `BottomSheet`, `Scaffold`):**
+  - Uncapped top exercise chooser chip names so long exercise names render in full on one line with smooth auto-scroll; added a 1-tap circular `ⓘ` button directly beside `...` in the Focused Mode header, compacted the active workout header back button (`←`), and cleaned up `FocusedExerciseActionsSheet` drag-handle spacing and subtitles.
+  - Merged `Auto-download updates on Wi-Fi` and `Silent install mode (Android 12+)` into a single **`Auto-Update on Wi-Fi`** toggle (`"Checks every 12h & installs when permitted"`) driving both preferences together, and fixed AMOLED `Settings` collapsed top-bar contrast.
+- Added `ExerciseCatalogAndSwapTest` (98 unit tests total) and bumped version metadata to `versionCode = 37` and `versionName = "1.11"`.
+
 ## [1.10.6] - 2027-01-01
 
 ### Added & Polished (120Hz Iris Motion & Pre-Wave-2 Polish — Zero Room Schema Changes)

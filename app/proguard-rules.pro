@@ -18,13 +18,18 @@
 
 # Keep all @Serializable classes, generated $$serializer classes, and Companion objects
 -keep,includedescriptorclasses class com.martin.fitness.data.backup.** { *; }
+-keep,includedescriptorclasses class com.martin.fitness.data.catalog.** { *; }
 -keep,includedescriptorclasses class com.martin.fitness.data.update.** { *; }
 -keep,includedescriptorclasses class com.martin.fitness.data.local.** { *; }
 -keep,includedescriptorclasses class com.martin.fitness.domain.** { *; }
 -keep,includedescriptorclasses class com.martin.fitness.ui.theme.ThemeSettings { *; }
 -keep,includedescriptorclasses class com.martin.fitness.ui.theme.ThemeSettings$* { *; }
--keep,includedescriptorclasses class com.martin.fitness.ui.theme.UiStyle { *; }
 -keep,includedescriptorclasses class com.martin.fitness.ui.theme.DarkMode { *; }
+
+# Coil image loader (WebP pose previews + disk cache)
+-dontwarn coil.**
+-dontwarn okhttp3.**
+-dontwarn okio.**
 
 -keepclassmembers class * {
     @kotlinx.serialization.SerialName <fields>;

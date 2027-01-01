@@ -329,3 +329,41 @@ fun IrisFloatingNextPill(
         }
     }
 }
+
+
+/**
+ * Compact, crisp metadata tag pill (`Machine`, `Quads`, `Unilateral`, `BW`)
+ * styled strictly with Iris semantic tokens across Light, Dark, and AMOLED Pure Black.
+ */
+@Composable
+fun IrisTagPill(
+    text: String,
+    modifier: Modifier = Modifier,
+    emphasized: Boolean = false,
+) {
+    val colors = IrisTheme.colors
+    val shape = RoundedCornerShape(8.dp)
+    val bg = if (emphasized) {
+        colors.accent.copy(alpha = if (colors.isDark) 0.18f else 0.12f)
+    } else {
+        colors.surfaceVariant.copy(alpha = if (colors.isDark) 0.72f else 0.65f)
+    }
+    val fg = if (emphasized) colors.accentText else colors.contentSecondary
+
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(bg)
+            .padding(horizontal = 7.dp, vertical = 3.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        IrisText(
+            text = text,
+            style = IrisTheme.typography.caption.copy(fontWeight = FontWeight.Medium),
+            color = fg,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}

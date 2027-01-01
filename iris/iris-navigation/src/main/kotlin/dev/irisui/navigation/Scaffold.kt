@@ -315,7 +315,8 @@ fun IrisLargeTitleScaffold(
     content: @Composable LargeTitleScope.(PaddingValues) -> Unit,
 ) {
     val density = LocalDensity.current
-    val blurStart = with(density) { 6.dp.toPx() }
+    val blurStart = with(density) { 16.dp.toPx() }
+    val blurEnd = with(density) { 48.dp.toPx() }
     val titleStart = with(density) { 40.dp.toPx() }
     val titleEnd = with(density) { 72.dp.toPx() }
     val currentOffset by rememberUpdatedState(scrollOffset)
@@ -338,7 +339,7 @@ fun IrisLargeTitleScaffold(
                 actions = actions,
             )
         },
-        topBlurAlpha = { (scrollOffset() / blurStart).coerceIn(0f, 1f) },
+        topBlurAlpha = { ((scrollOffset() - blurStart) / (blurEnd - blurStart)).coerceIn(0f, 1f) },
         bottomBar = bottomBar,
         floatingActionButton = floatingActionButton,
         fabAbovePill = fabAbovePill,

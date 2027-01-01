@@ -2,6 +2,7 @@ package com.martin.fitness.ui.screens.today
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.martin.fitness.data.catalog.ExerciseCatalogRepository
 import com.martin.fitness.data.local.CardioPlyoLogEntity
 import com.martin.fitness.data.local.ExercisePlanEntity
 import com.martin.fitness.data.local.MesocycleEntity
@@ -11,6 +12,7 @@ import com.martin.fitness.data.local.WorkoutSessionEntity
 import com.martin.fitness.data.local.WorkoutSetLogEntity
 import com.martin.fitness.data.repository.FitnessRepository
 import com.martin.fitness.data.repository.SetLogBatchUpdate
+import com.martin.fitness.domain.CatalogExercise
 import com.martin.fitness.domain.DayWarmupProtocol
 import com.martin.fitness.domain.DayWarmupProtocols
 import com.martin.fitness.domain.DefaultProgramSeed
@@ -173,8 +175,11 @@ class TodayViewModel @Inject constructor(
     private val restTimerController: RestTimerController,
     private val reminderScheduler: UnfinishedWorkoutReminderScheduler,
     private val supplementAlarmScheduler: SupplementAlarmScheduler,
-    private val warmupChecklistPreferences: WarmupChecklistPreferences
+    private val warmupChecklistPreferences: WarmupChecklistPreferences,
+    private val catalogRepository: ExerciseCatalogRepository
 ) : ViewModel() {
+
+    val catalogExercises: StateFlow<List<CatalogExercise>> = catalogRepository.catalogFlow
 
     private val selectedDayFlow = MutableStateFlow(LocalDate.now().dayOfWeek.value.coerceIn(1, 7))
     private val selectedHistoryExerciseFlow = MutableStateFlow<ExercisePlanEntity?>(null)
@@ -182,9 +187,8 @@ class TodayViewModel @Inject constructor(
     val wrapUpAutoOpenEvent: StateFlow<Long?> = _wrapUpAutoOpenEvent
 
     init {
-        viewModelScope.launch {
-            repository.ensureSeeded()
-        }
+        viewModelScope.launch { repository.ensureSeeded() }
+        viewModelScope.launch { catalogRepository.ensureLoaded() }
     }
 
     private val mesocycleAndDayFlow = combine(

@@ -200,6 +200,14 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    fun setAutoUpdateOnWifi(enabled: Boolean) {
+        viewModelScope.launch {
+            appUpdater.setAutoDownloadOnWifi(enabled)
+            appUpdater.setSilentInstallEnabled(enabled)
+            autoUpdateScheduler.applySchedule(autoDownloadOnWifi = enabled, replaceExisting = true)
+        }
+    }
+
     fun setAutoDownloadOnWifi(enabled: Boolean) {
         viewModelScope.launch {
             appUpdater.setAutoDownloadOnWifi(enabled)

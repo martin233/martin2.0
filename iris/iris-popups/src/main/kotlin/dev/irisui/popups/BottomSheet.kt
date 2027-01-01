@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -75,6 +76,11 @@ fun IrisBottomSheet(
     var sheetHeight by remember { mutableFloatStateOf(0f) }
     var rawDrag by remember { mutableFloatStateOf(0f) }
     val overscrollLimit = with(LocalDensity.current) { 72.dp.toPx() }
+    LaunchedEffect(visible) {
+        if (visible) {
+            dragOffset.snapTo(0f)
+        }
+    }
 
     OverlayPortal {
         BackHandler(enabled = visible) { onDismissRequest() }
@@ -145,7 +151,7 @@ fun IrisBottomSheet(
                             .width(36.dp)
                             .height(4.dp)
                             .clip(IrisTheme.shapes.pill)
-                            .background(colors.content.copy(alpha = 0.22f)),
+                            .background(colors.content.copy(alpha = if (colors.isDark) 0.30f else 0.22f)),
                     )
                 }
                 Column(Modifier.navigationBarsPadding(), content = content)

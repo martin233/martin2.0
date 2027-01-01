@@ -2,6 +2,7 @@ package com.martin.fitness.ui.screens.prs
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.martin.fitness.data.catalog.ExerciseCatalogRepository
 import com.martin.fitness.data.local.BodyRecoveryLogEntity
 import com.martin.fitness.data.local.BodyweightLogEntity
 import com.martin.fitness.data.local.MesocycleEntity
@@ -19,12 +20,14 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -64,13 +67,13 @@ data class PrsVolumeUiState(
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class PrsVolumeViewModel @Inject constructor(
-    private val repository: FitnessRepository
+    private val repository: FitnessRepository,
+    private val catalogRepository: ExerciseCatalogRepository
 ) : ViewModel() {
 
     init {
-        viewModelScope.launch {
-            repository.ensureSeeded()
-        }
+        viewModelScope.launch { repository.ensureSeeded() }
+        viewModelScope.launch { catalogRepository.ensureLoaded() }
     }
 
     val uiState: StateFlow<PrsVolumeUiState> = repository.observeActiveMesocycle()
@@ -92,8 +95,10 @@ class PrsVolumeViewModel @Inject constructor(
                 combine(
                     basePrsFlow,
                     repository.observeCompletedSetsForWeek(meso.id, activeWeek),
-                    repository.observeBodyweightLogs()
-                ) { bundle, completedSets, bodyweightLogs ->
+                    repository.observeSwapsForMesocycle(meso.id),
+                    repository.observeBodyweightLogs(),
+                    catalogRepository.observeCatalog()
+                ) { bundle, completedSets, mesoSwaps, bodyweightLogs, _ ->
                     val allExercises = bundle.allExercises
                     val anchorExercises = bundle.anchorExercises
                     val topSetLogs = bundle.topSetLogs
@@ -152,10 +157,23 @@ class PrsVolumeViewModel @Inject constructor(
                     )
 
                     val exerciseById = allExercises.associateBy { it.id }
+                    val weekSwapsByDayAndExercise = mesoSwaps
+                        .filter { it.weekNumber == activeWeek }
+                        .associateBy { it.dayOfWeek to it.exercisePlanId }
                     val completedPoints = completedSets.mapNotNull { log ->
                         exerciseById[log.exerciseId]?.let { ex ->
+                            val activeSwap = weekSwapsByDayAndExercise[log.dayOfWeek to ex.id]
+                            val effectiveMuscle = activeSwap?.let { swap ->
+                                // Pass fallbackMuscle = null so cross-muscle swaps don't false-match the planned muscle
+                                val resolved = catalogRepository.resolveCached(swap.swappedExerciseName, null)
+                                when {
+                                    resolved == null -> ex.muscleGroup
+                                    ex.muscleGroup in resolved.primaryMuscles -> ex.muscleGroup
+                                    else -> resolved.primaryMuscle ?: ex.muscleGroup
+                                }
+                            } ?: ex.muscleGroup
                             CompletedSetVolumePoint(
-                                muscleGroup = ex.muscleGroup,
+                                muscleGroup = effectiveMuscle,
                                 isWarmup = log.isWarmup
                             )
                         }
@@ -198,6 +216,7 @@ class PrsVolumeViewModel @Inject constructor(
                 }
             }
         }
+        .flowOn(Dispatchers.Default)
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000L),

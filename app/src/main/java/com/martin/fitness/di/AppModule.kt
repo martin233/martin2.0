@@ -2,7 +2,11 @@ package com.martin.fitness.di
 
 import android.content.Context
 import androidx.room.Room
+import coil.ImageLoader
+import coil.disk.DiskCache
+import coil.memory.MemoryCache
 import com.martin.fitness.data.backup.BackupManager
+import com.martin.fitness.data.catalog.ExerciseCatalogRepository
 import com.martin.fitness.data.local.MartinDatabase
 import com.martin.fitness.data.repository.FitnessRepository
 import com.martin.fitness.data.update.AppUpdater
@@ -55,6 +59,32 @@ object AppModule {
         @ApplicationContext context: Context,
         database: MartinDatabase
     ): FitnessRepository = FitnessRepository(context, database)
+
+    @Provides
+    @Singleton
+    fun provideExerciseCatalogRepository(
+        @ApplicationContext context: Context
+    ): ExerciseCatalogRepository = ExerciseCatalogRepository(context)
+
+    @Provides
+    @Singleton
+    fun provideCoilImageLoader(
+        @ApplicationContext context: Context
+    ): ImageLoader = ImageLoader.Builder(context)
+        .memoryCache {
+            MemoryCache.Builder(context)
+                .maxSizePercent(0.18)
+                .build()
+        }
+        .diskCache {
+            DiskCache.Builder()
+                .directory(context.cacheDir.resolve("coil_exercise_media"))
+                .maxSizeBytes(64L * 1024L * 1024L)
+                .build()
+        }
+        .respectCacheHeaders(false)
+        .crossfade(false)
+        .build()
 
     @Provides
     @Singleton

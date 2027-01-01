@@ -103,7 +103,9 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.martin.fitness.data.local.CardioPlyoLogEntity
 import com.martin.fitness.domain.CardioSessionType
+import com.martin.fitness.domain.CatalogEquipment
 import com.martin.fitness.domain.DefaultProgramSeed
+import com.martin.fitness.domain.SmartSwapRanker
 import com.martin.fitness.domain.LandingSymmetry
 import com.martin.fitness.domain.PlateCalculator
 import com.martin.fitness.domain.PlyoContactStatus
@@ -157,6 +159,7 @@ fun TodayScreen(
     }
 
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val catalogExercises by viewModel.catalogExercises.collectAsStateWithLifecycle()
     val historySheetState by viewModel.historySheetState.collectAsStateWithLifecycle()
     val wrapUpAutoOpenEvent by viewModel.wrapUpAutoOpenEvent.collectAsStateWithLifecycle()
     val style = LocalAppStyle.current
@@ -172,6 +175,17 @@ fun TodayScreen(
     var showSessionMenuSheet by remember { mutableStateOf(false) }
     var showCancelConfirmDialog by remember { mutableStateOf(false) }
 
+    // Hoisted Smart Swap & Exercise Detail state (preserves Swap query/filter across Detail roundtrip)
+    var smartSwapExerciseId by remember { mutableStateOf<Long?>(null) }
+    var swapSearchQuery by remember { mutableStateOf("") }
+    var swapEquipmentFilter by remember { mutableStateOf<CatalogEquipment?>(null) }
+    var detailPayload by remember { mutableStateOf<ExerciseDetailPayload?>(null) }
+    var lastDetailPayload by remember { mutableStateOf<ExerciseDetailPayload?>(null) }
+    var returnToSwapAfterDetail by remember { mutableStateOf(false) }
+    if (detailPayload != null) {
+        lastDetailPayload = detailPayload
+    }
+
     LaunchedEffect(focusedExerciseIndex) {
         onFocusedModeChange(focusedExerciseIndex != null)
     }
@@ -183,6 +197,12 @@ fun TodayScreen(
         if (state.exercises.isEmpty()) {
             focusedExerciseIndex = null
         }
+    }
+    // Clear hoisted swap/detail sheets on day change so a swap can never write to the wrong day
+    LaunchedEffect(state.selectedDayOfWeek) {
+        smartSwapExerciseId = null
+        detailPayload = null
+        returnToSwapAfterDetail = false
     }
 
     // Notification handoff: EXTRA_START_WORKOUT_FROM_NOTIFICATION opens Focused Mode on first incomplete exercise
@@ -519,6 +539,29 @@ fun TodayScreen(
                 toolsSheetInitialWeight = initialWeight
                 toolsSheetFocusPlates = focusPlates
             },
+            onOpenSmartSwap = { item ->
+                if (smartSwapExerciseId != item.exercise.id) {
+                    swapSearchQuery = ""
+                    swapEquipmentFilter = null
+                }
+                returnToSwapAfterDetail = false
+                smartSwapExerciseId = item.exercise.id
+            },
+            onOpenExerciseDetail = { item ->
+                val resolved = SmartSwapRanker.resolveExercise(
+                    name = item.displayName,
+                    fallbackPrimaryMuscle = item.exercise.muscleGroup,
+                    catalog = catalogExercises
+                )
+                returnToSwapAfterDetail = false
+                detailPayload = ExerciseDetailPayload(
+                    title = item.displayName,
+                    catalogExercise = resolved,
+                    fallbackPrimaryMuscle = item.exercise.muscleGroup,
+                    fallbackSetupCue = item.exercise.setupCue,
+                    canSwapDirectly = false
+                )
+            },
             onOpenHistorySheet = { item -> viewModel.openExerciseHistory(item.exercise) },
             onStartManualRestTimer = { item, customSeconds ->
                 viewModel.startManualRestTimer(item, customSeconds)
@@ -565,6 +608,79 @@ fun TodayScreen(
             (activeToolsItem ?: lastToolsItem)?.let { viewModel.clearSessionSwap(it.exercise) }
         },
         onDismiss = { toolsSheetExerciseId = null }
+    )
+
+    val activeSmartSwapItem = state.exercises.firstOrNull { it.exercise.id == smartSwapExerciseId }
+    var lastSmartSwapItem by remember { mutableStateOf<TodayExerciseUiItem?>(null) }
+    if (activeSmartSwapItem != null) {
+        lastSmartSwapItem = activeSmartSwapItem
+    }
+    SmartSwapSheet(
+        visible = activeSmartSwapItem != null && detailPayload == null,
+        item = activeSmartSwapItem ?: lastSmartSwapItem,
+        catalog = catalogExercises,
+        searchQuery = swapSearchQuery,
+        onSearchQueryChange = { swapSearchQuery = it },
+        selectedEquipment = swapEquipmentFilter,
+        onSelectedEquipmentChange = { swapEquipmentFilter = it },
+        onSelectSwap = { swapName ->
+            activeSmartSwapItem?.let { viewModel.setSessionSwap(it.exercise, swapName) }
+            smartSwapExerciseId = null
+            returnToSwapAfterDetail = false
+        },
+        onRevertSwap = {
+            activeSmartSwapItem?.let { viewModel.clearSessionSwap(it.exercise) }
+            smartSwapExerciseId = null
+            returnToSwapAfterDetail = false
+        },
+        onInspectExercise = { candidate ->
+            val currentSwapTarget = activeSmartSwapItem
+            returnToSwapAfterDetail = currentSwapTarget != null
+            detailPayload = ExerciseDetailPayload(
+                title = candidate.name,
+                catalogExercise = candidate,
+                fallbackPrimaryMuscle = candidate.primaryMuscle
+                    ?: currentSwapTarget?.exercise?.muscleGroup
+                    ?: com.martin.fitness.domain.MuscleGroup.CHEST,
+                canSwapDirectly = currentSwapTarget != null
+            )
+        },
+        onDismiss = {
+            smartSwapExerciseId = null
+            returnToSwapAfterDetail = false
+        }
+    )
+
+    // Reactively hydrate detailPayload if the catalog finishes loading while the sheet is already open
+    val resolvedDetailPayload = remember(detailPayload, catalogExercises) {
+        val current = detailPayload ?: return@remember null
+        if (current.catalogExercise != null || catalogExercises.isEmpty()) {
+            current
+        } else {
+            val resolved = SmartSwapRanker.resolveExercise(
+                name = current.title,
+                fallbackPrimaryMuscle = current.fallbackPrimaryMuscle,
+                catalog = catalogExercises
+            )
+            current.copy(catalogExercise = resolved)
+        }
+    }
+    ExerciseDetailSheet(
+        visible = resolvedDetailPayload != null,
+        payload = resolvedDetailPayload ?: lastDetailPayload,
+        onSwapToThis = { swapName ->
+            activeSmartSwapItem?.let { viewModel.setSessionSwap(it.exercise, swapName) }
+            detailPayload = null
+            smartSwapExerciseId = null
+            returnToSwapAfterDetail = false
+        },
+        onDismiss = {
+            detailPayload = null
+            if (!returnToSwapAfterDetail) {
+                smartSwapExerciseId = null
+            }
+            returnToSwapAfterDetail = false
+        }
     )
 
     val liveTonnageKg = state.exercises.sumOf { ex ->
