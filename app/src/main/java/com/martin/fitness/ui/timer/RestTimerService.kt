@@ -366,6 +366,8 @@ class RestTimerService : Service() {
             }
             val builder = NotificationCompat.Builder(context, COMPLETE_CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_timer)
+                .setColor(com.martin.fitness.ui.notifications.LiveNotificationContentCalculator.COLOR_REST_EMERALD)
+                .setColorized(false)
                 .setContentTitle("Rest Complete — $label")
                 .setContentText("Ready for your next set")
                 .setCategory(NotificationCompat.CATEGORY_ALARM)

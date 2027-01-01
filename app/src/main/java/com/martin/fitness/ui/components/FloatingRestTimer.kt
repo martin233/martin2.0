@@ -1,12 +1,15 @@
 package com.martin.fitness.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
@@ -22,6 +26,7 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -29,6 +34,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.martin.fitness.ui.notifications.LiveNotificationContentCalculator
 import com.martin.fitness.ui.theme.LocalSemanticColors
 import com.martin.fitness.ui.timer.RestTimerState
 import dev.irisui.core.IrisIcon
@@ -93,8 +99,28 @@ fun IrisRestTimerPill(
     val isDone = timer.finishedAlert || timer.remainingSeconds == 0
     val progressFraction = if (isDone) 1f else timer.progress
 
+    val totalMs = timer.totalDurationMs.takeIf { it > 0L }
+        ?: (timer.totalSeconds.coerceAtLeast(1) * 1_000L)
+    val remainingMs = timer.remainingMs.takeIf { it > 0L }
+        ?: (timer.remainingSeconds.coerceAtLeast(0) * 1_000L)
+    val targetPhaseColor = if (isDone) {
+        Color(LiveNotificationContentCalculator.COLOR_REST_EMERALD)
+    } else {
+        Color(
+            LiveNotificationContentCalculator.resolveRestPhaseColor(
+                remainingMs = remainingMs,
+                totalDurationMs = totalMs,
+                isPaused = timer.isPaused
+            )
+        )
+    }
+
     val colors = IrisTheme.colors
-    val accent = if (isDone) semantics.optimalGreen else colors.accent
+    val accent by animateColorAsState(
+        targetValue = targetPhaseColor,
+        animationSpec = tween(durationMillis = 260),
+        label = "restTimerPhaseAccent"
+    )
     val capsuleShape = IrisTheme.shapes.pill
 
     val containerModifier = if (wrapInGlass) {
@@ -122,21 +148,33 @@ fun IrisRestTimerPill(
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(7.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                IrisIcon(
-                    imageVector = if (isDone) Icons.Rounded.CheckCircle else Icons.Rounded.Timer,
-                    contentDescription = "Rest timer",
-                    tint = accent,
-                    size = 18.dp
-                )
+                Box(
+                    modifier = Modifier
+                        .size(26.dp)
+                        .clip(CircleShape)
+                        .background(accent.copy(alpha = 0.16f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    IrisIcon(
+                        imageVector = if (isDone) Icons.Rounded.CheckCircle else Icons.Rounded.Timer,
+                        contentDescription = "Rest timer",
+                        tint = accent,
+                        size = 16.dp
+                    )
+                }
                 IrisText(
                     text = if (isDone) "Rest Done" else formatted,
                     style = IrisTheme.typography.title.copy(
                         fontWeight = FontWeight.Bold,
                         fontFeatureSettings = "tnum"
                     ),
-                    color = if (isDone) accent else colors.content,
+                    color = when {
+                        isDone -> semantics.optimalGreen
+                        timer.isPaused -> colors.content.copy(alpha = 0.72f)
+                        else -> colors.content
+                    },
                     softWrap = false,
                     maxLines = 1
                 )

@@ -96,19 +96,19 @@ class RestTimerController(
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var timerJob: Job? = null
+    private var phaseRepushJob: Job? = null
     private var autoDismissJob: Job? = null
     private var testPillJob: Job? = null
+    private var testPhaseRepushJob: Job? = null
     private var testDiagnosticsJob: Job? = null
 
     private var endElapsedRealtimeMs: Long = 0L
-    // Fixed wall-clock end timestamp set ONLY on start/resume/-15s/+15s so periodic ProgressStyle
-    // bar updates NEVER jitter or stutter Android's native chronometer.
+    // Fixed wall-clock end timestamp set ONLY on start/resume/-15s/+15s so phase-boundary
+    // repushes NEVER jitter or stutter Android's native chronometer.
     private var fixedEndWallClockMs: Long = 0L
     private var pausedRemainingMs: Long = 0L
-    private var lastNotifiedBarElapsedMs: Long = 0L
 
     private var testEndElapsedRealtimeMs: Long = 0L
-    private var lastRestPhaseColor: Int = 0
 
     private var notificationSettings: NotificationSettings = NotificationSettings()
     private var activeWorkoutState: ActiveWorkoutLiveState = ActiveWorkoutLiveState()
@@ -166,6 +166,7 @@ class RestTimerController(
     ) {
         if (seconds <= 0) return
         timerJob?.cancel()
+        phaseRepushJob?.cancel()
         autoDismissJob?.cancel()
         userDismissedCurrentNotification = false
         val nowElapsed = elapsedRealtimeProvider()
@@ -174,12 +175,6 @@ class RestTimerController(
         endElapsedRealtimeMs = nowElapsed + durationMs
         fixedEndWallClockMs = nowWall + durationMs
         pausedRemainingMs = 0L
-        lastNotifiedBarElapsedMs = nowElapsed
-        lastRestPhaseColor = LiveNotificationContentCalculator.resolveRestPhaseColor(
-            remainingMs = durationMs,
-            totalDurationMs = durationMs,
-            isPaused = false
-        )
         _state.value = RestTimerState(
             isActive = true,
             isPaused = false,
@@ -196,6 +191,7 @@ class RestTimerController(
             notificationVersion = _state.value.notificationVersion + 1L
         )
         launchTicker()
+        schedulePhaseBoundaryRepush()
         RestTimerService.clearCompletionAlert(context)
         refreshLiveNotification(fromBackgroundAction = fromBackgroundAction)
         if (activeWorkoutState.isActive && !fromBackgroundAction) {
@@ -282,15 +278,9 @@ class RestTimerController(
             endElapsedRealtimeMs = maxOf(nowElapsed, baseEnd + deltaMs)
             val remainingMs = (endElapsedRealtimeMs - nowElapsed).coerceAtLeast(0L)
             fixedEndWallClockMs = nowWall + remainingMs
-            lastNotifiedBarElapsedMs = nowElapsed
             val updatedRemainingSec = RestTimerClockMath.remainingSecondsFromEnd(endElapsedRealtimeMs, nowElapsed)
             val expandedTotalMs = maxOf(current.totalDurationMs, remainingMs)
             val expandedTotalSec = maxOf(current.totalSeconds, updatedRemainingSec)
-            lastRestPhaseColor = LiveNotificationContentCalculator.resolveRestPhaseColor(
-                remainingMs = remainingMs,
-                totalDurationMs = expandedTotalMs,
-                isPaused = false
-            )
             _state.update {
                 it.copy(
                     remainingSeconds = updatedRemainingSec,
@@ -303,11 +293,13 @@ class RestTimerController(
             }
             if (updatedRemainingSec == 0) {
                 timerJob?.cancel()
+                phaseRepushJob?.cancel()
                 onTimerCompleted()
             } else {
                 if (timerJob?.isActive != true) {
                     launchTicker()
                 }
+                schedulePhaseBoundaryRepush()
                 RestTimerService.clearCompletionAlert(context)
                 refreshLiveNotification(fromBackgroundAction = fromBackgroundAction)
             }
@@ -325,6 +317,7 @@ class RestTimerController(
         if (!current.isPaused) {
             pausedRemainingMs = (endElapsedRealtimeMs - nowElapsed).coerceAtLeast(0L)
             timerJob?.cancel()
+            phaseRepushJob?.cancel()
             val remainingSec = RestTimerClockMath.remainingSecondsFromEnd(pausedRemainingMs, 0L)
             _state.update {
                 it.copy(
@@ -342,13 +335,7 @@ class RestTimerController(
             }
             endElapsedRealtimeMs = nowElapsed + pausedRemainingMs
             fixedEndWallClockMs = nowWall + pausedRemainingMs
-            lastNotifiedBarElapsedMs = nowElapsed
             val remainingSec = RestTimerClockMath.remainingSecondsFromEnd(endElapsedRealtimeMs, nowElapsed)
-            lastRestPhaseColor = LiveNotificationContentCalculator.resolveRestPhaseColor(
-                remainingMs = pausedRemainingMs,
-                totalDurationMs = current.totalDurationMs.coerceAtLeast(pausedRemainingMs),
-                isPaused = false
-            )
             _state.update {
                 it.copy(
                     isPaused = false,
@@ -359,6 +346,7 @@ class RestTimerController(
                 )
             }
             launchTicker()
+            schedulePhaseBoundaryRepush()
             refreshLiveNotification()
         }
     }
@@ -374,9 +362,10 @@ class RestTimerController(
         }
         if (remainingSec == 0 && !current.finishedAlert) {
             timerJob?.cancel()
+            phaseRepushJob?.cancel()
             onTimerCompleted()
         } else if (remainingSec > 0) {
-            lastNotifiedBarElapsedMs = nowElapsed
+            schedulePhaseBoundaryRepush()
             refreshLiveNotification()
         }
     }
@@ -392,8 +381,8 @@ class RestTimerController(
             if (remMs <= 0L) {
                 cancelTestLivePill(fromBackgroundAction = true)
             } else {
-                lastNotifiedBarElapsedMs = nowElapsed
                 testPillState = testPillState.copy(remainingMs = remMs)
+                scheduleTestPhaseBoundaryRepush()
                 refreshLiveNotification(fromBackgroundAction = true)
             }
             return
@@ -407,9 +396,10 @@ class RestTimerController(
         }
         if (remainingSec == 0 && !current.finishedAlert) {
             timerJob?.cancel()
+            phaseRepushJob?.cancel()
             onTimerCompleted()
         } else if (remainingSec > 0) {
-            lastNotifiedBarElapsedMs = nowElapsed
+            schedulePhaseBoundaryRepush()
             refreshLiveNotification(fromBackgroundAction = true)
         }
     }
@@ -474,12 +464,11 @@ class RestTimerController(
 
     fun dismiss(fromBackgroundAction: Boolean = false) {
         timerJob?.cancel()
+        phaseRepushJob?.cancel()
         autoDismissJob?.cancel()
         endElapsedRealtimeMs = 0L
         fixedEndWallClockMs = 0L
         pausedRemainingMs = 0L
-        lastNotifiedBarElapsedMs = 0L
-        lastRestPhaseColor = 0
         _state.value = RestTimerState()
         RestTimerService.clearCompletionAlert(context)
         refreshLiveNotification(fromBackgroundAction = fromBackgroundAction)
@@ -491,13 +480,13 @@ class RestTimerController(
             return
         }
         testPillJob?.cancel()
+        testPhaseRepushJob?.cancel()
         testDiagnosticsJob?.cancel()
         val safeDuration = durationSeconds.coerceIn(5, 60)
         val durationMs = safeDuration * 1_000L
         val nowElapsed = elapsedRealtimeProvider()
         val nowWall = wallClockProvider()
         testEndElapsedRealtimeMs = nowElapsed + durationMs
-        lastNotifiedBarElapsedMs = nowElapsed
         testPillState = TestLivePillState(
             isActive = true,
             fixedEndWallClockMs = nowWall + durationMs,
@@ -505,7 +494,8 @@ class RestTimerController(
             totalDurationMs = durationMs
         )
         refreshLiveNotification(isTestPillPost = true)
-        launchTestPillTicker()
+        launchTestPillCompletionTimer()
+        scheduleTestPhaseBoundaryRepush()
     }
 
     private fun adjustTestLivePill(
@@ -523,7 +513,6 @@ class RestTimerController(
             return
         }
         testEndElapsedRealtimeMs = newEndElapsed
-        lastNotifiedBarElapsedMs = nowElapsed
         val newTotalMs = maxOf(testPillState.totalDurationMs, newRemainingMs)
         testPillState = testPillState.copy(
             fixedEndWallClockMs = nowWall + newRemainingMs,
@@ -531,41 +520,49 @@ class RestTimerController(
             totalDurationMs = newTotalMs
         )
         refreshLiveNotification(fromBackgroundAction = fromBackgroundAction)
-        if (testPillJob?.isActive != true) {
-            launchTestPillTicker()
-        }
+        launchTestPillCompletionTimer()
+        scheduleTestPhaseBoundaryRepush()
     }
 
-    private fun launchTestPillTicker() {
+    /**
+     * Waits once for the exact test-pill completion time without polling.
+     */
+    private fun launchTestPillCompletionTimer() {
         testPillJob?.cancel()
         testPillJob = scope.launch {
-            var lastColor = LiveNotificationContentCalculator.resolveRestPhaseColor(
-                remainingMs = testPillState.remainingMs,
-                totalDurationMs = testPillState.totalDurationMs,
-                isPaused = false
-            )
             while (testPillState.isActive) {
-                val nowElapsed = elapsedRealtimeProvider()
-                val remMs = (testEndElapsedRealtimeMs - nowElapsed).coerceAtLeast(0L)
+                val remMs = (testEndElapsedRealtimeMs - elapsedRealtimeProvider()).coerceAtLeast(0L)
                 if (remMs <= 0L) {
                     cancelTestLivePill(fromBackgroundAction = true)
                     break
                 }
-                val newColor = LiveNotificationContentCalculator.resolveRestPhaseColor(
+                delay(remMs + PHASE_BOUNDARY_CUSHION_MS)
+            }
+        }
+    }
+
+    /**
+     * Schedules exact phase-boundary repushes (`Blue -> Amber -> Emerald`) for the Test Live Pill.
+     */
+    private fun scheduleTestPhaseBoundaryRepush() {
+        testPhaseRepushJob?.cancel()
+        if (!testPillState.isActive) return
+        testPhaseRepushJob = scope.launch {
+            while (testPillState.isActive) {
+                val nowElapsed = elapsedRealtimeProvider()
+                val remMs = (testEndElapsedRealtimeMs - nowElapsed).coerceAtLeast(0L)
+                if (remMs <= 0L) break
+                val nextDelayMs = LiveNotificationContentCalculator.nextRestPhaseTransitionDelayMs(
                     remainingMs = remMs,
                     totalDurationMs = testPillState.totalDurationMs,
                     isPaused = false
-                )
-                val colorCrossed = newColor != lastColor
-                val barTickDue = isScreenInteractive() &&
-                    (nowElapsed - lastNotifiedBarElapsedMs) >= TEST_BAR_SYNC_INTERVAL_MS
-                if (colorCrossed || barTickDue) {
-                    lastColor = newColor
-                    lastNotifiedBarElapsedMs = nowElapsed
-                    testPillState = testPillState.copy(remainingMs = remMs)
-                    refreshLiveNotification(fromBackgroundAction = true)
-                }
-                delay(250L)
+                ) ?: break
+                delay(nextDelayMs + PHASE_BOUNDARY_CUSHION_MS)
+                if (!testPillState.isActive) break
+                val afterRemMs = (testEndElapsedRealtimeMs - elapsedRealtimeProvider()).coerceAtLeast(0L)
+                if (afterRemMs <= 0L) break
+                testPillState = testPillState.copy(remainingMs = afterRemMs)
+                refreshLiveNotification(fromBackgroundAction = true)
             }
         }
     }
@@ -573,6 +570,8 @@ class RestTimerController(
     fun cancelTestLivePill(fromBackgroundAction: Boolean = false) {
         testPillJob?.cancel()
         testPillJob = null
+        testPhaseRepushJob?.cancel()
+        testPhaseRepushJob = null
         testEndElapsedRealtimeMs = 0L
         if (testPillState.isActive) {
             testPillState = TestLivePillState()
@@ -687,6 +686,47 @@ class RestTimerController(
         }
     }
 
+    /**
+     * Schedules exact notification repushes ONLY at color-phase boundaries (30s -> Amber,
+     * 10s -> Emerald; or proportional thresholds for short rests). Native chronometer handles
+     * smooth 1s ticking with zero periodic notification polling. Rescheduled cleanly on
+     * start, resume, and `-15s` / `+15s` adjustments.
+     */
+    private fun schedulePhaseBoundaryRepush() {
+        phaseRepushJob?.cancel()
+        val current = _state.value
+        if (!current.isActive || current.isPaused || current.finishedAlert) return
+        phaseRepushJob = scope.launch {
+            while (true) {
+                val snapshot = _state.value
+                if (!snapshot.isActive || snapshot.isPaused || snapshot.finishedAlert) break
+                val nowElapsed = elapsedRealtimeProvider()
+                val remainingMs = (endElapsedRealtimeMs - nowElapsed).coerceAtLeast(0L)
+                if (remainingMs <= 0L) break
+                val totalMs = snapshot.totalDurationMs.coerceAtLeast(remainingMs)
+                val nextDelayMs = LiveNotificationContentCalculator.nextRestPhaseTransitionDelayMs(
+                    remainingMs = remainingMs,
+                    totalDurationMs = totalMs,
+                    isPaused = false
+                ) ?: break
+                delay(nextDelayMs + PHASE_BOUNDARY_CUSHION_MS)
+                val after = _state.value
+                if (!after.isActive || after.isPaused || after.finishedAlert) break
+                val afterNow = elapsedRealtimeProvider()
+                val afterRemainingMs = (endElapsedRealtimeMs - afterNow).coerceAtLeast(0L)
+                if (afterRemainingMs <= 0L) break
+                val afterRemainingSec = RestTimerClockMath.remainingSecondsFromEnd(endElapsedRealtimeMs, afterNow)
+                _state.update {
+                    it.copy(
+                        remainingSeconds = afterRemainingSec,
+                        remainingMs = afterRemainingMs
+                    )
+                }
+                refreshLiveNotification(fromBackgroundAction = true)
+            }
+        }
+    }
+
     private fun launchTicker() {
         timerJob?.cancel()
         timerJob = scope.launch {
@@ -696,25 +736,9 @@ class RestTimerController(
                 val remainingSec = RestTimerClockMath.remainingSecondsFromEnd(endElapsedRealtimeMs, nowElapsed)
                 val prevSec = _state.value.remainingSeconds
                 if (remainingSec != prevSec) {
-                    val totalMs = _state.value.totalDurationMs.coerceAtLeast(remainingMs)
+                    // Updates in-app IrisRestTimerPill UI smoothly; Fluid Cloud notification relies
+                    // on native Chronometer + exact phase-boundary repushes (zero periodic polling).
                     _state.update { it.copy(remainingSeconds = remainingSec, remainingMs = remainingMs) }
-                    if (remainingSec > 0) {
-                        val newPhaseColor = LiveNotificationContentCalculator.resolveRestPhaseColor(
-                            remainingMs = remainingMs,
-                            totalDurationMs = totalMs,
-                            isPaused = false
-                        )
-                        val colorCrossed = newPhaseColor != lastRestPhaseColor
-                        val coarseBarTickDue = isScreenInteractive() &&
-                            (nowElapsed - lastNotifiedBarElapsedMs) >= PROGRESS_BAR_SYNC_INTERVAL_MS
-                        if (colorCrossed || coarseBarTickDue) {
-                            lastRestPhaseColor = newPhaseColor
-                            lastNotifiedBarElapsedMs = nowElapsed
-                            // Native Chronometer handles 1s clock ticking; push ProgressStyle bar
-                            // updates only on color crossings or 5s cadence while screen is awake.
-                            refreshLiveNotification(fromBackgroundAction = true)
-                        }
-                    }
                 }
                 if (remainingSec <= 0) {
                     onTimerCompleted()
@@ -728,8 +752,7 @@ class RestTimerController(
 
     private fun onTimerCompleted() {
         val exerciseName = _state.value.exerciseName
-        lastRestPhaseColor = 0
-        lastNotifiedBarElapsedMs = 0L
+        phaseRepushJob?.cancel()
         _state.update {
             it.copy(
                 isPaused = false,
@@ -778,9 +801,7 @@ class RestTimerController(
     }
 
     companion object {
-        // Coarse ProgressStyle bar refresh cadence while interactive; native Chronometer ticks 1s
-        // without IPC churn, and color-threshold crossings / ACTION_SCREEN_ON sync immediately.
-        private const val PROGRESS_BAR_SYNC_INTERVAL_MS = 5_000L
-        private const val TEST_BAR_SYNC_INTERVAL_MS = 3_000L
+        // Small scheduling cushion so phase-boundary wakeups land strictly inside the new phase.
+        private const val PHASE_BOUNDARY_CUSHION_MS = 25L
     }
 }

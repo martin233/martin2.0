@@ -3,6 +3,18 @@
 All notable changes to **Heracles** (formerly **Martin 2.0**, `com.martin.fitness`) are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.1] - 2027-01-02
+
+### Added & Upgraded (Dynamic 3-Phase Rest Timer Icon — Zero Room Schema Changes)
+- **3-Phase Rest Timer Color Policy & Exact Boundary Scheduling (`LiveNotificationContentCalculator`, `RestTimerController`, `RestTimerService`):**
+  - Shifted rest countdown visuals dynamically across 3 phases: **Iris Blue (`#1A8CFF`)** for `> 30s` (or `> 50%` on short rests), **Amber (`#FF9F0A`)** for `≤ 30s` and `> 10s`, and **Emerald (`#30D158`)** for `≤ 10s` (plus Slate `#8E8E93` when paused).
+  - Replaced periodic notification bar polling with exact phase-boundary repushes at the Amber and Emerald transitions (rescheduled cleanly on `start`, `resume`, and `-15s` / `+15s` adjustments), keeping native chronometer ticking completely smooth.
+- **Fluid Cloud / Promoted Notification Styling (`LiveNotificationTemplateBuilder`):**
+  - Applied `.setColor(phaseColor)` with explicit `.setColorized(false)`, preserved monochrome white `setSmallIcon(R.drawable.ic_stat_timer)` for strict `FLAG_PROMOTED_ONGOING` compliance, tinted the API 36+ `ProgressStyle` segment, and added cached full-color circular timer icon bitmaps for `setLargeIcon(...)` and `ProgressStyle.setProgressTrackerIcon(...)`.
+- **In-App `IrisRestTimerPill` Parity (`FloatingRestTimer`):**
+  - Mirrored the exact 3-phase color transitions with smooth `animateColorAsState`, circular tinted timer badge, pause/play button accent, and bottom `IrisProgressBar` tinting.
+- Expanded `LiveNotificationContentCalculatorTest` (`120` unit tests total) and bumped version metadata to `versionCode = 40` and `versionName = "2.0.1"`.
+
 ## [2.0.0] - 2027-01-02 — Heracles
 
 ### Major Rebrand & Cloud / System Upgrades (Zero Room Schema Changes — Room `v7`)

@@ -18,6 +18,18 @@ enum class LiveNotificationIcon {
     REST_STOPWATCH
 }
 
+enum class RestTimerColorPhase {
+    BLUE,
+    AMBER,
+    EMERALD,
+    PAUSED
+}
+
+data class RestPhaseThresholds(
+    val amberThresholdMs: Long,
+    val emeraldThresholdMs: Long
+)
+
 enum class LiveMetricKind {
     FIXED_TEXT,
     STOPWATCH,
@@ -116,11 +128,14 @@ object LiveNotificationContentCalculator {
     const val MAX_METRIC_LABEL_CHARS: Int = 10
     const val MAX_METRICS_COUNT: Int = 3
 
-    const val COLOR_ACTIVE_WORKOUT_BLUE: Int = 0xFF0A84FF.toInt()
-    const val COLOR_REST_GREEN: Int = 0xFF30D158.toInt()
-    const val COLOR_REST_AMBER: Int = 0xFFFFB800.toInt()
-    const val COLOR_REST_RED: Int = 0xFFFF453A.toInt()
+    const val COLOR_ACTIVE_WORKOUT_BLUE: Int = 0xFF1A8CFF.toInt()
+    const val COLOR_REST_BLUE: Int = 0xFF1A8CFF.toInt()
+    const val COLOR_REST_AMBER: Int = 0xFFFF9F0A.toInt()
+    const val COLOR_REST_EMERALD: Int = 0xFF30D158.toInt()
     const val COLOR_REST_PAUSED_SLATE: Int = 0xFF8E8E93.toInt()
+
+    const val AMBER_PHASE_THRESHOLD_MS: Long = 30_000L
+    const val EMERALD_PHASE_THRESHOLD_MS: Long = 10_000L
 
     /**
      * Enforces Android 16 chip precedence & length limits:
@@ -146,26 +161,94 @@ object LiveNotificationContentCalculator {
     }
 
     /**
-     * Traffic-light phase color for rest countdowns:
-     * - Paused -> Muted Slate (0xFF8E8E93)
-     * - > 50% remaining -> Emerald Green (0xFF30D158)
-     * - 20%..50% remaining -> Warm Amber (0xFFFFB800)
-     * - <= 20% remaining (or <= 10s on real rests >= 20s) -> Urgent Red (0xFFFF453A)
+     * Computes the exact Amber and Emerald remaining-time thresholds for any rest duration:
+     * - Standard rests (`>= 60s`): Amber at `30s`, Emerald at `10s`.
+     * - Short rests (`< 60s`): Amber at `50%` (`> 50%` stays Iris Blue), Emerald at `min(10s, total / 3)`
+     *   so even a `15s` preview rest transitions cleanly across all 3 phases (`7.5s` Amber, `5s` Emerald).
      */
+    fun computeRestPhaseThresholdsMs(totalDurationMs: Long): RestPhaseThresholds {
+        val safeTotal = totalDurationMs.coerceAtLeast(1L)
+        val amberThresholdMs = minOf(AMBER_PHASE_THRESHOLD_MS, safeTotal / 2L)
+        val emeraldThresholdMs = minOf(EMERALD_PHASE_THRESHOLD_MS, safeTotal / 3L)
+        return RestPhaseThresholds(
+            amberThresholdMs = amberThresholdMs,
+            emeraldThresholdMs = emeraldThresholdMs
+        )
+    }
+
+    /**
+     * 3-phase dynamic rest timer state:
+     * - Paused -> [RestTimerColorPhase.PAUSED] (Muted Slate `#8E8E93`)
+     * - `> 30s` (or `> 50%` on short rests) -> [RestTimerColorPhase.BLUE] (Iris Blue `#1A8CFF`)
+     * - `<= 30s` and `> 10s` -> [RestTimerColorPhase.AMBER] (Amber `#FF9F0A`)
+     * - `<= 10s` (or final third on ultra-short rests `< 30s`) -> [RestTimerColorPhase.EMERALD] (`#30D158`)
+     */
+    fun resolveRestTimerPhase(
+        remainingMs: Long,
+        totalDurationMs: Long,
+        isPaused: Boolean
+    ): RestTimerColorPhase {
+        if (isPaused) return RestTimerColorPhase.PAUSED
+        val safeRemaining = remainingMs.coerceAtLeast(0L)
+        val thresholds = computeRestPhaseThresholdsMs(totalDurationMs)
+        return when {
+            safeRemaining <= thresholds.emeraldThresholdMs -> RestTimerColorPhase.EMERALD
+            safeRemaining <= thresholds.amberThresholdMs -> RestTimerColorPhase.AMBER
+            else -> RestTimerColorPhase.BLUE
+        }
+    }
+
     fun resolveRestPhaseColor(
         remainingMs: Long,
         totalDurationMs: Long,
         isPaused: Boolean
-    ): Int {
-        if (isPaused) return COLOR_REST_PAUSED_SLATE
-        val safeTotal = totalDurationMs.coerceAtLeast(1L)
-        val safeRemaining = remainingMs.coerceAtLeast(0L)
-        val fraction = safeRemaining.toFloat() / safeTotal.toFloat()
-        val urgentTenSecondRule = safeTotal >= 20_000L && safeRemaining <= 10_000L
+    ): Int = when (resolveRestTimerPhase(remainingMs, totalDurationMs, isPaused)) {
+        RestTimerColorPhase.BLUE -> COLOR_REST_BLUE
+        RestTimerColorPhase.AMBER -> COLOR_REST_AMBER
+        RestTimerColorPhase.EMERALD -> COLOR_REST_EMERALD
+        RestTimerColorPhase.PAUSED -> COLOR_REST_PAUSED_SLATE
+    }
+
+    /**
+     * Returns the exact delay in milliseconds until the next rest timer color-phase boundary,
+     * or `null` if paused, finished, or already in the final [RestTimerColorPhase.EMERALD] phase.
+     * Used to schedule exact phase-boundary notification repushes without 1-second polling.
+     */
+    fun nextRestPhaseTransitionDelayMs(
+        remainingMs: Long,
+        totalDurationMs: Long,
+        isPaused: Boolean
+    ): Long? {
+        if (isPaused || remainingMs <= 0L) return null
+        val thresholds = computeRestPhaseThresholdsMs(totalDurationMs)
         return when {
-            fraction <= 0.20f || urgentTenSecondRule -> COLOR_REST_RED
-            fraction <= 0.50f -> COLOR_REST_AMBER
-            else -> COLOR_REST_GREEN
+            remainingMs > thresholds.amberThresholdMs ->
+                (remainingMs - thresholds.amberThresholdMs).coerceAtLeast(1L)
+            remainingMs > thresholds.emeraldThresholdMs ->
+                (remainingMs - thresholds.emeraldThresholdMs).coerceAtLeast(1L)
+            else -> null
+        }
+    }
+
+    /**
+     * Returns all upcoming phase-boundary repush delays (in ms from "now") for the remaining rest.
+     * Rescheduling after `-15s` / `+15s` adjustments simply recomputes this schedule from the new
+     * `(remainingMs, expandedTotalMs)`.
+     */
+    fun computePhaseRepushScheduleMs(
+        remainingMs: Long,
+        totalDurationMs: Long,
+        isPaused: Boolean
+    ): List<Long> {
+        if (isPaused || remainingMs <= 0L) return emptyList()
+        val thresholds = computeRestPhaseThresholdsMs(totalDurationMs)
+        return buildList {
+            if (remainingMs > thresholds.amberThresholdMs) {
+                add((remainingMs - thresholds.amberThresholdMs).coerceAtLeast(1L))
+            }
+            if (remainingMs > thresholds.emeraldThresholdMs) {
+                add((remainingMs - thresholds.emeraldThresholdMs).coerceAtLeast(1L))
+            }
         }
     }
 

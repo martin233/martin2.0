@@ -4,14 +4,23 @@ import android.app.Notification
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
+import androidx.core.graphics.drawable.DrawableCompat
+import androidx.core.graphics.drawable.IconCompat
 import com.martin.fitness.MainActivity
 import com.martin.fitness.R
 import com.martin.fitness.ui.timer.RestTimerService
 import com.martin.fitness.widget.MartinGlanceWidget
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.roundToInt
 
 /**
  * Tiered Live Update notification builder for Martin 2.0:
@@ -28,6 +37,8 @@ import com.martin.fitness.widget.MartinGlanceWidget
 object LiveNotificationTemplateBuilder {
 
     private const val EXTRA_REQUEST_PROMOTED_ONGOING_KEY = "android.requestPromotedOngoing"
+    private const val LARGE_ICON_SIZE_PX = 96
+    private const val TRACKER_ICON_SIZE_PX = 48
 
     private const val REQUEST_OPEN_APP = 100
     private const val REQUEST_ADD_15S = 101
@@ -37,6 +48,8 @@ object LiveNotificationTemplateBuilder {
     private const val REQUEST_START_REST = 107
 
     const val EXTRA_LIVE_PILL_DAY_OF_WEEK = "com.martin.fitness.livepill.EXTRA_DAY_OF_WEEK"
+
+    private val tintedTimerBitmapCache = ConcurrentHashMap<Pair<Int, Int>, Bitmap>()
 
     fun build(context: Context, spec: LiveNotificationSpec): Notification {
         val contentPendingIntent = buildOpenPendingIntent(context, spec)
@@ -143,6 +156,7 @@ object LiveNotificationTemplateBuilder {
         val builder = NotificationCompat.Builder(context, RestTimerService.LIVE_CHANNEL_ID)
             .setSmallIcon(smallIconRes)
             .setColor(spec.accentColorArgb)
+            .setColorized(false)
             // Promotion invariant: NEVER call setColorized(true) or setGroupSummary(true) or use RemoteViews
             .setContentTitle(title)
             .setContentText(contentText)
@@ -162,11 +176,21 @@ object LiveNotificationTemplateBuilder {
             .setDeleteIntent(deletePendingIntent)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
 
+        if (spec.icon == LiveNotificationIcon.REST_STOPWATCH) {
+            renderTintedTimerBadgeBitmap(
+                context = context,
+                sizePx = LARGE_ICON_SIZE_PX,
+                badgeColorArgb = spec.accentColorArgb
+            )?.let { largeIconBitmap ->
+                builder.setLargeIcon(largeIconBitmap)
+            }
+        }
+
         if (!subText.isNullOrBlank()) {
             builder.setSubText(subText)
         }
 
-        applyTieredStyle(builder, spec, isPublicVersion)
+        applyTieredStyle(context, builder, spec, isPublicVersion)
 
         val effectiveUsesChronometer = spec.usesChronometer && spec.showWhen && spec.whenEpochMs > 0L
         if (spec.showWhen && spec.whenEpochMs > 0L) {
@@ -202,6 +226,7 @@ object LiveNotificationTemplateBuilder {
      * - API < 36: standard ongoing `builder.setProgress`.
      */
     private fun applyTieredStyle(
+        context: Context,
         builder: NotificationCompat.Builder,
         spec: LiveNotificationSpec,
         isPublicVersion: Boolean
@@ -217,10 +242,66 @@ object LiveNotificationTemplateBuilder {
                 .setProgressSegments(listOf(segment))
                 .setProgress(clampedProgress)
                 .setStyledByProgress(true)
+            if (spec.icon == LiveNotificationIcon.REST_STOPWATCH) {
+                renderTintedTimerBadgeBitmap(
+                    context = context,
+                    sizePx = TRACKER_ICON_SIZE_PX,
+                    badgeColorArgb = spec.accentColorArgb
+                )?.let { trackerBitmap ->
+                    progressStyle.setProgressTrackerIcon(IconCompat.createWithBitmap(trackerBitmap))
+                }
+            }
             builder.setStyle(progressStyle)
         } else {
             builder.setProgress(safeMax, clampedProgress, false)
         }
+    }
+
+    /**
+     * Renders and caches a crisp full-color circular timer badge (vibrant phase disc + subtle
+     * specular top rim + pure white `ic_stat_timer` vector) for `setLargeIcon(...)` and API 36+
+     * `ProgressStyle.setProgressTrackerIcon(...)`. Keeps `setSmallIcon(...)` monochrome white.
+     */
+    internal fun renderTintedTimerBadgeBitmap(
+        context: Context,
+        sizePx: Int,
+        badgeColorArgb: Int
+    ): Bitmap? {
+        if (sizePx <= 0) return null
+        val key = sizePx to badgeColorArgb
+        tintedTimerBitmapCache[key]?.let { cached ->
+            if (!cached.isRecycled) return cached
+        }
+        val rendered = runCatching {
+            val drawable = ContextCompat.getDrawable(context, R.drawable.ic_stat_timer)?.mutate()
+                ?: return@runCatching null
+            val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bitmap)
+            val radius = sizePx / 2f
+
+            val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.FILL
+                color = badgeColorArgb
+            }
+            canvas.drawCircle(radius, radius, radius, bgPaint)
+
+            val rimStroke = (sizePx * 0.032f).coerceAtLeast(1f)
+            val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = rimStroke
+                color = Color.argb(56, 255, 255, 255)
+            }
+            canvas.drawCircle(radius, radius, radius - rimStroke / 2f, rimPaint)
+
+            val inset = (sizePx * 0.22f).roundToInt()
+            DrawableCompat.setTint(drawable, Color.WHITE)
+            drawable.setBounds(inset, inset, sizePx - inset, sizePx - inset)
+            drawable.draw(canvas)
+            bitmap
+        }.getOrNull() ?: return null
+
+        tintedTimerBitmapCache[key] = rendered
+        return rendered
     }
 
     /**
