@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.martin.fitness.widget.MartinWidgetUpdater
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
@@ -50,12 +51,14 @@ class ThemePreferences(private val context: Context) {
         context.themeDataStore.edit { prefs ->
             prefs[Keys.DARK_MODE] = darkMode.name
         }
+        MartinWidgetUpdater.refresh(context)
     }
 
     suspend fun setAmoledBlack(enabled: Boolean) {
         context.themeDataStore.edit { prefs ->
             prefs[Keys.AMOLED_BLACK] = enabled
         }
+        MartinWidgetUpdater.refresh(context)
     }
 
     suspend fun setKeepScreenAwake(enabled: Boolean) {
@@ -70,6 +73,7 @@ class ThemePreferences(private val context: Context) {
             prefs[Keys.AMOLED_BLACK] = settings.amoledBlack
             prefs[Keys.KEEP_SCREEN_AWAKE] = settings.keepScreenAwake
         }
+        MartinWidgetUpdater.refresh(context)
     }
 
     companion object {

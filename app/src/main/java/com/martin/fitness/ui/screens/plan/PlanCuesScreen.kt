@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -106,7 +107,9 @@ fun PlanCuesScreen(
     ) { scaffoldPadding, largeTitle ->
         LazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .imePadding(),
             contentPadding = scaffoldPadding,
             verticalArrangement = Arrangement.spacedBy(style.sectionSpacing)
         ) {
@@ -195,7 +198,7 @@ fun PlanCuesScreen(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         IrisChip(
-                            text = "All (${state.exercises.sumOf { it.setsCount }})",
+                            text = "All (${state.exercises.size})",
                             selected = selectedDayFilter == 0,
                             onClick = { selectedDayFilter = 0 }
                         )
@@ -451,7 +454,7 @@ private fun ExerciseCueCard(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "${if (exercise.isTopSetAnchor) "★ " else ""}${exercise.name}",
+                    text = "${if (exercise.isTopSetAnchor) "★ " else ""}${TrainingCalculators.cleanExerciseDisplayName(exercise.name)}",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface
@@ -529,7 +532,7 @@ private fun EditSwapExerciseDialog(
     onSave: (ExercisePlanEntity) -> Unit
 ) {
     if (exercise == null) return
-    var name by remember(exercise.id) { mutableStateOf(exercise.name) }
+    var name by remember(exercise.id) { mutableStateOf(TrainingCalculators.cleanExerciseDisplayName(exercise.name)) }
     var setsText by remember(exercise.id) { mutableStateOf(exercise.setsCount.toString()) }
     var repRange by remember(exercise.id) { mutableStateOf(exercise.repRangeLabel) }
     var restText by remember(exercise.id) { mutableStateOf(exercise.restSeconds.toString()) }
@@ -549,7 +552,7 @@ private fun EditSwapExerciseDialog(
             val rest = (restText.toIntOrNull() ?: exercise.restSeconds).coerceIn(0, 600)
             onSave(
                 exercise.copy(
-                    name = name.trim().ifEmpty { exercise.name },
+                    name = name.trim().ifEmpty { TrainingCalculators.cleanExerciseDisplayName(exercise.name) },
                     setsCount = sets,
                     repRangeLabel = repRange.trim().ifEmpty { exercise.repRangeLabel },
                     restSeconds = rest,

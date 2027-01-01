@@ -8,6 +8,8 @@ import com.martin.fitness.domain.CsvExporter
 import com.martin.fitness.domain.CsvSetExportRow
 import com.martin.fitness.domain.DefaultProgramSeed
 import com.martin.fitness.ui.theme.ThemePreferences
+import com.martin.fitness.widget.MartinWidgetUpdater
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -17,55 +19,75 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
+data class ExportedBackupJson(
+    val json: String,
+    val setLogsCount: Int,
+    val cardioLogsCount: Int,
+    val exercisesCount: Int
+)
+
 class BackupManager(
     private val context: Context,
     private val database: MartinDatabase,
     private val themePreferences: ThemePreferences
 ) {
-    private val json = Json {
-        prettyPrint = true
-        ignoreUnknownKeys = true
-        encodeDefaults = true
-    }
+
+    suspend fun exportToJsonString(prettyPrint: Boolean = true): Result<ExportedBackupJson> =
+        withContext(Dispatchers.IO) {
+            try {
+                // Capture all 11 Room tables inside a single transaction so background WorkManager
+                // exports never produce a torn cross-table snapshot.
+                val snapshot = database.withTransaction {
+                    MartinBackupSnapshot(
+                        schemaVersion = CURRENT_SCHEMA_VERSION,
+                        exportedAtMillis = System.currentTimeMillis(),
+                        themeSettings = themePreferences.themeSettingsFlow.first(),
+                        mesocycles = database.mesocycleDao().getAll(),
+                        exercisePlans = database.exercisePlanDao().getAll(),
+                        workoutSetLogs = database.workoutSetLogDao().getAll(),
+                        cardioPlyoLogs = database.cardioPlyoLogDao().getAll(),
+                        bodyRecoveryLogs = database.bodyRecoveryLogDao().getAll(),
+                        postLegFlushLogs = database.postLegFlushLogDao().getAll(),
+                        sessionExerciseSwaps = database.sessionExerciseSwapDao().getAll(),
+                        workoutSessions = database.workoutSessionDao().getAll(),
+                        bodyweightLogs = database.bodyweightLogDao().getAll(),
+                        supplementItems = database.supplementItemDao().getAll(),
+                        supplementLogs = database.supplementLogDao().getAll()
+                    )
+                }
+                val codec = if (prettyPrint) prettyBackupJson else compactBackupJson
+                val encoded = codec.encodeToString(snapshot)
+                Result.success(
+                    ExportedBackupJson(
+                        json = encoded,
+                        setLogsCount = snapshot.workoutSetLogs.size,
+                        cardioLogsCount = snapshot.cardioPlyoLogs.size,
+                        exercisesCount = snapshot.exercisePlans.size
+                    )
+                )
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (t: Throwable) {
+                Result.failure(t)
+            }
+        }
 
     suspend fun exportToUri(uri: Uri): Result<String> = withContext(Dispatchers.IO) {
-        runCatching {
-            val snapshot = MartinBackupSnapshot(
-                schemaVersion = 5,
-                exportedAtMillis = System.currentTimeMillis(),
-                themeSettings = themePreferences.themeSettingsFlow.first(),
-                mesocycles = database.mesocycleDao().getAll(),
-                exercisePlans = database.exercisePlanDao().getAll(),
-                workoutSetLogs = database.workoutSetLogDao().getAll(),
-                cardioPlyoLogs = database.cardioPlyoLogDao().getAll(),
-                bodyRecoveryLogs = database.bodyRecoveryLogDao().getAll(),
-                postLegFlushLogs = database.postLegFlushLogDao().getAll(),
-                sessionExerciseSwaps = database.sessionExerciseSwapDao().getAll(),
-                workoutSessions = database.workoutSessionDao().getAll(),
-                bodyweightLogs = database.bodyweightLogDao().getAll(),
-                supplementItems = database.supplementItemDao().getAll(),
-                supplementLogs = database.supplementLogDao().getAll()
-            )
-            val encoded = json.encodeToString(snapshot)
+        exportToJsonString().mapCatching { payload ->
             context.contentResolver.openOutputStream(uri)?.use { stream ->
-                stream.write(encoded.toByteArray(Charsets.UTF_8))
+                stream.write(payload.json.toByteArray(Charsets.UTF_8))
                 stream.flush()
             } ?: error("Unable to open destination file")
-            "Exported ${snapshot.workoutSetLogs.size} sets & ${snapshot.cardioPlyoLogs.size} cardio/plyo entries."
+            "Exported ${payload.setLogsCount} sets & ${payload.cardioLogsCount} cardio/plyo entries."
         }
     }
 
-    suspend fun importFromUri(uri: Uri): Result<String> = withContext(Dispatchers.IO) {
-        runCatching {
-            val raw = context.contentResolver.openInputStream(uri)?.use { stream ->
-                stream.bufferedReader(Charsets.UTF_8).readText()
-            } ?: error("Unable to read selected backup file")
-
-            val snapshot = json.decodeFromString<MartinBackupSnapshot>(raw)
-            require(snapshot.mesocycles.isNotEmpty() && snapshot.exercisePlans.isNotEmpty()) {
-                "Backup file is missing mesocycle or program plan data."
-            }
-
+    /**
+     * Validates the entire JSON payload strictly in memory BEFORE modifying Room or DataStore,
+     * then executes the existing atomic Room v7 restore transaction and refreshes Glance widgets.
+     */
+    suspend fun importFromJsonString(rawJson: String): Result<String> = withContext(Dispatchers.IO) {
+        validateBackupJson(rawJson).mapCatching { snapshot ->
             database.withTransaction {
                 database.supplementLogDao().deleteAll()
                 database.supplementItemDao().deleteAll()
@@ -96,9 +118,21 @@ class BackupManager(
                 }
             }
 
+            // applySettings() already triggers MartinWidgetUpdater.refresh(context)
             themePreferences.applySettings(snapshot.themeSettings)
-            "Imported ${snapshot.workoutSetLogs.size} sets & ${snapshot.exercisePlans.size} exercises."
+            "Restored ${snapshot.workoutSetLogs.size} sets & ${snapshot.exercisePlans.size} exercises."
         }
+    }
+
+    suspend fun importFromUri(uri: Uri): Result<String> = withContext(Dispatchers.IO) {
+        runCatching {
+            context.contentResolver.openInputStream(uri)?.use { stream ->
+                stream.bufferedReader(Charsets.UTF_8).readText()
+            } ?: error("Unable to read selected backup file")
+        }.fold(
+            onSuccess = { raw -> importFromJsonString(raw) },
+            onFailure = { err -> Result.failure(err) }
+        )
     }
 
     suspend fun exportCsvToUri(uri: Uri): Result<String> = withContext(Dispatchers.IO) {
@@ -157,6 +191,41 @@ class BackupManager(
                 stream.flush()
             } ?: error("Unable to open CSV destination file")
             "Exported ${rows.size} logged set(s) to CSV."
+        }
+    }
+
+    companion object {
+        const val CURRENT_SCHEMA_VERSION = 5
+
+        private val prettyBackupJson = Json {
+            prettyPrint = true
+            ignoreUnknownKeys = true
+            encodeDefaults = true
+        }
+
+        private val compactBackupJson = Json {
+            prettyPrint = false
+            ignoreUnknownKeys = true
+            encodeDefaults = true
+        }
+
+        /**
+         * Pure validation helper ensuring malformed, unsupported-future-version, or incomplete JSON
+         * payloads are rejected cleanly in memory before any database write or clear occurs.
+         */
+        fun validateBackupJson(rawJson: String): Result<MartinBackupSnapshot> = runCatching {
+            require(rawJson.isNotBlank()) { "Backup file is empty." }
+            val snapshot = compactBackupJson.decodeFromString<MartinBackupSnapshot>(rawJson)
+            require(snapshot.schemaVersion in 1..CURRENT_SCHEMA_VERSION) {
+                "Unsupported backup version (${snapshot.schemaVersion}). Update Heracles before restoring."
+            }
+            require(snapshot.mesocycles.isNotEmpty() && snapshot.exercisePlans.isNotEmpty()) {
+                "Backup file is missing mesocycle or program plan data."
+            }
+            require(snapshot.mesocycles.any { it.isActive }) {
+                "Backup file has no active mesocycle."
+            }
+            snapshot
         }
     }
 }

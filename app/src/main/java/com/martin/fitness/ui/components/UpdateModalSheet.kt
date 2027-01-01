@@ -313,7 +313,7 @@ fun UpdateAvailableSheet(
                         )
                     }
                     Text(
-                        text = "Enable install permission for Martin 2.0 in Settings, then return here to continue.",
+                        text = "Enable install permission for Heracles in Settings, then return here to continue.",
                         style = MaterialTheme.typography.bodySmall,
                         color = semantics.topSetAmberOnContainer
                     )

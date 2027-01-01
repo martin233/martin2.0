@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Explicit Light Palette -->
+    <color name="widget_outer_bg_light">#EBFFFFFF</color>
+    <color name="widget_outer_stroke_light">#14000000</color>
+    <color name="widget_row_active_bg_light">#F3F4F6</color>
+    <color name="widget_row_done_bg_light">#F8F9FA</color>
+    <color name="widget_segment_track_bg_light">#EAECEF</color>
+    <color name="widget_segment_track_stroke_light">#12000000</color>
+    <color name="widget_pill_neutral_bg_light">#EEF0F4</color>
+    <color name="widget_pill_neutral_stroke_light">#10000000</color>
+    <color name="widget_pill_done_bg_light">#E5F6EC</color>
+    <color name="widget_pill_done_stroke_light">#2916A34A</color>
+    <color name="widget_check_unchecked_stroke_light">#C4CAD4</color>
+    <color name="widget_check_taken_bg_light">#E5F6EC</color>
+
+    <!-- Explicit Dark / AMOLED Palette -->
+    <color name="widget_outer_bg_dark">#E0101216</color>
+    <color name="widget_outer_bg_amoled">#EB0A0B0E</color>
+    <color name="widget_outer_stroke_dark">#1EFFFFFF</color>
+    <color name="widget_row_active_bg_dark">#1C1F26</color>
+    <color name="widget_row_done_bg_dark">#12141A</color>
+    <color name="widget_segment_track_bg_dark">#1B1E25</color>
+    <color name="widget_segment_track_stroke_dark">#1AFFFFFF</color>
+    <color name="widget_pill_neutral_bg_dark">#1C1F26</color>
+    <color name="widget_pill_neutral_stroke_dark">#14FFFFFF</color>
+    <color name="widget_pill_done_bg_dark">#1A3A2A</color>
+    <color name="widget_pill_done_stroke_dark">#2E34D399</color>
+    <color name="widget_check_unchecked_stroke_dark">#383E4A</color>
+    <color name="widget_check_taken_bg_dark">#1A3A2A</color>
+
+    <!-- Shared Brand Accent -->
+    <color name="widget_segment_active_bg">#1A8CFF</color>
+
+    <!-- System-Adaptive Palette (Day defaults; overridden in values-night/) -->
+    <color name="widget_outer_bg_system">@color/widget_outer_bg_light</color>
+    <color name="widget_outer_bg_system_amoled">@color/widget_outer_bg_light</color>
+    <color name="widget_outer_stroke_system">@color/widget_outer_stroke_light</color>
+    <color name="widget_row_active_bg_system">@color/widget_row_active_bg_light</color>
+    <color name="widget_row_done_bg_system">@color/widget_row_done_bg_light</color>
+    <color name="widget_segment_track_bg_system">@color/widget_segment_track_bg_light</color>
+    <color name="widget_segment_track_stroke_system">@color/widget_segment_track_stroke_light</color>
+    <color name="widget_pill_neutral_bg_system">@color/widget_pill_neutral_bg_light</color>
+    <color name="widget_pill_neutral_stroke_system">@color/widget_pill_neutral_stroke_light</color>
+    <color name="widget_pill_done_bg_system">@color/widget_pill_done_bg_light</color>
+    <color name="widget_pill_done_stroke_system">@color/widget_pill_done_stroke_light</color>
+    <color name="widget_check_unchecked_stroke_system">@color/widget_check_unchecked_stroke_light</color>
+    <color name="widget_check_taken_bg_system">@color/widget_check_taken_bg_light</color>
+</resources>

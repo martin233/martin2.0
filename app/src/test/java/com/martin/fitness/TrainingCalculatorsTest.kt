@@ -143,7 +143,17 @@ class TrainingCalculatorsTest {
         assertEquals(2.5, TrainingCalculators.stepWeight(null, 2.5), 0.001)
         assertEquals(82.5, TrainingCalculators.stepWeight(80.0, 2.5), 0.001)
         assertEquals(77.5, TrainingCalculators.stepWeight(80.0, -2.5), 0.001)
+        assertEquals(11.25, TrainingCalculators.stepWeight(10.0, 1.25), 0.001)
         assertEquals(0.0, TrainingCalculators.stepWeight(1.0, -2.5), 0.001)
+
+        assertEquals("1.25", TrainingCalculators.formatWeight(1.25))
+        assertEquals("11.25", TrainingCalculators.formatWeight(11.25))
+        assertEquals("2.5", TrainingCalculators.formatWeight(2.5))
+        assertEquals("5", TrainingCalculators.formatWeight(5.0))
+        assertEquals(
+            "Smith Machine RDL",
+            TrainingCalculators.cleanExerciseDisplayName("Smith Machine RDL (Alt: DB RDL)")
+        )
 
         assertEquals(1, TrainingCalculators.stepReps(null, 1))
         assertEquals(9, TrainingCalculators.stepReps(8, 1))

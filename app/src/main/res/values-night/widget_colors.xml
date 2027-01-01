@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- System-Adaptive Palette (Night overrides) -->
+    <color name="widget_outer_bg_system">@color/widget_outer_bg_dark</color>
+    <color name="widget_outer_bg_system_amoled">@color/widget_outer_bg_amoled</color>
+    <color name="widget_outer_stroke_system">@color/widget_outer_stroke_dark</color>
+    <color name="widget_row_active_bg_system">@color/widget_row_active_bg_dark</color>
+    <color name="widget_row_done_bg_system">@color/widget_row_done_bg_dark</color>
+    <color name="widget_segment_track_bg_system">@color/widget_segment_track_bg_dark</color>
+    <color name="widget_segment_track_stroke_system">@color/widget_segment_track_stroke_dark</color>
+    <color name="widget_pill_neutral_bg_system">@color/widget_pill_neutral_bg_dark</color>
+    <color name="widget_pill_neutral_stroke_system">@color/widget_pill_neutral_stroke_dark</color>
+    <color name="widget_pill_done_bg_system">@color/widget_pill_done_bg_dark</color>
+    <color name="widget_pill_done_stroke_system">@color/widget_pill_done_stroke_dark</color>
+    <color name="widget_check_unchecked_stroke_system">@color/widget_check_unchecked_stroke_dark</color>
+    <color name="widget_check_taken_bg_system">@color/widget_check_taken_bg_dark</color>
+</resources>

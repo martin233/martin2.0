@@ -1,7 +1,24 @@
 # Changelog
 
-All notable changes to **Martin 2.0** (`com.martin.fitness`) are documented in this file.
+All notable changes to **Heracles** (formerly **Martin 2.0**, `com.martin.fitness`) are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [2.0.0] - 2027-01-02 — Heracles
+
+### Major Rebrand & Cloud / System Upgrades (Zero Room Schema Changes — Room `v7`)
+- **Heracles Rebrand, Adaptive Launcher Icon & Synced Splash Screen (`strings.xml`, `themes.xml`, `mipmap-*`, `ic_launcher_monochrome.xml`):**
+  - Rebranded **Martin 2.0 → Heracles** across launcher label, Settings, notifications, updater dialogs, and backup filenames (`heracles_backup_*`, `heracles_sets_*`) while preserving `com.martin.fitness`, Room `v7`, DataStore keys, notification channels, and legacy `martin_*` JSON backup import compatibility for a seamless in-place upgrade.
+  - Shipped a full-bleed matte dark-graphite & electric-blue Heracles bust adaptive icon (`ic_launcher`, `ic_launcher_round`, Android 13+ monochrome layer) framed cleanly inside the 66dp safe zone with a matching `#16191E` Android 12+ splash background.
+- **Private Google Drive `appDataFolder` Backup & Restore (`data/backup/drive/`, `BackupManager`, `SettingsScreen`, `SettingsViewModel`):**
+  - Added optional Google Drive cloud backup via Play Services `AuthorizationClient` (`https://www.googleapis.com/auth/drive.appdata`, zero OAuth tokens persisted) and a lightweight OkHttp Drive REST v3 client.
+  - Supports 1-tap **Back Up Now**, automatic retention pruning beyond the newest 7 snapshots, a ColorOS 17 **Restore** snapshot picker sheet with pre-import transactional JSON validation, **Auto-Backup on Wi-Fi** (daily `WorkManager` job when on unmetered network and battery not low), clean **Disconnect** (`revokeAccess`), and a clean two-row connected header so email and timestamps never wrap awkwardly.
+- **ColorOS 17 Translucent Glass Multi-Widget (`MartinGlanceWidget`, `WidgetSnapshotBuilder`, `widget_bg_*.xml`):**
+  - Upgraded the home-screen Jetpack Glance (`1.1.1`) widget into a translucent ColorOS 17 glass Segmented-Tab multi-widget (**Workout | Supps**) with per-instance tab state, XML hairline borders across Light/Dark/AMOLED, responsive `2×2` / `4×2` / `4×3+` layouts, untaken-first interactive supplement check-offs, unique exercise Focused-Mode deep links, and debounced live refresh hooks.
+- **Android 16/17 & ColorOS 17 Fluid Cloud Live Pill Overhaul (`LiveNotificationTemplateBuilder`, `LivePillActionReceiver`, `RestTimerService`, `LiveNotificationContentCalculator`):**
+  - Extracted a tiered notification template builder with promotable redacted `setPublicVersion(...)` lockscreen privacy, replaced trampoline service actions with an internal background-safe `LivePillActionReceiver`, streamlined Active Workout actions to `[Start Rest, Open]`, replaced 1s foreground polling with 5s coarse `ProgressStyle` sync alongside native chronometer ticking, and added 250ms-delayed `FLAG_PROMOTED_ONGOING` telemetry in `Test Live Pill (15s)`.
+- **RepDB Free, Iris Smart Swap, Focused Mode & Pre-Release Polish (`TrainingCalculators`, `FocusedExerciseOverlay`, `ExerciseDetailSheet`, `SmartSwapSheet`, `PlanCuesScreen`, `TodayScreen`):**
+  - Centralized `TrainingCalculators.cleanExerciseDisplayName()` across every screen, sheet, notification, and widget (eliminating raw `(Alt: DB RDL)` leaks), removed the redundant legacy swap section from `ExerciseToolsBottomSheet`, fixed fractional `1.25 kg` stepper formatting (`±1.25` instead of `±1.3`), restored the `Full History` drag handle, fixed the `Plan & Schedule` `All (35)` exercise count, and ensured `imePadding()` + Light/Dark/AMOLED contrast parity across all input sheets and RepDB `start ↔ peak` previews.
+- Added `GoogleDriveBackupTest`, `WidgetSnapshotBuilderTest`, and `ReleaseSafetyEdgeCaseTest` (`119` unit tests total), and bumped version metadata to `versionCode = 39` and `versionName = "2.0.0"`.
 
 ## [1.11.1] - 2027-01-01
 

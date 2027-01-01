@@ -46,7 +46,9 @@ fun MartinApp(
     pendingFinishReview: PendingFinishReviewRequest? = null,
     pendingOpenSupplements: Boolean = false,
     pendingOpenToday: Boolean = false,
+    pendingOpenCardio: Boolean = false,
     pendingOpenFocusedWorkout: Boolean = false,
+    pendingFocusExerciseId: Long? = null,
     updateDownloadState: DownloadState,
     timerState: RestTimerState,
     onSelectDayFromPlan: (Int) -> Unit,
@@ -54,7 +56,9 @@ fun MartinApp(
     onConsumePendingFinishReview: () -> Unit = {},
     onConsumePendingOpenSupplements: () -> Unit = {},
     onConsumePendingOpenToday: () -> Unit = {},
+    onConsumePendingOpenCardio: () -> Unit = {},
     onConsumePendingOpenFocusedWorkout: () -> Unit = {},
+    onConsumePendingFocusExerciseId: () -> Unit = {},
     onAdjustTimer: (Int) -> Unit,
     onToggleTimerPause: () -> Unit,
     onDismissTimer: () -> Unit,
@@ -78,6 +82,9 @@ fun MartinApp(
     var isFocusedExerciseOpen by remember { mutableStateOf(false) }
 
     val navigateToTab: (MainTab) -> Unit = { tab ->
+        if (currentRoute == ROUTE_SETTINGS || currentRoute == ROUTE_SUPPLEMENTS) {
+            navController.popBackStack()
+        }
         navController.navigate(tab.route) {
             popUpTo(navController.graph.findStartDestination().id) {
                 saveState = true
@@ -124,6 +131,13 @@ fun MartinApp(
         }
     }
 
+    LaunchedEffect(pendingOpenCardio) {
+        if (pendingOpenCardio) {
+            navigateToTab(MainTab.CARDIO_PLYO)
+            onConsumePendingOpenCardio()
+        }
+    }
+
     val tabChrome = IrisTabChrome(
         activeWeek = activeWeek,
         currentTab = currentTab,
@@ -152,8 +166,10 @@ fun MartinApp(
                     keepScreenAwake = themeSettings.keepScreenAwake,
                     pendingFinishReview = pendingFinishReview,
                     pendingOpenFocusedWorkout = pendingOpenFocusedWorkout,
+                    pendingFocusExerciseId = pendingFocusExerciseId,
                     onConsumePendingFinishReview = onConsumePendingFinishReview,
                     onConsumePendingOpenFocusedWorkout = onConsumePendingOpenFocusedWorkout,
+                    onConsumePendingFocusExerciseId = onConsumePendingFocusExerciseId,
                     onFocusedModeChange = { isFocusedExerciseOpen = it },
                     onResetDayToToday = onResetDayToToday,
                     onSelectDay = selectDayAndOpenToday,

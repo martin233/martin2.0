@@ -63,6 +63,9 @@
 -keep class com.martin.fitness.**_MembersInjector { *; }
 
 # ------------------------------------------------------------------------------
-# Jetpack Glance Home-Screen Widget
+# Jetpack Glance Home-Screen Widget & ActionCallbacks (reflection-instantiated)
 # ------------------------------------------------------------------------------
 -keep class com.martin.fitness.widget.** { *; }
+-keep class * implements androidx.glance.appwidget.action.ActionCallback {
+    public <init>();
+}

@@ -466,7 +466,7 @@ class AppUpdater(
             instanceFollowRedirects = true
             setRequestProperty("Accept", "application/vnd.github+json")
             setRequestProperty("X-GitHub-Api-Version", GITHUB_API_VERSION)
-            setRequestProperty("User-Agent", "Martin2.0-Android/$currentVersionName")
+            setRequestProperty("User-Agent", "Heracles-Android/$currentVersionName")
             if (token.isNotEmpty()) {
                 setRequestProperty("Authorization", "Bearer $token")
             }
@@ -505,7 +505,7 @@ class AppUpdater(
                 connectTimeout = 15_000
                 readTimeout = 30_000
                 instanceFollowRedirects = false
-                setRequestProperty("User-Agent", "Martin2.0-Android/$currentVersionName")
+                setRequestProperty("User-Agent", "Heracles-Android/$currentVersionName")
                 if (sameHostAsInitial && token.isNotEmpty()) {
                     setRequestProperty("Accept", "application/octet-stream")
                     setRequestProperty("X-GitHub-Api-Version", GITHUB_API_VERSION)

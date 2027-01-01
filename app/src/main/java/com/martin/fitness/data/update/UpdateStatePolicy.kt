@@ -53,7 +53,7 @@ object UpdateStatePolicy {
             val sharesSigner = installedSignerDigests.any { it in archiveSignerDigests }
             if (!sharesSigner) {
                 return PackageArchiveValidation.Invalid(
-                    "APK signing certificate does not match the installed Martin 2.0 app."
+                    "APK signing certificate does not match the installed Heracles app."
                 )
             }
         }

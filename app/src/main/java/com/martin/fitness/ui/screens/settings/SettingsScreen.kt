@@ -3,6 +3,7 @@ package com.martin.fitness.ui.screens.settings
 import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -19,6 +20,8 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -27,6 +30,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -36,6 +40,11 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Brightness2
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.CloudDone
+import androidx.compose.material.icons.rounded.CloudDownload
+import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.CloudSync
+import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.ExpandMore
@@ -93,9 +102,11 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.martin.fitness.BuildConfig
+import com.martin.fitness.data.backup.drive.DriveFileMetadata
 import com.martin.fitness.data.update.ApkInstaller
 import com.martin.fitness.data.update.DownloadState
 import com.martin.fitness.domain.UnfinishedWorkoutReminderCalculator
+import com.martin.fitness.ui.components.AdaptiveBottomSheet
 import com.martin.fitness.ui.components.AdaptiveDialog
 import com.martin.fitness.ui.components.AdaptiveSegmentedTabs
 import com.martin.fitness.ui.components.AdaptiveSwitch
@@ -116,7 +127,11 @@ import dev.irisui.navigation.IrisBackButton
 import dev.irisui.navigation.IrisLargeTitleScaffold
 import dev.irisui.navigation.IrisTopBarDefaults
 import dev.irisui.navigation.titleScrollOffset
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 @Composable
 fun SettingsScreen(
@@ -124,6 +139,7 @@ fun SettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val driveState by viewModel.driveUiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val isDark = LocalIsDarkTheme.current
@@ -173,11 +189,37 @@ fun SettingsScreen(
     if (confirmAction != null) {
         lastConfirmAction = confirmAction
     }
+    var pendingRestoreSnapshot by remember { mutableStateOf<DriveFileMetadata?>(null) }
+    var lastRestoreSnapshot by remember { mutableStateOf<DriveFileMetadata?>(null) }
+    if (pendingRestoreSnapshot != null) {
+        lastRestoreSnapshot = pendingRestoreSnapshot
+    }
+
+    val driveConsentLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        viewModel.onDriveConsentResult(result.resultCode, result.data)
+    }
+
+    LaunchedEffect(driveState.pendingConsentIntent) {
+        val pending = driveState.pendingConsentIntent ?: return@LaunchedEffect
+        viewModel.consumePendingDriveConsentIntent()
+        runCatching {
+            val request = IntentSenderRequest.Builder(pending.intentSender).build()
+            driveConsentLauncher.launch(request)
+        }.onFailure {
+            viewModel.onDriveConsentResult(android.app.Activity.RESULT_CANCELED, null)
+        }
+    }
 
     var tokenExpanded by remember { mutableStateOf(false) }
     var tokenInput by remember { mutableStateOf(state.githubToken) }
     var showToken by remember { mutableStateOf(false) }
     var isTokenFocused by remember { mutableStateOf(false) }
+
+    LaunchedEffect(state.testPillFeedback, state.isLivePillActive) {
+        permissionSnapshot = LiveNotificationPermissionHelper.inspect(context)
+    }
 
     LaunchedEffect(state.githubToken) {
         if (tokenInput != state.githubToken) {
@@ -206,7 +248,9 @@ fun SettingsScreen(
     val settingsListContent: @Composable (PaddingValues, (@Composable () -> Unit)?) -> Unit = { padding, largeTitle ->
         LazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .imePadding(),
             contentPadding = padding,
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
@@ -274,25 +318,25 @@ fun SettingsScreen(
 
                         SettingsGroupDivider()
 
-                        // Row 2: Live Pill & Lockscreen Promotion Status
+                        // Row 2: Live Pill & Lockscreen Promotion Status (single-line concise subtitle)
                         val (promoBadge, promoBg, promoFg, promoSubtitle) = when (permissionSnapshot.promotionStatus) {
                             LivePromotionSupportStatus.PROMOTED_READY -> QuadPromo(
                                 "Promoted Ready",
                                 semantics.optimalGreenContainer,
                                 semantics.optimalGreenOnContainer,
-                                "Android 16 / ColorOS Live Alerts active"
+                                if (permissionSnapshot.isLivePillActivelyPromoted) "Promoted active" else "System status"
                             )
                             LivePromotionSupportStatus.NEEDS_SYSTEM_TOGGLE -> QuadPromo(
                                 "Enable in Settings",
                                 semantics.topSetAmberContainer,
                                 semantics.topSetAmberOnContainer,
-                                "Allow Live Updates in System Settings for status pill"
+                                "Promotion off"
                             )
                             LivePromotionSupportStatus.STANDARD_PRE_ANDROID_16 -> QuadPromo(
                                 "Standard Ongoing",
                                 fieldBg,
                                 secondaryInk,
-                                "Ongoing chronometer notification (Android < 16)"
+                                "System status"
                             )
                         }
                         SettingsActionRow(
@@ -303,7 +347,7 @@ fun SettingsScreen(
                                 accent
                             },
                             title = "Live Pill",
-                            subtitle = "System status",
+                            subtitle = promoSubtitle,
                             trailingBadgeText = promoBadge,
                             trailingBadgeBg = promoBg,
                             trailingBadgeFg = promoFg,
@@ -498,7 +542,7 @@ fun SettingsScreen(
                             icon = Icons.Rounded.Restore,
                             iconTint = semantics.zone2Cyan,
                             title = "Restore Default 99-Set Split",
-                            subtitle = "Reset exercise templates & cues to Martin 2.0 defaults",
+                            subtitle = "Reset exercise templates & cues to Heracles defaults",
                             showChevron = true,
                             onClick = { confirmAction = "RESTORE_SEED" }
                         )
@@ -519,11 +563,245 @@ fun SettingsScreen(
             }
 
             // =========================================================================
-            // GROUP 4 — BACKUP & EXPORT
+            // GROUP 4 — CLOUD & LOCAL BACKUP
             // =========================================================================
+            item(key = "group_google_drive_backup") {
+                val driveSettings = driveState.settings
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    SettingsSectionHeader("Google Drive Backup")
+                    MartinCard(contentPadding = PaddingValues(vertical = 4.dp)) {
+                        if (!driveSettings.driveConnected) {
+                            SettingsActionRow(
+                                icon = Icons.Rounded.CloudUpload,
+                                iconTint = accent,
+                                title = "Connect Google Drive",
+                                subtitle = if (driveState.isBusy) {
+                                    driveState.busyLabel.ifBlank { "Connecting..." }
+                                } else {
+                                    "Private app-folder cloud backups"
+                                },
+                                trailingBadgeText = if (driveState.isBusy) "Working" else "Connect",
+                                trailingBadgeBg = accent.copy(alpha = if (isDark) 0.18f else 0.12f),
+                                trailingBadgeFg = accent,
+                                showChevron = !driveState.isBusy,
+                                onClick = { if (!driveState.isBusy) viewModel.connectGoogleDrive() }
+                            )
+                        } else {
+                            val needsReconnect = driveSettings.needsReconnect
+                            val statusText = when {
+                                driveState.isBusy -> driveState.busyLabel.ifBlank { "Syncing..." }
+                                needsReconnect -> driveSettings.lastCloudBackupStatus.ifBlank { "Reconnect Google Drive" }
+                                driveSettings.lastCloudBackupEpochMs > 0L ->
+                                    "Last backup: ${formatCloudTimestamp(driveSettings.lastCloudBackupEpochMs)}"
+                                else -> "No cloud backups yet"
+                            }
+                            val headerInteractive = needsReconnect && !driveState.isBusy
+                            val accountEmail = driveSettings.driveAccountEmail.trim()
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .then(
+                                        if (headerInteractive) {
+                                            Modifier.colorOsInteractiveSurface(
+                                                shape = RoundedCornerShape(14.dp),
+                                                backgroundColor = Color.Transparent,
+                                                contourStyle = ColorOsContourStyle.NONE,
+                                                motionMode = ColorOsMotionMode.VERTICAL_LIST_SAFE,
+                                                haptic = IrisHaptic.Tap,
+                                                withGlow = true,
+                                                onClick = { viewModel.connectGoogleDrive() }
+                                            )
+                                        } else {
+                                            Modifier
+                                        }
+                                    )
+                                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    SettingsRowIcon(
+                                        icon = if (needsReconnect) Icons.Rounded.CloudOff else Icons.Rounded.CloudDone,
+                                        tint = if (needsReconnect) semantics.topSetAmber else semantics.optimalGreen
+                                    )
+                                    Text(
+                                        text = "Google Drive",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = primaryInk,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    SemanticBadge(
+                                        text = if (needsReconnect) "Action needed" else "Connected",
+                                        containerColor = if (needsReconnect) {
+                                            semantics.topSetAmberContainer
+                                        } else {
+                                            semantics.optimalGreenContainer
+                                        },
+                                        contentColor = if (needsReconnect) {
+                                            semantics.topSetAmberOnContainer
+                                        } else {
+                                            semantics.optimalGreenOnContainer
+                                        }
+                                    )
+                                    if (needsReconnect) {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                            contentDescription = null,
+                                            tint = secondaryInk.copy(alpha = 0.7f),
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                }
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    if (accountEmail.isNotEmpty()) {
+                                        Text(
+                                            text = accountEmail,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = primaryInk.copy(alpha = 0.88f),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    Text(
+                                        text = statusText,
+                                        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                                        color = secondaryInk,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp)
+                                    .padding(top = 4.dp, bottom = 12.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(42.dp)
+                                        .colorOsInteractiveSurface(
+                                            shape = pillShape,
+                                            backgroundColor = if (driveState.isBusy) accent.copy(alpha = 0.45f) else accent,
+                                            contourStyle = ColorOsContourStyle.ACCENT_PRIMARY,
+                                            motionMode = ColorOsMotionMode.VERTICAL_LIST_SAFE,
+                                            haptic = IrisHaptic.Confirm,
+                                            enabled = !driveState.isBusy,
+                                            onClick = viewModel::backUpToGoogleDriveNow
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.CloudUpload,
+                                            contentDescription = null,
+                                            tint = Color.White,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Text(
+                                            text = if (driveState.isBusy && driveState.busyLabel.isNotBlank()) {
+                                                driveState.busyLabel
+                                            } else {
+                                                "Back Up Now"
+                                            },
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = Color.White,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(42.dp)
+                                        .colorOsInteractiveSurface(
+                                            shape = pillShape,
+                                            backgroundColor = fieldBg,
+                                            contourStyle = ColorOsContourStyle.RECESSED_PILL,
+                                            motionMode = ColorOsMotionMode.VERTICAL_LIST_SAFE,
+                                            haptic = IrisHaptic.Selection,
+                                            enabled = !driveState.isBusy,
+                                            onClick = viewModel::openDriveRestoreSheet
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.CloudDownload,
+                                            contentDescription = null,
+                                            tint = primaryInk,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Text(
+                                            text = "Restore",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = primaryInk,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    }
+                                }
+                            }
+
+                            SettingsGroupDivider()
+
+                            SettingsToggleRow(
+                                icon = Icons.Rounded.CloudSync,
+                                iconTint = semantics.zone2Cyan,
+                                title = "Auto-Backup on Wi-Fi",
+                                subtitle = "Daily backup on Wi-Fi when battery isn't low",
+                                checked = driveSettings.autoBackupOnWifiEnabled,
+                                enabled = !driveState.isBusy,
+                                onCheckedChange = viewModel::setAutoBackupOnWifi
+                            )
+
+                            SettingsGroupDivider()
+
+                            SettingsActionRow(
+                                icon = Icons.Rounded.CloudOff,
+                                iconTint = semantics.sprintRose,
+                                title = "Disconnect Google Drive",
+                                titleColor = semantics.sprintRose,
+                                subtitle = "Revokes app access · keeps existing cloud files",
+                                showChevron = false,
+                                enabled = !driveState.isBusy,
+                                onClick = {
+                                    if (!driveState.isBusy) {
+                                        confirmAction = "DISCONNECT_DRIVE"
+                                    }
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+
             item(key = "group_backup") {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    SettingsSectionHeader("Backup & Export")
+                    SettingsSectionHeader("Local Backup & Export")
                     MartinCard(contentPadding = PaddingValues(vertical = 4.dp)) {
                         SettingsActionRow(
                             icon = Icons.Rounded.Upload,
@@ -531,7 +809,7 @@ fun SettingsScreen(
                             title = "Export JSON Backup",
                             subtitle = "Save full offline backup of all mesocycles & settings",
                             showChevron = true,
-                            onClick = { exportLauncher.launch("martin_2_0_backup.json") }
+                            onClick = { exportLauncher.launch("heracles_backup.json") }
                         )
 
                         SettingsGroupDivider()
@@ -540,7 +818,7 @@ fun SettingsScreen(
                             icon = Icons.Rounded.Download,
                             iconTint = semantics.optimalGreen,
                             title = "Import JSON Backup",
-                            subtitle = "Restore from a previous Martin 2.0 backup file",
+                            subtitle = "Restore from a previous Heracles backup file",
                             showChevron = true,
                             onClick = { importLauncher.launch(arrayOf("application/json", "text/plain")) }
                         )
@@ -555,7 +833,7 @@ fun SettingsScreen(
                             showChevron = true,
                             onClick = {
                                 val today = LocalDate.now().toString()
-                                exportCsvLauncher.launch("martin2-logs-$today.csv")
+                                exportCsvLauncher.launch("heracles-logs-$today.csv")
                             }
                         )
                     }
@@ -687,7 +965,7 @@ fun SettingsScreen(
                                 icon = Icons.Rounded.Security,
                                 iconTint = semantics.topSetAmber,
                                 title = "Allow \"Install unknown apps\"",
-                                subtitle = "Required once for Martin 2.0 self-updates",
+                                subtitle = "Required once for Heracles self-updates",
                                 trailingBadgeText = "Grant",
                                 trailingBadgeBg = semantics.topSetAmberContainer,
                                 trailingBadgeFg = semantics.topSetAmberOnContainer,
@@ -973,9 +1251,14 @@ fun SettingsScreen(
             "Clears all logged sets, cardio/plyo, and body logs for the active mesocycle and resets to Week 1.",
             { viewModel.resetActiveMesocycle() }
         )
+        "DISCONNECT_DRIVE" -> Triple(
+            "Disconnect Google Drive?",
+            "Revokes Heracles access and stops daily Wi-Fi backups. Existing snapshots in your Drive app folder are kept.",
+            { viewModel.disconnectGoogleDrive() }
+        )
         else -> Triple(
             "Restore Default 99-Set Split?",
-            "Resets all exercise names, sets, and biomechanical cues back to Martin 2.0 defaults.",
+            "Resets all exercise names, sets, and biomechanical cues back to Heracles defaults.",
             { viewModel.restoreDefaultSeedProgram() }
         )
     }
@@ -985,13 +1268,160 @@ fun SettingsScreen(
         onDismissRequest = { confirmAction = null },
         title = confirmTitle,
         message = confirmBody,
-        confirmText = "Confirm",
+        confirmText = if (activeConfirm == "DISCONNECT_DRIVE") "Disconnect" else "Confirm",
         destructive = activeConfirm != "NEW_MESO",
         onConfirm = {
             onConfirmCallback()
             confirmAction = null
         }
     )
+
+    // Hoisted Restore Snapshot Picker Sheet (outside OverlayPortal; IrisBottomSheet already applies navigationBarsPadding)
+    AdaptiveBottomSheet(
+        visible = driveState.showRestoreSheet,
+        onDismissRequest = viewModel::dismissDriveRestoreSheet
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(top = 6.dp, bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = "Restore from Google Drive",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = primaryInk
+                )
+                Text(
+                    text = "Choose a cloud snapshot from your private app folder",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = secondaryInk
+                )
+            }
+
+            if (driveState.snapshots.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(fieldBg)
+                        .padding(16.dp)
+                ) {
+                    Text(
+                        text = "No cloud backups found yet. Tap Back Up Now to upload your first snapshot.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = secondaryInk
+                    )
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 380.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(
+                        items = driveState.snapshots,
+                        key = { it.id }
+                    ) { snapshot ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .colorOsInteractiveSurface(
+                                    shape = RoundedCornerShape(16.dp),
+                                    backgroundColor = fieldBg,
+                                    contourStyle = ColorOsContourStyle.RECESSED_PILL,
+                                    motionMode = ColorOsMotionMode.VERTICAL_LIST_SAFE,
+                                    haptic = IrisHaptic.Selection,
+                                    onClick = {
+                                        viewModel.dismissDriveRestoreSheet()
+                                        pendingRestoreSnapshot = snapshot
+                                    }
+                                )
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            SettingsRowIcon(icon = Icons.Rounded.CloudDownload, tint = accent)
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = formatIsoCloudTimestamp(snapshot.modifiedTime),
+                                    style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum"),
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = primaryInk,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = snapshot.name,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = secondaryInk,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Text(
+                                text = formatFileSizeShort(snapshot.sizeBytes),
+                                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                                fontWeight = FontWeight.SemiBold,
+                                color = secondaryInk,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    val restoreTarget = pendingRestoreSnapshot ?: lastRestoreSnapshot
+    AdaptiveDialog(
+        visible = pendingRestoreSnapshot != null,
+        onDismissRequest = { pendingRestoreSnapshot = null },
+        title = "Restore Cloud Backup?",
+        message = if (restoreTarget != null) {
+            "Replaces local workouts, supplements, and settings with the snapshot from ${formatIsoCloudTimestamp(restoreTarget.modifiedTime)}. Your cloud backups stay safe."
+        } else {
+            "Replaces local data with the selected cloud backup."
+        },
+        confirmText = "Restore",
+        destructive = true,
+        onConfirm = {
+            pendingRestoreSnapshot?.let(viewModel::restoreDriveSnapshot)
+            pendingRestoreSnapshot = null
+        }
+    )
+}
+
+private fun formatCloudTimestamp(epochMs: Long): String {
+    if (epochMs <= 0L) return "Never"
+    val zoned = Instant.ofEpochMilli(epochMs).atZone(ZoneId.systemDefault())
+    val today = LocalDate.now()
+    return if (zoned.toLocalDate() == today) {
+        "Today, ${zoned.format(DateTimeFormatter.ofPattern("HH:mm", Locale.getDefault()))}"
+    } else {
+        zoned.format(DateTimeFormatter.ofPattern("MMM d, HH:mm", Locale.getDefault()))
+    }
+}
+
+private fun formatIsoCloudTimestamp(iso: String): String {
+    val parsed = runCatching { Instant.parse(iso) }.getOrNull() ?: return iso.ifBlank { "Cloud Snapshot" }
+    val zoned = parsed.atZone(ZoneId.systemDefault())
+    return zoned.format(DateTimeFormatter.ofPattern("MMM d, yyyy · HH:mm", Locale.getDefault()))
+}
+
+private fun formatFileSizeShort(bytes: Long): String = when {
+    bytes <= 0L -> "—"
+    bytes < 1024L -> "$bytes B"
+    bytes < 1024L * 1024L -> String.format(Locale.US, "%.1f KB", bytes / 1024.0)
+    else -> String.format(Locale.US, "%.2f MB", bytes / (1024.0 * 1024.0))
 }
 
 @Composable
@@ -1141,7 +1571,8 @@ private fun SettingsToggleRow(
     title: String,
     subtitle: String,
     checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
+    onCheckedChange: (Boolean) -> Unit,
+    enabled: Boolean = true
 ) {
     val primaryInk = IrisTheme.colors.content
     val secondaryInk = IrisTheme.colors.contentSecondary
@@ -1173,7 +1604,8 @@ private fun SettingsToggleRow(
         }
         AdaptiveSwitch(
             checked = checked,
-            onCheckedChange = onCheckedChange
+            onCheckedChange = onCheckedChange,
+            enabled = enabled
         )
     }
 }

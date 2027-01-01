@@ -2058,7 +2058,7 @@ private fun FocusedExerciseActionsSheet(
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    text = target.displayName.ifBlank { exercise.name },
+                    text = TrainingCalculators.cleanExerciseDisplayName(target.displayName.ifBlank { exercise.name }),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     color = colors.content,

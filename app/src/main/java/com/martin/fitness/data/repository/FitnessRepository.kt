@@ -75,8 +75,10 @@ class FitnessRepository(
     private val supplementLogDao = database.supplementLogDao()
 
     suspend fun ensureSeeded() = withContext(Dispatchers.IO) {
+        var didSeed = false
         seedMutex.withLock {
             if (exercisePlanDao.count() == 0) {
+                didSeed = true
                 exercisePlanDao.insertAll(
                     DefaultProgramSeed.exercises.map { seed ->
                         ExercisePlanEntity(
@@ -110,6 +112,7 @@ class FitnessRepository(
 
             val activeMeso = mesocycleDao.getActiveMesocycle()
             val mesoId = if (activeMeso == null) {
+                didSeed = true
                 mesocycleDao.insert(
                     MesocycleEntity(
                         name = "Mesocycle 1 — 7-Week Wave",
@@ -123,6 +126,9 @@ class FitnessRepository(
             }
 
             seedMesocycleSchedules(mesoId)
+        }
+        if (didSeed) {
+            MartinWidgetUpdater.refresh(context)
         }
     }
 
@@ -313,6 +319,7 @@ class FitnessRepository(
         setNumber: Int
     ) = withContext(Dispatchers.IO) {
         workoutSetLogDao.deleteSet(mesocycleId, weekNumber, exerciseId, setNumber)
+        MartinWidgetUpdater.refresh(context)
     }
 
     suspend fun upsertSetLogsBatch(updates: List<SetLogBatchUpdate>) = withContext(Dispatchers.IO) {
@@ -342,6 +349,7 @@ class FitnessRepository(
                 workoutSetLogDao.upsert(updated)
             }
         }
+        MartinWidgetUpdater.refresh(context)
     }
 
     suspend fun swapExerciseWithAlternative(
@@ -368,13 +376,12 @@ class FitnessRepository(
                 swapAlternativesPipe = updatedAlts.joinToString("|")
             )
         )
+        MartinWidgetUpdater.refresh(context)
     }
 
     suspend fun updateCardioPlyoLog(entity: CardioPlyoLogEntity) = withContext(Dispatchers.IO) {
         cardioPlyoLogDao.upsert(entity)
-        if (entity.sessionType == CardioSessionType.ZONE2) {
-            MartinWidgetUpdater.refresh(context)
-        }
+        MartinWidgetUpdater.refresh(context)
     }
 
     suspend fun updateBodyRecoveryLog(entity: BodyRecoveryLogEntity) = withContext(Dispatchers.IO) {
@@ -401,6 +408,7 @@ class FitnessRepository(
 
     suspend fun updateExercisePlan(entity: ExercisePlanEntity) = withContext(Dispatchers.IO) {
         exercisePlanDao.update(entity)
+        MartinWidgetUpdater.refresh(context)
     }
 
     suspend fun updateExerciseWeightStep(
@@ -445,6 +453,7 @@ class FitnessRepository(
                 notes = notes.trim()
             )
         )
+        MartinWidgetUpdater.refresh(context)
     }
 
     suspend fun clearSessionSwap(
@@ -454,6 +463,7 @@ class FitnessRepository(
         exercisePlanId: Long
     ) = withContext(Dispatchers.IO) {
         sessionExerciseSwapDao.deleteForSession(mesocycleId, weekNumber, dayOfWeek, exercisePlanId)
+        MartinWidgetUpdater.refresh(context)
     }
 
     suspend fun markSessionStartedIfNeeded(
@@ -648,6 +658,7 @@ class FitnessRepository(
         seedMutex.withLock {
             if (supplementItemDao.count() == 0) {
                 supplementItemDao.insertAll(DefaultSupplementSeed.starterStack())
+                MartinWidgetUpdater.refresh(context)
                 true
             } else {
                 true
@@ -661,7 +672,9 @@ class FitnessRepository(
         supplementLogDao.observeForDateRange(startDateIso, endDateIso)
 
     suspend fun upsertSupplement(item: SupplementItemEntity): Long = withContext(Dispatchers.IO) {
-        supplementItemDao.upsert(item)
+        val id = supplementItemDao.upsert(item)
+        MartinWidgetUpdater.refresh(context)
+        id
     }
 
     suspend fun deleteSupplement(supplementId: Long) = withContext(Dispatchers.IO) {
@@ -669,6 +682,7 @@ class FitnessRepository(
             supplementLogDao.deleteForSupplement(supplementId)
             supplementItemDao.deleteById(supplementId)
         }
+        MartinWidgetUpdater.refresh(context)
     }
 
     /**
@@ -678,13 +692,17 @@ class FitnessRepository(
     suspend fun toggleSupplementTaken(
         dateIso: String,
         supplementId: Long,
-        nowMs: Long = System.currentTimeMillis()
+        nowMs: Long = System.currentTimeMillis(),
+        refreshWidget: Boolean = true
     ): Boolean = withContext(Dispatchers.IO) {
-        database.withTransaction {
+        val nowTaken = database.withTransaction {
             val existingLog = supplementLogDao.find(dateIso, supplementId)
             val item = supplementItemDao.findById(supplementId)
-            val nowTaken = existingLog == null
-            if (nowTaken) {
+            if (existingLog == null && item == null) {
+                return@withTransaction false
+            }
+            val taken = existingLog == null
+            if (taken) {
                 supplementLogDao.upsert(
                     SupplementLogEntity(
                         dateIso = dateIso,
@@ -698,12 +716,16 @@ class FitnessRepository(
             if (item != null && item.servingsRemaining != null) {
                 val updatedServings = SupplementAdherenceCalculator.adjustServingsOnToggle(
                     currentServings = item.servingsRemaining,
-                    nowTaken = nowTaken
+                    nowTaken = taken
                 )
                 supplementItemDao.upsert(item.copy(servingsRemaining = updatedServings))
             }
-            nowTaken
+            taken
         }
+        if (refreshWidget) {
+            MartinWidgetUpdater.refresh(context)
+        }
+        nowTaken
     }
 
     /**
@@ -713,30 +735,36 @@ class FitnessRepository(
     suspend fun markSupplementsTaken(
         dateIso: String,
         supplementIds: List<Long>,
-        nowMs: Long = System.currentTimeMillis()
+        nowMs: Long = System.currentTimeMillis(),
+        refreshWidget: Boolean = true
     ) = withContext(Dispatchers.IO) {
         if (supplementIds.isEmpty()) return@withContext
         database.withTransaction {
             supplementIds.distinct().forEach { id ->
                 val existing = supplementLogDao.find(dateIso, id)
                 if (existing == null) {
-                    supplementLogDao.upsert(
-                        SupplementLogEntity(
-                            dateIso = dateIso,
-                            supplementId = id,
-                            takenAtEpochMs = nowMs
-                        )
-                    )
                     val item = supplementItemDao.findById(id)
-                    if (item != null && item.servingsRemaining != null) {
-                        val updatedServings = SupplementAdherenceCalculator.adjustServingsOnToggle(
-                            currentServings = item.servingsRemaining,
-                            nowTaken = true
+                    if (item != null) {
+                        supplementLogDao.upsert(
+                            SupplementLogEntity(
+                                dateIso = dateIso,
+                                supplementId = id,
+                                takenAtEpochMs = nowMs
+                            )
                         )
-                        supplementItemDao.upsert(item.copy(servingsRemaining = updatedServings))
+                        if (item.servingsRemaining != null) {
+                            val updatedServings = SupplementAdherenceCalculator.adjustServingsOnToggle(
+                                currentServings = item.servingsRemaining,
+                                nowTaken = true
+                            )
+                            supplementItemDao.upsert(item.copy(servingsRemaining = updatedServings))
+                        }
                     }
                 }
             }
+        }
+        if (refreshWidget) {
+            MartinWidgetUpdater.refresh(context)
         }
     }
 
@@ -783,6 +811,7 @@ class FitnessRepository(
             )
             seedMesocycleSchedules(newId)
         }
+        MartinWidgetUpdater.refresh(context)
     }
 
     suspend fun resetActiveMesocycle(mesocycleId: Long) = withContext(Dispatchers.IO) {
@@ -796,6 +825,7 @@ class FitnessRepository(
             mesocycleDao.updateActiveWeek(mesocycleId, 1)
             seedMesocycleSchedules(mesocycleId)
         }
+        MartinWidgetUpdater.refresh(context)
     }
 
     suspend fun resetProgramToDefaultSeed() = withContext(Dispatchers.IO) {
@@ -827,5 +857,6 @@ class FitnessRepository(
                 }
             )
         }
+        MartinWidgetUpdater.refresh(context)
     }
 }

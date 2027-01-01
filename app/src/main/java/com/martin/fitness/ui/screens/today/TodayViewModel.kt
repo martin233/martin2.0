@@ -290,10 +290,10 @@ class TodayViewModel @Inject constructor(
 
                 val uiExercises = exercises.map { exercise ->
                     val activeSwap = daySwapByExercise[exercise.id]
-                    val cleanedPlannedName = exercise.name
-                        .replace(" (Alt: DB RDL)", "")
-                        .trim()
-                    val displayName = activeSwap?.swappedExerciseName ?: cleanedPlannedName
+                    val cleanedPlannedName = TrainingCalculators.cleanExerciseDisplayName(exercise.name)
+                    val displayName = activeSwap?.swappedExerciseName
+                        ?.let { TrainingCalculators.cleanExerciseDisplayName(it) }
+                        ?: cleanedPlannedName
                     val isSwappedToday = activeSwap != null
                     val weightStepKg = exercise.weightStepKg.takeIf { it > 0.0 } ?: 2.5
 
@@ -703,15 +703,26 @@ class TodayViewModel @Inject constructor(
                     val isLive = session?.startedAtEpochMs != null && session.completedAtEpochMs == null
                     val totalSets = state.exercises.sumOf { it.effectiveSetCount }
                     if (!isLive || totalSets <= 0) {
-                        ActiveWorkoutLiveState(isActive = false)
+                        ActiveWorkoutLiveState(
+                            isActive = false,
+                            dayOfWeek = state.selectedDayOfWeek
+                        )
                     } else {
                         val dayMeta = DefaultProgramSeed.dayMeta(state.selectedDayOfWeek)
                         val completedSets = state.exercises.sumOf { ex -> ex.sets.count { it.isCompleted } }
                         val nextExItem = state.exercises.firstOrNull { !it.isAllCompleted }
+                        val nextSetRow = nextExItem?.sets?.firstOrNull { !it.isCompleted }
                         val nextSetSummary = nextExItem?.let { ex ->
-                            val nextSetNum = ex.sets.firstOrNull { !it.isCompleted }?.setNumber
+                            val nextSetNum = nextSetRow?.setNumber
                             if (nextSetNum != null) "Set $nextSetNum/${ex.effectiveSetCount}" else null
                         }
+                        val nextDefaultRest = nextExItem?.let { ex ->
+                            if (nextSetRow?.setNumber == 2 && ex.exercise.topSetRestSeconds != null) {
+                                ex.exercise.topSetRestSeconds
+                            } else {
+                                ex.exercise.restSeconds
+                            }
+                        }?.takeIf { it > 0 } ?: 90
                         ActiveWorkoutLiveState(
                             isActive = true,
                             dayTitle = "${dayMeta.fullDayName} · ${dayMeta.splitTitle}",
@@ -720,8 +731,10 @@ class TodayViewModel @Inject constructor(
                             startedAtEpochMs = session.startedAtEpochMs!!,
                             completedWorkingSets = completedSets,
                             totalWorkingSets = totalSets,
+                            nextExerciseId = nextExItem?.exercise?.id,
                             nextExerciseName = nextExItem?.displayName,
-                            nextExerciseSetSummary = nextSetSummary
+                            nextExerciseSetSummary = nextSetSummary,
+                            nextExerciseDefaultRestSeconds = nextDefaultRest
                         )
                     }
                 }
@@ -940,7 +953,10 @@ class TodayViewModel @Inject constructor(
                     }
                     restTimerController.start(
                         seconds = restDuration,
-                        exerciseName = targetExItem?.displayName ?: exUi?.displayName ?: exercise.name,
+                        exerciseName = targetExItem?.displayName
+                            ?: exUi?.displayName
+                            ?: TrainingCalculators.cleanExerciseDisplayName(exercise.name),
+                        exerciseId = targetExItem?.exercise?.id ?: exercise.id,
                         nextSetLabel = nextSetPos,
                         nextSetTargetText = nextSetTargetText,
                         dayTitle = "${dayMeta.fullDayName} · ${dayMeta.splitTitle}"

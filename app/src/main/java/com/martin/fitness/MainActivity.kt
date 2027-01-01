@@ -17,10 +17,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.martin.fitness.data.update.AutoUpdateNotificationHelper
 import com.martin.fitness.ui.MainViewModel
 import com.martin.fitness.ui.MartinApp
+import com.martin.fitness.ui.notifications.LiveNotificationTemplateBuilder
 import com.martin.fitness.ui.notifications.UnfinishedWorkoutReminderScheduler
 import com.martin.fitness.ui.supplements.SupplementAlarmScheduler
 import com.martin.fitness.ui.theme.MartinTheme
 import com.martin.fitness.ui.timer.RestTimerController
+import com.martin.fitness.widget.MartinGlanceWidget
+import com.martin.fitness.widget.MartinWidgetUpdater
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
@@ -54,7 +57,9 @@ class MainActivity : ComponentActivity() {
             val pendingFinishReview by mainViewModel.pendingFinishReview.collectAsStateWithLifecycle()
             val pendingOpenSupplements by mainViewModel.pendingOpenSupplements.collectAsStateWithLifecycle()
             val pendingOpenToday by mainViewModel.pendingOpenToday.collectAsStateWithLifecycle()
+            val pendingOpenCardio by mainViewModel.pendingOpenCardio.collectAsStateWithLifecycle()
             val pendingOpenFocusedWorkout by mainViewModel.pendingOpenFocusedWorkout.collectAsStateWithLifecycle()
+            val pendingFocusExerciseId by mainViewModel.pendingFocusExerciseId.collectAsStateWithLifecycle()
             val supplementTopBarDot by mainViewModel.supplementTopBarDot.collectAsStateWithLifecycle()
             val updateDownloadState by mainViewModel.downloadState.collectAsStateWithLifecycle()
             val timerState by mainViewModel.timerState.collectAsStateWithLifecycle()
@@ -68,7 +73,9 @@ class MainActivity : ComponentActivity() {
                     pendingFinishReview = pendingFinishReview,
                     pendingOpenSupplements = pendingOpenSupplements,
                     pendingOpenToday = pendingOpenToday,
+                    pendingOpenCardio = pendingOpenCardio,
                     pendingOpenFocusedWorkout = pendingOpenFocusedWorkout,
+                    pendingFocusExerciseId = pendingFocusExerciseId,
                     updateDownloadState = updateDownloadState,
                     timerState = timerState,
                     onSelectDayFromPlan = mainViewModel::selectDayOverride,
@@ -76,7 +83,9 @@ class MainActivity : ComponentActivity() {
                     onConsumePendingFinishReview = mainViewModel::consumePendingFinishReview,
                     onConsumePendingOpenSupplements = mainViewModel::consumePendingOpenSupplements,
                     onConsumePendingOpenToday = mainViewModel::consumePendingOpenToday,
+                    onConsumePendingOpenCardio = mainViewModel::consumePendingOpenCardio,
                     onConsumePendingOpenFocusedWorkout = mainViewModel::consumePendingOpenFocusedWorkout,
+                    onConsumePendingFocusExerciseId = mainViewModel::consumePendingFocusExerciseId,
                     onAdjustTimer = mainViewModel::adjustTimer,
                     onToggleTimerPause = mainViewModel::toggleTimerPause,
                     onDismissTimer = mainViewModel::dismissTimer,
@@ -110,6 +119,34 @@ class MainActivity : ComponentActivity() {
         if (intent.getBooleanExtra(SupplementAlarmScheduler.EXTRA_START_WORKOUT_FROM_NOTIFICATION, false)) {
             intent.removeExtra(SupplementAlarmScheduler.EXTRA_START_WORKOUT_FROM_NOTIFICATION)
             mainViewModel.handleStartWorkoutFromNotification()
+            return
+        }
+        if (intent.hasExtra(MartinGlanceWidget.EXTRA_FOCUS_EXERCISE_ID)) {
+            val targetExerciseId = intent.getLongExtra(MartinGlanceWidget.EXTRA_FOCUS_EXERCISE_ID, -1L)
+            val targetDay = intent.getIntExtra(LiveNotificationTemplateBuilder.EXTRA_LIVE_PILL_DAY_OF_WEEK, -1)
+                .takeIf { it in 1..7 }
+            intent.removeExtra(MartinGlanceWidget.EXTRA_FOCUS_EXERCISE_ID)
+            intent.removeExtra(LiveNotificationTemplateBuilder.EXTRA_LIVE_PILL_DAY_OF_WEEK)
+            if (targetExerciseId > 0L) {
+                mainViewModel.handleFocusExerciseIntent(targetExerciseId, targetDayOfWeek = targetDay)
+            } else {
+                mainViewModel.handleOpenTodayIntent()
+            }
+            return
+        }
+        if (intent.getBooleanExtra(MartinGlanceWidget.EXTRA_OPEN_CARDIO, false)) {
+            intent.removeExtra(MartinGlanceWidget.EXTRA_OPEN_CARDIO)
+            mainViewModel.handleOpenCardioIntent()
+            return
+        }
+        if (intent.getBooleanExtra(MartinGlanceWidget.EXTRA_OPEN_SUPPLEMENTS, false)) {
+            intent.removeExtra(MartinGlanceWidget.EXTRA_OPEN_SUPPLEMENTS)
+            mainViewModel.handleOpenSupplementsIntent()
+            return
+        }
+        if (intent.getBooleanExtra(MartinGlanceWidget.EXTRA_OPEN_TODAY, false)) {
+            intent.removeExtra(MartinGlanceWidget.EXTRA_OPEN_TODAY)
+            mainViewModel.handleOpenTodayIntent()
             return
         }
         if (intent.getBooleanExtra(SupplementAlarmScheduler.EXTRA_OPEN_TODAY_FROM_NOTIFICATION, false)) {
@@ -150,6 +187,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         restTimerController.syncWithClock()
+        MartinWidgetUpdater.refresh(applicationContext)
     }
 
     private fun requestNotificationPermissionIfNeeded() {

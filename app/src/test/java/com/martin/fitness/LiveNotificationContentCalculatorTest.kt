@@ -187,8 +187,10 @@ class LiveNotificationContentCalculatorTest {
             startedAtEpochMs = 5_000_000L,
             completedWorkingSets = 9,
             totalWorkingSets = 18,
+            nextExerciseId = 301L,
             nextExerciseName = "Hack Squat",
-            nextExerciseSetSummary = "Set 2/3"
+            nextExerciseSetSummary = "Set 2/3",
+            nextExerciseDefaultRestSeconds = 150
         )
 
         val spec = LiveNotificationContentCalculator.compute(
@@ -213,7 +215,9 @@ class LiveNotificationContentCalculatorTest {
         assertNull(spec.shortCriticalText)
         assertEquals(2, spec.weekNumber)
         assertEquals(3, spec.dayOfWeek)
-        assertEquals(listOf(LiveNotificationAction.OPEN, LiveNotificationAction.FINISH), spec.actions)
+        assertEquals(301L, spec.nextExerciseId)
+        assertEquals(150, spec.defaultRestSeconds)
+        assertEquals(listOf(LiveNotificationAction.START_REST, LiveNotificationAction.OPEN), spec.actions)
         assertFalse(spec.colorized)
     }
 
@@ -239,7 +243,7 @@ class LiveNotificationContentCalculatorTest {
         assertNotNull(spec)
         spec!!
         assertEquals("Live · 18/18 sets", spec.subText)
-        assertEquals("All 18/18 sets logged · Tap Finish", spec.contentText)
+        assertEquals("All 18/18 sets logged", spec.contentText)
         assertEquals(1000, spec.progressValue)
     }
 
@@ -313,6 +317,318 @@ class LiveNotificationContentCalculatorTest {
                 restTimer = RestTimerState(),
                 restEndWallClockMs = 0L,
                 activeWorkout = ActiveWorkoutLiveState(isActive = false)
+            )
+        )
+    }
+
+    @Test
+    fun allFourToggleCombinations_behaveDeterministically() {
+        val activeWorkout = ActiveWorkoutLiveState(
+            isActive = true,
+            dayTitle = "Monday · Push",
+            startedAtEpochMs = 1_000_000L,
+            completedWorkingSets = 5,
+            totalWorkingSets = 18,
+            nextExerciseId = 101L,
+            nextExerciseName = "Incline Press",
+            nextExerciseSetSummary = "Set 2/3"
+        )
+        val activeRest = RestTimerState(
+            isActive = true,
+            isPaused = false,
+            remainingSeconds = 60,
+            totalSeconds = 90,
+            remainingMs = 60_000L,
+            totalDurationMs = 90_000L,
+            exerciseName = "Incline Press",
+            nextSetLabel = "Set 2/3"
+        )
+
+        // 1. Both ON -> morphs to RESTING during rest, ACTIVE_WORKOUT when rest ends
+        val bothOnRest = LiveNotificationContentCalculator.compute(
+            settings = NotificationSettings(liveWorkoutPillEnabled = true, liveRestTimerPillEnabled = true),
+            restTimer = activeRest,
+            restEndWallClockMs = 2_000_000L,
+            activeWorkout = activeWorkout
+        )
+        assertEquals(LivePillMode.RESTING, bothOnRest?.mode)
+
+        val bothOnWorkout = LiveNotificationContentCalculator.compute(
+            settings = NotificationSettings(liveWorkoutPillEnabled = true, liveRestTimerPillEnabled = true),
+            restTimer = RestTimerState(),
+            restEndWallClockMs = 0L,
+            activeWorkout = activeWorkout
+        )
+        assertEquals(LivePillMode.ACTIVE_WORKOUT, bothOnWorkout?.mode)
+
+        // 2. Workout ON / Rest OFF -> stays in ACTIVE_WORKOUT even while rest timer runs
+        val workoutOnlyDuringRest = LiveNotificationContentCalculator.compute(
+            settings = NotificationSettings(liveWorkoutPillEnabled = true, liveRestTimerPillEnabled = false),
+            restTimer = activeRest,
+            restEndWallClockMs = 2_000_000L,
+            activeWorkout = activeWorkout
+        )
+        assertEquals(LivePillMode.ACTIVE_WORKOUT, workoutOnlyDuringRest?.mode)
+
+        // 3. Workout OFF / Rest ON -> posts RESTING during rest, null when rest finishes
+        val restOnlyDuringRest = LiveNotificationContentCalculator.compute(
+            settings = NotificationSettings(liveWorkoutPillEnabled = false, liveRestTimerPillEnabled = true),
+            restTimer = activeRest,
+            restEndWallClockMs = 2_000_000L,
+            activeWorkout = activeWorkout
+        )
+        assertEquals(LivePillMode.RESTING, restOnlyDuringRest?.mode)
+
+        val restOnlyAfterRest = LiveNotificationContentCalculator.compute(
+            settings = NotificationSettings(liveWorkoutPillEnabled = false, liveRestTimerPillEnabled = true),
+            restTimer = RestTimerState(),
+            restEndWallClockMs = 0L,
+            activeWorkout = activeWorkout
+        )
+        assertNull(restOnlyAfterRest)
+
+        // 4. Both OFF -> suppressed (except explicit TEST_PILL tested separately)
+        val bothOff = LiveNotificationContentCalculator.compute(
+            settings = NotificationSettings(liveWorkoutPillEnabled = false, liveRestTimerPillEnabled = false),
+            restTimer = activeRest,
+            restEndWallClockMs = 2_000_000L,
+            activeWorkout = activeWorkout
+        )
+        assertNull(bothOff)
+    }
+
+    @Test
+    fun legacyExerciseNames_areSanitizedInRestingAndActiveWorkoutSpecs() {
+        val restSpec = LiveNotificationContentCalculator.compute(
+            settings = NotificationSettings(),
+            restTimer = RestTimerState(
+                isActive = true,
+                remainingSeconds = 45,
+                totalSeconds = 90,
+                remainingMs = 45_000L,
+                totalDurationMs = 90_000L,
+                exerciseName = "Smith Machine RDL (Alt: DB RDL)",
+                nextSetLabel = "Set 2/3"
+            ),
+            restEndWallClockMs = 2_000_000L,
+            activeWorkout = ActiveWorkoutLiveState()
+        )
+        assertEquals("Smith Machine RDL", restSpec?.title)
+
+        val workoutSpec = LiveNotificationContentCalculator.compute(
+            settings = NotificationSettings(),
+            restTimer = RestTimerState(),
+            restEndWallClockMs = 0L,
+            activeWorkout = ActiveWorkoutLiveState(
+                isActive = true,
+                dayTitle = "Saturday · Legs B",
+                startedAtEpochMs = 1_000_000L,
+                completedWorkingSets = 3,
+                totalWorkingSets = 18,
+                nextExerciseName = "Smith Machine RDL (Alt: DB RDL)",
+                nextExerciseSetSummary = "Set 1/3"
+            )
+        )
+        assertEquals("Next: Smith Machine RDL (Set 1/3)", workoutSpec?.contentText)
+    }
+
+    @Test
+    fun lockscreenPrivacyRedaction_neverLeaksExerciseWeightOrSplit() {
+        val privateSettings = NotificationSettings(showLockscreenDetails = false)
+        val workoutSpec = LiveNotificationContentCalculator.compute(
+            settings = privateSettings,
+            restTimer = RestTimerState(),
+            restEndWallClockMs = 0L,
+            activeWorkout = ActiveWorkoutLiveState(
+                isActive = true,
+                dayTitle = "Monday · Push",
+                startedAtEpochMs = 1_000_000L,
+                completedWorkingSets = 4,
+                totalWorkingSets = 18,
+                nextExerciseName = "Incline Press",
+                nextExerciseSetSummary = "Set 2/3"
+            )
+        )!!
+        assertEquals(NotificationCompat.VISIBILITY_PRIVATE, workoutSpec.visibility)
+        assertEquals("Workout Active", workoutSpec.publicRedactedTitle)
+        assertFalse(workoutSpec.publicRedactedTitle.contains("Push"))
+        assertFalse(workoutSpec.publicRedactedContentText.contains("Incline"))
+
+        val restSpec = LiveNotificationContentCalculator.compute(
+            settings = privateSettings,
+            restTimer = RestTimerState(
+                isActive = true,
+                remainingSeconds = 60,
+                totalSeconds = 90,
+                remainingMs = 60_000L,
+                totalDurationMs = 90_000L,
+                exerciseName = "Incline Press",
+                nextSetLabel = "Set 2/3",
+                nextSetTargetText = "Next: Set 2/3 · 85 kg × 8–10"
+            ),
+            restEndWallClockMs = 2_000_000L,
+            activeWorkout = ActiveWorkoutLiveState()
+        )!!
+        assertEquals(NotificationCompat.VISIBILITY_PRIVATE, restSpec.visibility)
+        assertEquals("Rest Timer", restSpec.publicRedactedTitle)
+        assertFalse(restSpec.publicRedactedContentText.contains("85 kg"))
+        assertFalse(restSpec.publicRedactedContentText.contains("Incline"))
+    }
+
+    @Test
+    fun shortCriticalText_enforcesUnderSevenChars_andNullDuringActiveChronometer() {
+        assertNull(LiveNotificationContentCalculator.sanitizeShortCriticalText("Paused", usesChronometer = true))
+        assertEquals("Paused", LiveNotificationContentCalculator.sanitizeShortCriticalText("Paused", usesChronometer = false))
+        val clamped = LiveNotificationContentCalculator.sanitizeShortCriticalText("LongStatusLabel", usesChronometer = false)
+        assertNotNull(clamped)
+        assertTrue(clamped!!.length < 7)
+        assertNull(LiveNotificationContentCalculator.sanitizeShortCriticalText("   ", usesChronometer = false))
+    }
+
+    @Test
+    fun metricSlots_respectMaxCountAndTenCharLabelLimit_andDeleteIntentSuppressesRest() {
+        val rest = RestTimerState(
+            isActive = true,
+            remainingSeconds = 45,
+            totalSeconds = 90,
+            remainingMs = 45_000L,
+            totalDurationMs = 90_000L,
+            exerciseName = "Hack Squat",
+            nextSetLabel = "Set 2/3"
+        )
+        val workout = ActiveWorkoutLiveState(
+            isActive = true,
+            dayTitle = "Wednesday · Legs A",
+            startedAtEpochMs = 1_000_000L,
+            completedWorkingSets = 6,
+            totalWorkingSets = 18
+        )
+
+        val spec = LiveNotificationContentCalculator.compute(
+            settings = NotificationSettings(),
+            restTimer = rest,
+            restEndWallClockMs = 2_000_000L,
+            activeWorkout = workout
+        )!!
+        assertTrue(spec.metrics.size in 1..LiveNotificationContentCalculator.MAX_METRICS_COUNT)
+        assertTrue(spec.metrics.all { it.label.length <= LiveNotificationContentCalculator.MAX_METRIC_LABEL_CHARS })
+        assertTrue(spec.metrics.any { it.isCritical })
+
+        // deleteIntent dismissal suppresses active rest too
+        assertNull(
+            LiveNotificationContentCalculator.compute(
+                settings = NotificationSettings(),
+                restTimer = rest,
+                restEndWallClockMs = 2_000_000L,
+                activeWorkout = workout,
+                userDismissedCurrent = true
+            )
+        )
+    }
+
+    @Test
+    fun edgeCases_incompleteWorkoutWithNullNextExercise_finishedRestFallback_andClamping() {
+        // Incomplete workout with null nextExerciseName must NOT claim "All 4/18 sets logged"
+        val partialNoNext = LiveNotificationContentCalculator.compute(
+            settings = NotificationSettings(),
+            restTimer = RestTimerState(),
+            restEndWallClockMs = 0L,
+            activeWorkout = ActiveWorkoutLiveState(
+                isActive = true,
+                dayTitle = "Monday · Push",
+                startedAtEpochMs = 1_000_000L,
+                completedWorkingSets = 4,
+                totalWorkingSets = 18,
+                nextExerciseName = null,
+                nextExerciseDefaultRestSeconds = 5 // should clamp to >= 15
+            )
+        )!!
+        assertEquals("4/18 sets logged", partialNoNext.contentText)
+        assertEquals(15, partialNoNext.defaultRestSeconds)
+
+        // Finished rest (finishedAlert = true) falls back to ACTIVE_WORKOUT if workout active, else null
+        val finishedRest = RestTimerState(
+            isActive = true,
+            remainingSeconds = 0,
+            totalSeconds = 90,
+            finishedAlert = true,
+            exerciseName = "Incline Press"
+        )
+        val fallbackWorkout = LiveNotificationContentCalculator.compute(
+            settings = NotificationSettings(),
+            restTimer = finishedRest,
+            restEndWallClockMs = 0L,
+            activeWorkout = ActiveWorkoutLiveState(
+                isActive = true,
+                dayTitle = "Monday · Push",
+                startedAtEpochMs = 1_000_000L,
+                completedWorkingSets = 20, // > totalWorkingSets should clamp to 18
+                totalWorkingSets = 18,
+                nextExerciseDefaultRestSeconds = 900 // should clamp to <= 600
+            )
+        )!!
+        assertEquals(LivePillMode.ACTIVE_WORKOUT, fallbackWorkout.mode)
+        assertEquals(1000, fallbackWorkout.progressValue)
+        assertEquals(600, fallbackWorkout.defaultRestSeconds)
+
+        assertNull(
+            LiveNotificationContentCalculator.compute(
+                settings = NotificationSettings(),
+                restTimer = finishedRest,
+                restEndWallClockMs = 0L,
+                activeWorkout = ActiveWorkoutLiveState(isActive = false)
+            )
+        )
+
+        // RestTimerState with 0ms duration fields falls back to whole-second fields & uses restTimer.exerciseId
+        val secondsOnlyRest = LiveNotificationContentCalculator.compute(
+            settings = NotificationSettings(),
+            restTimer = RestTimerState(
+                isActive = true,
+                remainingSeconds = 45,
+                totalSeconds = 90,
+                remainingMs = 0L,
+                totalDurationMs = 0L,
+                exerciseId = 402L,
+                exerciseName = "Cable Fly"
+            ),
+            restEndWallClockMs = 2_000_000L,
+            activeWorkout = ActiveWorkoutLiveState(isActive = true, nextExerciseId = 401L, dayOfWeek = 5, weekNumber = 3)
+        )!!
+        assertEquals(500, secondsOnlyRest.progressValue)
+        assertEquals(402L, secondsOnlyRest.nextExerciseId)
+        assertEquals(5, secondsOnlyRest.dayOfWeek)
+        assertEquals(3, secondsOnlyRest.weekNumber)
+
+        // Active workout with invalid startedAtEpochMs <= 0 returns null
+        assertNull(
+            LiveNotificationContentCalculator.compute(
+                settings = NotificationSettings(),
+                restTimer = RestTimerState(),
+                restEndWallClockMs = 0L,
+                activeWorkout = ActiveWorkoutLiveState(isActive = true, startedAtEpochMs = 0L)
+            )
+        )
+
+        // Test pill with showLockscreenDetails = false redacts cleanly; expired test pill (0ms) falls through
+        val privateTest = LiveNotificationContentCalculator.compute(
+            settings = NotificationSettings(showLockscreenDetails = false),
+            restTimer = RestTimerState(),
+            restEndWallClockMs = 0L,
+            activeWorkout = ActiveWorkoutLiveState(),
+            testPill = TestLivePillState(isActive = true, fixedEndWallClockMs = 9_000L, remainingMs = 5_000L, totalDurationMs = 15_000L)
+        )!!
+        assertEquals(NotificationCompat.VISIBILITY_PRIVATE, privateTest.visibility)
+        assertEquals("Rest Timer", privateTest.publicRedactedTitle)
+        assertFalse(privateTest.publicRedactedContentText.contains("80 kg"))
+
+        assertNull(
+            LiveNotificationContentCalculator.compute(
+                settings = NotificationSettings(),
+                restTimer = RestTimerState(),
+                restEndWallClockMs = 0L,
+                activeWorkout = ActiveWorkoutLiveState(),
+                testPill = TestLivePillState(isActive = true, remainingMs = 0L)
             )
         )
     }

@@ -29,7 +29,7 @@ import dev.irisui.core.IrisTheme
 @Composable
 fun DualMuscleSilhouette(
     muscleGroups: List<MuscleGroup>,
-    modifier: Modifier = Modifier.size(width = 112.dp, height = 108.dp),
+    modifier: Modifier = Modifier,
     secondaryMuscleGroups: List<MuscleGroup> = emptyList()
 ) {
     val isDark = LocalIsDarkTheme.current

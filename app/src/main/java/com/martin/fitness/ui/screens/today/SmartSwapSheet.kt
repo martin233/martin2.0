@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import com.martin.fitness.domain.CatalogEquipment
 import com.martin.fitness.domain.CatalogExercise
 import com.martin.fitness.domain.SmartSwapRanker
+import com.martin.fitness.domain.TrainingCalculators
 import com.martin.fitness.ui.components.AdaptiveBottomSheet
 import com.martin.fitness.ui.components.ColorOsContourStyle
 import com.martin.fitness.ui.components.ColorOsMotionMode
@@ -169,7 +170,7 @@ fun SmartSwapSheet(
                         color = colors.content
                     )
                     Text(
-                        text = "For today · ${exercise.name}",
+                        text = "For today · ${TrainingCalculators.cleanExerciseDisplayName(exercise.name)}",
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.contentSecondary,
                         maxLines = 1,

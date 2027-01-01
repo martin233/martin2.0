@@ -1,4 +1,4 @@
-# Martin 2.0
+# Heracles
 
 A native, offline-first Android hypertrophy, plyometric, and conditioning tracker built with **Kotlin**, **Jetpack Compose (Material 3)**, **Room Database**, **Hilt (KSP)**, **Jetpack DataStore**, and **MVVM + StateFlow**.
 
@@ -96,7 +96,7 @@ adb shell am start -n com.martin.fitness/.MainActivity
 > **Switching PCs / `INSTALL_FAILED_UPDATE_INCOMPATIBLE`:** Because both debug and personal release builds currently sign with your machine's local `~/.android/debug.keystore`, installing from a different PC fails with a signature mismatch. Either copy the same keystore to both PCs, or export a backup in **Plan & Cues → Export Backup**, run `adb uninstall com.martin.fitness`, install the new APK, and re-import your backup.
 
 ### OPPO / ColorOS & Android 15 Sideload Notes
-1. **Allow Sideloading:** Enable **Install unknown apps** for your file manager/browser (and for **Martin 2.0** if using the built-in GitHub Releases Auto-Updater).
+1. **Allow Sideloading:** Enable **Install unknown apps** for your file manager/browser (and for **Heracles** if using the built-in GitHub Releases Auto-Updater).
 2. **Lock-Screen & Live Alert Rest Timer:** Grant the **Notifications** permission on first launch (`POST_NOTIFICATIONS`) so `RestTimerService` can display the live countdown chronometer on the lock screen and ColorOS status bar.
 3. **Prevent Aggressive Battery Killing:** On OPPO/ColorOS devices, go to **App Info → Battery usage → Allow background activity** so the rest timer foreground service and completion haptic alert run reliably while the screen is locked.
 4. **Private Repo Auto-Updates:** In **Plan & Cues → App Updates**, optionally paste a GitHub Fine-Grained Personal Access Token scoped strictly to **Contents: Read-only** on this repository.

@@ -1,6 +1,5 @@
 package com.martin.fitness.ui.notifications
 
-import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -117,7 +116,6 @@ class UnfinishedWorkoutReminderScheduler(
         }
     }
 
-    @SuppressLint("MissingPermission")
     fun postReminderNotification(
         dayTitle: String,
         weekNumber: Int,
@@ -170,7 +168,7 @@ class UnfinishedWorkoutReminderScheduler(
             NotificationCompat.VISIBILITY_PRIVATE
         }
 
-        val notification = NotificationCompat.Builder(context, REMINDER_CHANNEL_ID)
+        val builder = NotificationCompat.Builder(context, REMINDER_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_timer)
             .setContentTitle("Workout still running")
             .setContentText(body)
@@ -182,10 +180,25 @@ class UnfinishedWorkoutReminderScheduler(
             .setContentIntent(finishPendingIntent)
             .addAction(0, "Finish Workout", finishPendingIntent)
             .addAction(0, "Still Training (+${timeoutMinutes}m)", snoozePendingIntent)
-            .build()
 
-        runCatching {
-            NotificationManagerCompat.from(context).notify(REMINDER_NOTIFICATION_ID, notification)
+        if (!showLockscreenDetails) {
+            val publicVersion = NotificationCompat.Builder(context, REMINDER_CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_stat_timer)
+                .setContentTitle("Workout Reminder")
+                .setContentText("An active session needs attention")
+                .setCategory(NotificationCompat.CATEGORY_REMINDER)
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .setAutoCancel(true)
+                .setContentIntent(finishPendingIntent)
+                .build()
+            builder.setPublicVersion(publicVersion)
+        }
+
+        try {
+            NotificationManagerCompat.from(context).notify(REMINDER_NOTIFICATION_ID, builder.build())
+        } catch (_: SecurityException) {
+            // Permission revoked between check and post
         }
     }
 

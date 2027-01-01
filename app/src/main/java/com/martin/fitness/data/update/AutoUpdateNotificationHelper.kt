@@ -29,7 +29,7 @@ class AutoUpdateNotificationHelper(private val context: Context) {
             "App Updates",
             NotificationManager.IMPORTANCE_HIGH
         ).apply {
-            description = "Alerts when a new Martin 2.0 release APK is verified and ready to install."
+            description = "Alerts when a new Heracles release APK is verified and ready to install."
             setShowBadge(true)
         }
         manager.createNotificationChannel(channel)
@@ -77,8 +77,10 @@ class AutoUpdateNotificationHelper(private val context: Context) {
             .setContentIntent(contentPendingIntent)
             .build()
 
-        runCatching {
+        try {
             NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
+        } catch (_: SecurityException) {
+            // Permission revoked concurrently on Android 13+; safely skip posting
         }
     }
 

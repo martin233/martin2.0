@@ -141,7 +141,7 @@ class PrsVolumeViewModel @Inject constructor(
 
                         AnchorProgressionUi(
                             exerciseId = anchor.id,
-                            exerciseName = anchor.name,
+                            exerciseName = TrainingCalculators.cleanExerciseDisplayName(anchor.name),
                             shortName = abbreviateAnchorName(anchor.name),
                             weeklyEpley1Rm = progression.weeklyEpley1Rm,
                             baseline1Rm = progression.baseline1Rm,

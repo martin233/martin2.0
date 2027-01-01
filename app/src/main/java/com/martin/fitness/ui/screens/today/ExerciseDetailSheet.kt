@@ -63,6 +63,7 @@ import coil.request.ImageRequest
 import com.martin.fitness.domain.CatalogEquipment
 import com.martin.fitness.domain.CatalogExercise
 import com.martin.fitness.domain.MuscleGroup
+import com.martin.fitness.domain.TrainingCalculators
 import com.martin.fitness.ui.components.AdaptiveBottomSheet
 import com.martin.fitness.ui.components.ColorOsContourStyle
 import com.martin.fitness.ui.components.ColorOsMotionMode
@@ -111,6 +112,7 @@ fun ExerciseDetailSheet(
         showHandle = true
     ) {
         val data = payload ?: return@AdaptiveBottomSheet
+        val cleanTitle = TrainingCalculators.cleanExerciseDisplayName(data.title)
         val colors = IrisTheme.colors
         val isDark = LocalIsDarkTheme.current
         val catalog = data.catalogExercise
@@ -142,7 +144,7 @@ fun ExerciseDetailSheet(
                 // Header + Metadata Tags (wrapping cleanly via FlowRow)
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        text = data.title,
+                        text = cleanTitle,
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         color = colors.content,
@@ -173,7 +175,7 @@ fun ExerciseDetailSheet(
                     AnimatedPosePreviewCard(
                         startUrl = catalog.mediaStartUrl!!,
                         peakUrl = catalog.mediaPeakUrl!!,
-                        exerciseName = data.title,
+                        exerciseName = cleanTitle,
                         primaryMuscles = primaryMuscles,
                         secondaryMuscles = secondaryMuscles,
                         isDark = isDark
@@ -283,7 +285,7 @@ fun ExerciseDetailSheet(
                                 motionMode = ColorOsMotionMode.FLOATING_2D,
                                 haptic = IrisHaptic.Confirm,
                                 withGlow = true,
-                                onClick = { onSwapToThis?.invoke(data.title) }
+                                onClick = { onSwapToThis?.invoke(cleanTitle) }
                             )
                             .padding(horizontal = 16.dp),
                         horizontalArrangement = Arrangement.Center,
@@ -297,7 +299,7 @@ fun ExerciseDetailSheet(
                         )
                         Spacer(Modifier.size(8.dp))
                         Text(
-                            text = "Swap to ${data.title}",
+                            text = "Swap to $cleanTitle",
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.SemiBold,
                             color = Color.White,

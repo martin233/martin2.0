@@ -27,6 +27,11 @@ class VersionComparatorTest {
         assertFalse(VersionComparator.isUpdateAvailable("v1.1.0", "1.1.0"))
         assertEquals(0, VersionComparator.compare("v1.1.0", "1.1.0"))
 
+        // v2.0.0 vs v1.10 / v1.11 / v1.11.1 -> newer (Heracles rebrand upgrade)
+        assertTrue(VersionComparator.isUpdateAvailable("v2.0.0", "1.10"))
+        assertTrue(VersionComparator.isUpdateAvailable("v2.0.0", "1.11"))
+        assertTrue(VersionComparator.isUpdateAvailable("v2.0.0", "1.11.1"))
+
         // v2.0 vs v1.9.9 -> newer (2-segment vs 3-segment)
         assertTrue(VersionComparator.isUpdateAvailable("v2.0", "v1.9.9"))
         assertTrue(VersionComparator.compare("v2.0", "v1.9.9") > 0)

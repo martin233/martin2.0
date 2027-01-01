@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import com.martin.fitness.data.repository.FitnessRepository
 import com.martin.fitness.domain.SupplementSlot
+import com.martin.fitness.widget.MartinWidgetUpdater
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
@@ -108,10 +109,12 @@ class SupplementActionReceiver : BroadcastReceiver() {
                         if (snapshot.untakenDueItems.isNotEmpty()) {
                             repo.markSupplementsTaken(
                                 dateIso = date.toString(),
-                                supplementIds = snapshot.untakenDueItems.map { it.id }
+                                supplementIds = snapshot.untakenDueItems.map { it.id },
+                                refreshWidget = false
                             )
                         }
                         scheduler.cancelSlotNotificationAndFollowUp(slot)
+                        MartinWidgetUpdater.refreshImmediate(appContext)
                     }
 
                     SupplementAlarmScheduler.ACTION_SNOOZE_30M -> {
@@ -145,6 +148,7 @@ class SupplementBootReceiver : BroadcastReceiver() {
             try {
                 val ep = EntryPointAccessors.fromApplication(appContext, SupplementReminderEntryPoint::class.java)
                 ep.supplementAlarmScheduler().rescheduleAllSlots()
+                MartinWidgetUpdater.refreshImmediate(appContext)
             } finally {
                 pendingResult.finish()
             }

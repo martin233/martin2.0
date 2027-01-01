@@ -52,6 +52,9 @@ interface ExercisePlanDao {
     @Query("SELECT * FROM exercise_plans WHERE isActive = 1 AND isTopSetAnchor = 1 ORDER BY dayOfWeek ASC, orderIndex ASC")
     fun observeTopSetAnchors(): Flow<List<ExercisePlanEntity>>
 
+    @Query("SELECT * FROM exercise_plans WHERE isActive = 1 ORDER BY dayOfWeek ASC, orderIndex ASC")
+    suspend fun getAllActive(): List<ExercisePlanEntity>
+
     @Query("SELECT * FROM exercise_plans ORDER BY dayOfWeek ASC, orderIndex ASC")
     suspend fun getAll(): List<ExercisePlanEntity>
 
@@ -142,6 +145,17 @@ interface WorkoutSetLogDao {
         setNumber: Int
     )
 
+    @Query(
+        "SELECT * FROM workout_set_logs " +
+            "WHERE mesocycleId = :mesocycleId AND weekNumber = :weekNumber AND dayOfWeek = :dayOfWeek " +
+            "ORDER BY exerciseId ASC, setNumber ASC"
+    )
+    suspend fun getForDay(
+        mesocycleId: Long,
+        weekNumber: Int,
+        dayOfWeek: Int
+    ): List<WorkoutSetLogEntity>
+
     @Query("SELECT * FROM workout_set_logs ORDER BY id ASC")
     suspend fun getAll(): List<WorkoutSetLogEntity>
 
@@ -197,6 +211,13 @@ interface CardioPlyoLogDao {
         mesocycleId: Long,
         sessionType: CardioSessionType
     ): Flow<List<CardioPlyoLogEntity>>
+
+    @Query(
+        "SELECT * FROM cardio_plyo_logs " +
+            "WHERE mesocycleId = :mesocycleId AND weekNumber = :weekNumber " +
+            "ORDER BY dayOfWeek ASC"
+    )
+    suspend fun getForWeek(mesocycleId: Long, weekNumber: Int): List<CardioPlyoLogEntity>
 
     @Query("SELECT * FROM cardio_plyo_logs ORDER BY id ASC")
     suspend fun getAll(): List<CardioPlyoLogEntity>
@@ -300,6 +321,16 @@ interface SessionExerciseSwapDao {
 
     @Query("SELECT * FROM session_exercise_swaps ORDER BY id ASC")
     fun observeAll(): Flow<List<SessionExerciseSwapEntity>>
+
+    @Query(
+        "SELECT * FROM session_exercise_swaps " +
+            "WHERE mesocycleId = :mesocycleId AND weekNumber = :weekNumber AND dayOfWeek = :dayOfWeek"
+    )
+    suspend fun getForDay(
+        mesocycleId: Long,
+        weekNumber: Int,
+        dayOfWeek: Int
+    ): List<SessionExerciseSwapEntity>
 
     @Query("SELECT * FROM session_exercise_swaps ORDER BY id ASC")
     suspend fun getAll(): List<SessionExerciseSwapEntity>

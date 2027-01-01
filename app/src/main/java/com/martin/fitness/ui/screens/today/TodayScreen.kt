@@ -25,6 +25,8 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -147,8 +149,10 @@ fun TodayScreen(
     keepScreenAwake: Boolean,
     pendingFinishReview: PendingFinishReviewRequest? = null,
     pendingOpenFocusedWorkout: Boolean = false,
+    pendingFocusExerciseId: Long? = null,
     onConsumePendingFinishReview: () -> Unit = {},
     onConsumePendingOpenFocusedWorkout: () -> Unit = {},
+    onConsumePendingFocusExerciseId: () -> Unit = {},
     onFocusedModeChange: (Boolean) -> Unit = {},
     onResetDayToToday: () -> Unit,
     onSelectDay: (Int) -> Unit,
@@ -213,6 +217,23 @@ fun TodayScreen(
             val firstIncomplete = state.exercises.indexOfFirst { !it.isAllCompleted }
             focusedExerciseIndex = if (firstIncomplete >= 0) firstIncomplete else 0
             onConsumePendingOpenFocusedWorkout()
+        }
+    }
+
+    // Widget / Live Pill row deep-link handoff: opens Focused Mode directly on the tapped exercise
+    LaunchedEffect(
+        pendingFocusExerciseId,
+        state.isLoading,
+        state.selectedDayOfWeek,
+        state.exercises
+    ) {
+        val targetId = pendingFocusExerciseId ?: return@LaunchedEffect
+        if (!state.isLoading && state.selectedDayOfWeek == selectedDayOfWeek) {
+            val idx = state.exercises.indexOfFirst { it.exercise.id == targetId }
+            if (idx >= 0) {
+                focusedExerciseIndex = idx
+            }
+            onConsumePendingFocusExerciseId()
         }
     }
     LaunchedEffect(wrapUpAutoOpenEvent) {
@@ -602,12 +623,6 @@ fun TodayScreen(
         },
         onUpdateCarriageWeight = { carriage ->
             (activeToolsItem ?: lastToolsItem)?.let { viewModel.updateCarriageWeight(it.exercise, carriage) }
-        },
-        onSetSessionSwap = { altName ->
-            (activeToolsItem ?: lastToolsItem)?.let { viewModel.setSessionSwap(it.exercise, altName) }
-        },
-        onClearSessionSwap = {
-            (activeToolsItem ?: lastToolsItem)?.let { viewModel.clearSessionSwap(it.exercise) }
         },
         onDismiss = { toolsSheetExerciseId = null }
     )
@@ -1089,7 +1104,7 @@ private fun TodayExerciseCard(
                             contentColor = semantics.supersetIndigoOnContainer
                         )
                         Text(
-                            text = "Planned: ${exercise.name}",
+                            text = "Planned: ${TrainingCalculators.cleanExerciseDisplayName(exercise.name)}",
                             style = MaterialTheme.typography.labelSmall,
                             color = IrisTheme.colors.contentSecondary,
                             maxLines = 1,
@@ -2300,14 +2315,15 @@ private fun ExerciseHistoryBottomSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .heightIn(max = 620.dp)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
-                .padding(top = 8.dp, bottom = 24.dp),
+                .padding(top = 6.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    text = state.exercise.name,
+                    text = TrainingCalculators.cleanExerciseDisplayName(state.exercise.name),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     color = primaryInk
@@ -2702,8 +2718,6 @@ private fun ExerciseToolsBottomSheet(
     onUpdateMachineNote: (String) -> Unit,
     onUpdateWeightStep: (Double) -> Unit,
     onUpdateCarriageWeight: (Double) -> Unit,
-    onSetSessionSwap: (String) -> Unit,
-    onClearSessionSwap: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val style = LocalAppStyle.current
@@ -2730,7 +2744,6 @@ private fun ExerciseToolsBottomSheet(
                 initialWeightKg?.takeIf { it > 0.0 }?.let { TrainingCalculators.formatWeight(it) } ?: ""
             )
         }
-        var customSwapText by remember(exercise.id, visible) { mutableStateOf("") }
         var machineNoteText by remember(exercise.id, exercise.machineNote) {
             mutableStateOf(exercise.machineNote)
         }
@@ -2881,184 +2894,6 @@ private fun ExerciseToolsBottomSheet(
             }
         }
 
-        val swapForTodaySection: @Composable () -> Unit = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(cardShape)
-                    .background(fieldBg)
-                    .padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.SwapHoriz,
-                            contentDescription = null,
-                            tint = semantics.supersetIndigo,
-                            modifier = Modifier.size(17.dp)
-                        )
-                        Text(
-                            text = "Swap for Today (Session Only)",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = primaryInk
-                        )
-                    }
-                }
-
-                if (item.activeSwap != null) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(semantics.supersetIndigoContainer)
-                            .padding(horizontal = 10.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Active Substitute",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = semantics.supersetIndigoOnContainer.copy(alpha = 0.8f)
-                            )
-                            Text(
-                                text = item.activeSwap.swappedExerciseName,
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = semantics.supersetIndigoOnContainer
-                            )
-                        }
-                        Row(
-                            modifier = Modifier
-                                .clip(pillShape)
-                                .background(elevatedBg)
-                                .adaptivePress(
-                                    shape = pillShape,
-                                    onClick = {
-                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        onClearSessionSwap()
-                                    }
-                                )
-                                .padding(horizontal = 10.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Restore,
-                                contentDescription = "Revert to Planned",
-                                tint = primaryInk,
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Text(
-                                text = "Revert to Planned",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = primaryInk
-                            )
-                        }
-                    }
-                }
-
-                if (item.sameMuscleAlternatives.isNotEmpty()) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        item.sameMuscleAlternatives.forEach { alt ->
-                            Row(
-                                modifier = Modifier
-                                    .clip(pillShape)
-                                    .background(elevatedBg)
-                                    .adaptivePress(
-                                        shape = pillShape,
-                                        withGlow = true,
-                                        onClick = {
-                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                            onSetSessionSwap(alt)
-                                        }
-                                    )
-                                    .padding(horizontal = 10.dp, vertical = 7.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.SwapHoriz,
-                                    contentDescription = null,
-                                    tint = accent,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Text(
-                                    text = alt,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = primaryInk,
-                                    fontWeight = FontWeight.Medium
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // Custom substitute input
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.Bottom
-                ) {
-                    LabeledPillField(
-                        label = "Or type custom substitute",
-                        value = customSwapText,
-                        onValueChange = { customSwapText = it },
-                        placeholder = "e.g. Dumbbell Incline Press",
-                        textAlign = TextAlign.Start,
-                        modifier = Modifier.weight(1f)
-                    )
-                    val canSwap = customSwapText.trim().isNotEmpty()
-                    Box(
-                        modifier = Modifier
-                            .height(46.dp)
-                            .colorOsInteractiveSurface(
-                                shape = pillShape,
-                                backgroundColor = if (canSwap) accent else elevatedBg,
-                                contourStyle = if (canSwap) ColorOsContourStyle.ACCENT_PRIMARY else ColorOsContourStyle.RECESSED_PILL,
-                                motionMode = ColorOsMotionMode.FLOATING_2D,
-                                haptic = IrisHaptic.Confirm,
-                                withGlow = true,
-                                enabled = canSwap,
-                                onClick = {
-                                    onSetSessionSwap(customSwapText.trim())
-                                    customSwapText = ""
-                                }
-                            )
-                            .padding(horizontal = 14.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "Swap",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (canSwap) Color.White else secondaryInk
-                        )
-                    }
-                }
-                Text(
-                    text = "Keeps your 7-week plan untouched and isolates today's sets from ${exercise.name} PRs & 1RM history.",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = secondaryInk
-                )
-            }
-        }
-
         val setupAndNotesSection: @Composable () -> Unit = {
             Column(
                 modifier = Modifier
@@ -3165,14 +3000,16 @@ private fun ExerciseToolsBottomSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .heightIn(max = 620.dp)
                 .verticalScroll(rememberScrollState())
+                .imePadding()
                 .padding(horizontal = 20.dp)
                 .padding(top = 6.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    text = item.displayName,
+                    text = TrainingCalculators.cleanExerciseDisplayName(item.displayName),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     color = primaryInk
@@ -3181,7 +3018,7 @@ private fun ExerciseToolsBottomSheet(
                     text = buildString {
                         append(exercise.muscleGroup.displayName)
                         if (item.activeSwap != null) {
-                            append(" · Planned: ${exercise.name}")
+                            append(" · Planned: ${TrainingCalculators.cleanExerciseDisplayName(exercise.name)}")
                         }
                     },
                     style = MaterialTheme.typography.bodySmall,
@@ -3218,12 +3055,10 @@ private fun ExerciseToolsBottomSheet(
 
             if (focusPlatesFirst) {
                 plateCalculatorSection()
-                swapForTodaySection()
                 setupAndNotesSection()
             } else {
                 setupAndNotesSection()
                 plateCalculatorSection()
-                swapForTodaySection()
             }
         }
     }
@@ -3728,6 +3563,7 @@ private fun SessionWrapUpSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
+                .imePadding()
                 .padding(horizontal = 20.dp)
                 .padding(top = 6.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)

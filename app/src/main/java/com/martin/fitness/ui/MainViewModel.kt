@@ -86,8 +86,14 @@ class MainViewModel @Inject constructor(
     private val _pendingOpenToday = MutableStateFlow(false)
     val pendingOpenToday: StateFlow<Boolean> = _pendingOpenToday.asStateFlow()
 
+    private val _pendingOpenCardio = MutableStateFlow(false)
+    val pendingOpenCardio: StateFlow<Boolean> = _pendingOpenCardio.asStateFlow()
+
     private val _pendingOpenFocusedWorkout = MutableStateFlow(false)
     val pendingOpenFocusedWorkout: StateFlow<Boolean> = _pendingOpenFocusedWorkout.asStateFlow()
+
+    private val _pendingFocusExerciseId = MutableStateFlow<Long?>(null)
+    val pendingFocusExerciseId: StateFlow<Long?> = _pendingFocusExerciseId.asStateFlow()
 
     fun handleOpenSupplementsIntent() {
         _pendingOpenSupplements.value = true
@@ -104,6 +110,28 @@ class MainViewModel @Inject constructor(
 
     fun consumePendingOpenToday() {
         _pendingOpenToday.value = false
+    }
+
+    fun handleOpenCardioIntent() {
+        _pendingOpenCardio.value = true
+    }
+
+    fun consumePendingOpenCardio() {
+        _pendingOpenCardio.value = false
+    }
+
+    fun handleFocusExerciseIntent(exerciseId: Long, targetDayOfWeek: Int? = null) {
+        if (targetDayOfWeek != null && targetDayOfWeek in 1..7) {
+            selectDayOverride(targetDayOfWeek)
+        } else {
+            resetDayToToday()
+        }
+        _pendingOpenToday.value = true
+        _pendingFocusExerciseId.value = exerciseId
+    }
+
+    fun consumePendingFocusExerciseId() {
+        _pendingFocusExerciseId.value = null
     }
 
     fun consumePendingOpenFocusedWorkout() {
@@ -136,7 +164,23 @@ class MainViewModel @Inject constructor(
                     if (activeMeso != null && activeMeso.activeWeek != existingActive.session.weekNumber) {
                         repository.setActiveWeek(activeMeso.id, existingActive.session.weekNumber)
                     }
-                    syncLivePillFromContext(existingActive)
+                    val existingDayExercises = repository.observeExercisesForDay(existingActive.session.dayOfWeek)
+                        .firstOrNull()
+                        .orEmpty()
+                    val firstEx = existingDayExercises.firstOrNull()
+                    syncLivePillFromContext(
+                        context = existingActive,
+                        firstExerciseId = firstEx?.id,
+                        firstExerciseName = firstEx?.name?.let(TrainingCalculators::cleanExerciseDisplayName),
+                        firstExerciseSetSummary = firstEx?.let { ex ->
+                            val sets = TrainingCalculators.effectiveSetsForWeek(
+                                ex.setsCount,
+                                existingActive.session.weekNumber
+                            )
+                            if (sets > 0) "Set 1/$sets" else null
+                        },
+                        firstExerciseDefaultRestSeconds = firstEx?.restSeconds?.takeIf { it > 0 } ?: 90
+                    )
                     return@launch
                 }
 
@@ -158,13 +202,18 @@ class MainViewModel @Inject constructor(
 
                 val startedContext = repository.findActiveWorkoutReminderContext()
                 if (startedContext != null) {
+                    val firstEx = todayExercises.firstOrNull()
                     syncLivePillFromContext(
                         context = startedContext,
-                        firstExerciseName = todayExercises.firstOrNull()?.name,
-                        firstExerciseSetSummary = todayExercises.firstOrNull()?.let { ex ->
+                        firstExerciseId = firstEx?.id,
+                        firstExerciseName = firstEx?.name?.let(TrainingCalculators::cleanExerciseDisplayName),
+                        firstExerciseSetSummary = firstEx?.let { ex ->
                             val sets = TrainingCalculators.effectiveSetsForWeek(ex.setsCount, activeWeek)
                             if (sets > 0) "Set 1/$sets" else null
-                        }
+                        },
+                        firstExerciseDefaultRestSeconds = firstEx?.let {
+                            it.topSetRestSeconds ?: it.restSeconds
+                        }?.takeIf { it > 0 } ?: 90
                     )
                 }
             } finally {
@@ -175,8 +224,10 @@ class MainViewModel @Inject constructor(
 
     private fun syncLivePillFromContext(
         context: com.martin.fitness.data.repository.ActiveWorkoutReminderContext,
+        firstExerciseId: Long? = null,
         firstExerciseName: String? = null,
-        firstExerciseSetSummary: String? = null
+        firstExerciseSetSummary: String? = null,
+        firstExerciseDefaultRestSeconds: Int = 90
     ) {
         restTimerController.syncActiveWorkoutSession(
             state = ActiveWorkoutLiveState(
@@ -187,8 +238,10 @@ class MainViewModel @Inject constructor(
                 startedAtEpochMs = context.startedAtEpochMs,
                 completedWorkingSets = context.completedWorkingSets,
                 totalWorkingSets = context.totalWorkingSets,
+                nextExerciseId = firstExerciseId,
                 nextExerciseName = firstExerciseName,
-                nextExerciseSetSummary = firstExerciseSetSummary
+                nextExerciseSetSummary = firstExerciseSetSummary,
+                nextExerciseDefaultRestSeconds = firstExerciseDefaultRestSeconds
             ),
             resetUserDismissal = true
         )

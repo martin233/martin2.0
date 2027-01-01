@@ -277,9 +277,18 @@ object TrainingCalculators {
         return (baseSets * spec.deloadSetRetention).roundToInt().coerceAtLeast(1)
     }
 
+    /**
+     * Strips legacy inline alternative suffixes (such as `(Alt: DB RDL)`) from persisted
+     * exercise plan names so older Room v7 installs display clean titles without a DB migration.
+     */
+    fun cleanExerciseDisplayName(rawName: String): String =
+        rawName
+            .replace(Regex("\\s*\\(Alt:\\s*DB RDL\\)", RegexOption.IGNORE_CASE), "")
+            .trim()
+
     fun stepWeight(currentKg: Double?, deltaKg: Double): Double {
         val base = currentKg ?: 0.0
-        return roundToTenth((base + deltaKg).coerceAtLeast(0.0))
+        return roundToHundredth((base + deltaKg).coerceAtLeast(0.0))
     }
 
     fun stepReps(currentReps: Int?, deltaReps: Int): Int {
@@ -288,11 +297,13 @@ object TrainingCalculators {
     }
 
     fun formatWeight(weightKg: Double): String {
-        val rounded = (weightKg * 10.0).roundToLong() / 10.0
-        return if (rounded % 1.0 == 0.0) {
-            rounded.toInt().toString()
-        } else {
-            String.format(java.util.Locale.US, "%.1f", rounded)
+        val roundedHundredths = (weightKg * 100.0).roundToLong()
+        val whole = roundedHundredths / 100L
+        val frac = kotlin.math.abs(roundedHundredths % 100L)
+        return when {
+            frac == 0L -> whole.toString()
+            frac % 10L == 0L -> "$whole.${frac / 10L}"
+            else -> String.format(java.util.Locale.US, "%d.%02d", whole, frac)
         }
     }
 
@@ -304,4 +315,7 @@ object TrainingCalculators {
 
     private fun roundToTenth(value: Double): Double =
         (value * 10.0).roundToLong() / 10.0
+
+    private fun roundToHundredth(value: Double): Double =
+        (value * 100.0).roundToLong() / 100.0
 }

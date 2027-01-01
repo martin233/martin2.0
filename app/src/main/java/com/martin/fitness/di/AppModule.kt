@@ -6,6 +6,12 @@ import coil.ImageLoader
 import coil.disk.DiskCache
 import coil.memory.MemoryCache
 import com.martin.fitness.data.backup.BackupManager
+import com.martin.fitness.data.backup.drive.DriveAutoBackupScheduler
+import com.martin.fitness.data.backup.drive.DriveBackupManager
+import com.martin.fitness.data.backup.drive.DriveBackupPreferences
+import com.martin.fitness.data.backup.drive.DriveTokenProvider
+import com.martin.fitness.data.backup.drive.GoogleDriveBackupClient
+import com.martin.fitness.data.backup.drive.PlayServicesDriveAuthManager
 import com.martin.fitness.data.catalog.ExerciseCatalogRepository
 import com.martin.fitness.data.local.MartinDatabase
 import com.martin.fitness.data.repository.FitnessRepository
@@ -24,6 +30,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import okhttp3.OkHttpClient
 import javax.inject.Singleton
 
 @Module
@@ -93,6 +100,51 @@ object AppModule {
         database: MartinDatabase,
         themePreferences: ThemePreferences
     ): BackupManager = BackupManager(context, database, themePreferences)
+
+    @Provides
+    @Singleton
+    fun provideOkHttpClient(): OkHttpClient = GoogleDriveBackupClient.defaultOkHttpClient()
+
+    @Provides
+    @Singleton
+    fun provideDriveBackupPreferences(
+        @ApplicationContext context: Context
+    ): DriveBackupPreferences = DriveBackupPreferences(context)
+
+    @Provides
+    @Singleton
+    fun provideDriveTokenProvider(
+        @ApplicationContext context: Context
+    ): DriveTokenProvider = PlayServicesDriveAuthManager(context)
+
+    @Provides
+    @Singleton
+    fun provideGoogleDriveBackupClient(
+        okHttpClient: OkHttpClient
+    ): GoogleDriveBackupClient = GoogleDriveBackupClient(httpClient = okHttpClient)
+
+    @Provides
+    @Singleton
+    fun provideDriveAutoBackupScheduler(
+        @ApplicationContext context: Context,
+        driveBackupPreferences: DriveBackupPreferences
+    ): DriveAutoBackupScheduler = DriveAutoBackupScheduler(context, driveBackupPreferences)
+
+    @Provides
+    @Singleton
+    fun provideDriveBackupManager(
+        tokenProvider: DriveTokenProvider,
+        driveClient: GoogleDriveBackupClient,
+        backupManager: BackupManager,
+        driveBackupPreferences: DriveBackupPreferences,
+        autoBackupScheduler: DriveAutoBackupScheduler
+    ): DriveBackupManager = DriveBackupManager(
+        tokenProvider = tokenProvider,
+        driveClient = driveClient,
+        backupManager = backupManager,
+        preferences = driveBackupPreferences,
+        autoBackupScheduler = autoBackupScheduler
+    )
 
     @Provides
     @Singleton
