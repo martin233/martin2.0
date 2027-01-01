@@ -2,7 +2,9 @@ package com.martin.fitness.ui.screens.today
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.expandVertically
@@ -110,6 +112,7 @@ import dev.irisui.content.IrisFloatingNextPill
 import dev.irisui.content.IrisProgressCounterPill
 import dev.irisui.content.IrisProgressState
 import dev.irisui.content.IrisProgressStatusBadge
+import dev.irisui.content.IrisRollingText
 import dev.irisui.core.IrisIcon
 import dev.irisui.core.IrisText
 import dev.irisui.core.IrisTheme
@@ -232,6 +235,11 @@ fun FocusedExerciseOverlay(
 
     val isImeVisible = WindowInsets.ime.getBottom(density) > 0
     val currentExercise = exercises.getOrNull(pagerState.currentPage) ?: exercises.first()
+    val overlayMotion = IrisTheme.motion
+    val enterProgress = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        enterProgress.animateTo(1f, overlayMotion.pageSpec())
+    }
 
     OverlayPortal {
         BackHandler(enabled = true) {
@@ -243,6 +251,14 @@ fun FocusedExerciseOverlay(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .graphicsLayer {
+                    val p = enterProgress.value.coerceIn(0f, 1f)
+                    alpha = p
+                    translationY = (1f - p) * 44.dp.toPx()
+                    val s = 0.975f + 0.025f * p
+                    scaleX = s
+                    scaleY = s
+                }
                 .background(IrisTheme.colors.background)
                 .pointerInput(Unit) {
                     // Consume any stray background taps so underlying Overview never receives them.
@@ -441,19 +457,29 @@ fun FocusedExerciseOverlay(
                             ex.completedSetCount > 0 -> IrisProgressState.IN_PROGRESS
                             else -> IrisProgressState.NOT_STARTED
                         }
-                        val bg = when {
+                        val targetBg = when {
                             isSelected -> IrisTheme.colors.accent
                             chipState == IrisProgressState.COMPLETED -> semantics.optimalGreenContainer
                             chipState == IrisProgressState.IN_PROGRESS ->
                                 IrisTheme.colors.accent.copy(alpha = if (isDark) 0.20f else 0.13f)
                             else -> IrisTheme.colors.field
                         }
-                        val fg = when {
+                        val targetFg = when {
                             isSelected -> Color.White
                             chipState == IrisProgressState.COMPLETED -> semantics.optimalGreenOnContainer
                             chipState == IrisProgressState.IN_PROGRESS -> IrisTheme.colors.accentText
                             else -> IrisTheme.colors.contentSecondary
                         }
+                        val bg by animateColorAsState(
+                            targetValue = targetBg,
+                            animationSpec = IrisTheme.motion.fade(),
+                            label = "stripChipBg"
+                        )
+                        val fg by animateColorAsState(
+                            targetValue = targetFg,
+                            animationSpec = IrisTheme.motion.fade(),
+                            label = "stripChipFg"
+                        )
                         val shortTitle = remember(ex.displayName) {
                             ex.displayName
                                 .replace(Regex("\\s*\\([^)]*\\)"), "")
@@ -1290,16 +1316,13 @@ private fun FocusedActiveSetPill(
                 modifier = Modifier.weight(0.68f)
             )
 
-            Text(
+            IrisRollingText(
                 text = live1RmText,
                 style = MaterialTheme.typography.labelMedium.copy(
-                    fontWeight = if (isGhost1Rm) FontWeight.Medium else FontWeight.Bold,
-                    fontFeatureSettings = "tnum"
+                    fontWeight = if (isGhost1Rm) FontWeight.Medium else FontWeight.Bold
                 ),
                 color = if (isGhost1Rm) IrisTheme.colors.contentTertiary else IrisTheme.colors.content,
                 textAlign = TextAlign.Center,
-                maxLines = 1,
-                softWrap = false,
                 modifier = Modifier.width(44.dp)
             )
 

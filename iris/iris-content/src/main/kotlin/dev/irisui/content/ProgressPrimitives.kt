@@ -1,5 +1,7 @@
 package dev.irisui.content
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -13,11 +15,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -67,17 +74,31 @@ fun IrisProgressStatusBadge(
     notStartedContentColor: Color = IrisTheme.colors.contentSecondary,
 ) {
     val colors = IrisTheme.colors
+    val motion = IrisTheme.motion
     val shape = RoundedCornerShape(12.dp)
-    val bg = when (state) {
+    val targetBg = when (state) {
         IrisProgressState.COMPLETED -> completedColor
         IrisProgressState.IN_PROGRESS -> colors.accent.copy(alpha = if (colors.isDark) 0.22f else 0.14f)
         IrisProgressState.NOT_STARTED -> notStartedContainerColor
     }
-    val fg = when (state) {
+    val targetFg = when (state) {
         IrisProgressState.COMPLETED -> Color.White
         IrisProgressState.IN_PROGRESS -> colors.accentText
         IrisProgressState.NOT_STARTED -> notStartedContentColor
     }
+    val bg by animateColorAsState(targetValue = targetBg, animationSpec = motion.fade(), label = "badgeBg")
+    val fg by animateColorAsState(targetValue = targetFg, animationSpec = motion.fade(), label = "badgeFg")
+
+    val popScale = remember { Animatable(1f) }
+    var prevState by remember { mutableStateOf(state) }
+    LaunchedEffect(state) {
+        if (state == IrisProgressState.COMPLETED && prevState != IrisProgressState.COMPLETED) {
+            popScale.snapTo(0.80f)
+            popScale.animateTo(1f, motion.press)
+        }
+        prevState = state
+    }
+
     val ringModifier = if (state == IrisProgressState.IN_PROGRESS) {
         Modifier.border(
             width = 1.dp,
@@ -91,6 +112,11 @@ fun IrisProgressStatusBadge(
     Box(
         modifier = modifier
             .size(size)
+            .graphicsLayer {
+                val s = popScale.value
+                scaleX = s
+                scaleY = s
+            }
             .clip(shape)
             .background(bg)
             .then(ringModifier),
@@ -132,18 +158,21 @@ fun IrisProgressCounterPill(
     onClick: (() -> Unit)? = null,
 ) {
     val colors = IrisTheme.colors
+    val motion = IrisTheme.motion
     val haptics = LocalColorOSHaptics.current
     val pillShape = IrisTheme.shapes.pill
-    val bg = when (state) {
+    val targetBg = when (state) {
         IrisProgressState.COMPLETED -> completedColor.copy(alpha = if (colors.isDark) 0.20f else 0.12f)
         IrisProgressState.IN_PROGRESS -> colors.accent.copy(alpha = if (colors.isDark) 0.22f else 0.13f)
         IrisProgressState.NOT_STARTED -> if (onClick != null) colors.field else Color.Transparent
     }
-    val fg = when (state) {
+    val targetFg = when (state) {
         IrisProgressState.COMPLETED -> completedColor
         IrisProgressState.IN_PROGRESS -> colors.accentText
         IrisProgressState.NOT_STARTED -> colors.contentSecondary
     }
+    val bg by animateColorAsState(targetValue = targetBg, animationSpec = motion.fade(), label = "counterBg")
+    val fg by animateColorAsState(targetValue = targetFg, animationSpec = motion.fade(), label = "counterFg")
     val interactionSource = remember { MutableInteractionSource() }
     val clickModifier = if (onClick != null) {
         Modifier
@@ -188,15 +217,10 @@ fun IrisProgressCounterPill(
                     .background(colors.accent),
             )
         }
-        IrisText(
+        IrisRollingText(
             text = text,
-            style = IrisTheme.typography.label.copy(
-                fontWeight = FontWeight.SemiBold,
-                fontFeatureSettings = "tnum",
-            ),
+            style = IrisTheme.typography.label.copy(fontWeight = FontWeight.SemiBold),
             color = fg,
-            maxLines = 1,
-            softWrap = false,
         )
         if (showChevron) {
             IrisIcon(

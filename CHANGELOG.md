@@ -3,6 +3,17 @@
 All notable changes to **Martin 2.0** (`com.martin.fitness`) are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.10.6] - 2027-01-01
+
+### Added & Polished (120Hz Iris Motion & Pre-Wave-2 Polish — Zero Room Schema Changes)
+- **Iris 120Hz Motion Primitives (`iris-content/RollingText.kt`, `ProgressPrimitives.kt`, `AdaptiveControls.kt`):**
+  - Added reusable `IrisRollingText` (`tnum` vertical slide + fade counter driven by `IrisEasing.Decelerate`) powering progress pills (`0/7 done`, `1/3`, `3/3 ✓`) and live Epley `1RM` readouts without horizontal jitter.
+  - Added GPU-only `graphicsLayer` spring pop (`IrisTheme.motion.press`) on set checkmarks (`IrisSetCheckButton`) and completed exercise badges (`IrisProgressStatusBadge`), smooth `IrisTheme.motion.soft` row dimming, smooth `IrisTheme.motion.fade()` chip state transitions, and a smooth ColorOS 17 `pageSpec()` entrance on `FocusedExerciseOverlay`.
+- **Targeted UI & Copy Polish (`TodayScreen`, `PrsVolumeScreen`, `AnchorProgressionCalculatorTest`):**
+  - Smoothly faded the `Viewing <Day> · Reset to Today` override pill in the draw phase (`graphicsLayer`, `0..36.dp` scroll) alongside `LargeTitle` so it never sits half-submerged in the top scrim.
+  - Updated `Bodyweight & Relative Strength` subtitle to `"1RM ÷ BW strength ratios on your 5 ★ anchors."` and added an explicit Pull anchor (`Wide T-Bar Row`, `202L`) unit test.
+- Bumped version metadata to `versionCode = 36` and `versionName = "1.10.6"`.
+
 ## [1.10.5] - 2027-01-01
 
 ### Added & Polished (Iris UI-First Non-Linear Gym Flow — Zero Room Schema Changes)

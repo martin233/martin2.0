@@ -1,6 +1,7 @@
 package com.martin.fitness.ui.screens.today
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -716,6 +717,11 @@ internal fun WorkoutOverviewExerciseListCard(
                 item.completedSetCount > 0 -> IrisProgressState.IN_PROGRESS
                 else -> IrisProgressState.NOT_STARTED
             }
+            val rowContentAlpha by animateFloatAsState(
+                targetValue = if (progressState == IrisProgressState.COMPLETED) 0.56f else 1f,
+                animationSpec = IrisTheme.motion.soft,
+                label = "overviewRowAlpha"
+            )
 
             Row(
                 modifier = Modifier
@@ -756,7 +762,7 @@ internal fun WorkoutOverviewExerciseListCard(
                     modifier = Modifier
                         .weight(1f)
                         .graphicsLayer {
-                            alpha = if (progressState == IrisProgressState.COMPLETED) 0.56f else 1f
+                            alpha = rowContentAlpha
                         },
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {

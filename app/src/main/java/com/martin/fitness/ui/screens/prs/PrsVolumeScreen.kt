@@ -704,7 +704,7 @@ private fun BodyweightRelativeStrengthCard(
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    text = "Powers × BW strength ratios on your 5 ★ anchors.",
+                    text = "1RM ÷ BW strength ratios on your 5 ★ anchors.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

@@ -82,6 +82,8 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
@@ -311,12 +313,28 @@ fun TodayScreen(
                 }
             }
 
-            // Subtle override chip shown ONLY when viewing a non-today day picked from Plan
+            // Subtle override chip shown ONLY when viewing a non-today day picked from Plan.
+            // Fades out cleanly in the draw phase alongside the collapsing LargeTitle so it
+            // never sits half-submerged in the top ProgressiveBlur scrim while scrolling.
             if (isManualDayOverride) {
                 item(key = "manual_day_override_chip") {
+                    val density = LocalDensity.current
+                    val fadeDistancePx = with(density) { 36.dp.toPx() }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .graphicsLayer {
+                                val scrollPx = if (listState.firstVisibleItemIndex == 0) {
+                                    listState.firstVisibleItemScrollOffset.toFloat()
+                                } else {
+                                    fadeDistancePx
+                                }
+                                val progress = (scrollPx / fadeDistancePx).coerceIn(0f, 1f)
+                                alpha = 1f - progress
+                                val s = 1f - 0.06f * progress
+                                scaleX = s
+                                scaleY = s
+                            }
                             .padding(horizontal = 16.dp),
                         horizontalArrangement = Arrangement.Start
                     ) {

@@ -138,6 +138,63 @@ class AnchorProgressionCalculatorTest {
     }
 
     @Test
+    fun `pull anchor Wide T-Bar Row plots Set 1 Epley 1RM for both default and swapped sessions`() {
+        // Seeded Pull anchor: id = 202L ("Chest-Supported Wide T-Bar Row (Machine)")
+        val wideTBarRowId = 202L
+        val logs = listOf(
+            // Week 1: default Wide T-Bar Row (with a warm-up set logged beforehand)
+            AnchorSetLogPoint(
+                exerciseId = wideTBarRowId,
+                weekNumber = 1,
+                setNumber = -1,
+                weightKg = 35.0,
+                reps = 8,
+                isCompleted = true,
+                isWarmup = true
+            ),
+            AnchorSetLogPoint(
+                exerciseId = wideTBarRowId,
+                weekNumber = 1,
+                setNumber = 1,
+                weightKg = 70.0,
+                reps = 7,
+                isCompleted = true,
+                isWarmup = false
+            ),
+            AnchorSetLogPoint(
+                exerciseId = wideTBarRowId,
+                weekNumber = 1,
+                setNumber = 2,
+                weightKg = 60.0,
+                reps = 10,
+                isCompleted = true,
+                isWarmup = false
+            ),
+            // Week 2: session-swapped Pull anchor still persists under exerciseId = 202L
+            AnchorSetLogPoint(
+                exerciseId = wideTBarRowId,
+                weekNumber = 2,
+                setNumber = 1,
+                weightKg = 75.0,
+                reps = 7,
+                isCompleted = true,
+                isWarmup = false
+            )
+        )
+
+        val result = AnchorProgressionCalculator.computeWeeklyProgression(wideTBarRowId, logs)
+        val w1Expected = TrainingCalculators.calculateEpley1Rm(70.0, 7)
+        val w2Expected = TrainingCalculators.calculateEpley1Rm(75.0, 7)
+
+        assertEquals(2, result.weeklyEpley1Rm.size)
+        assertEquals(w1Expected, result.weeklyEpley1Rm[1]!!, 0.001)
+        assertEquals(w2Expected, result.weeklyEpley1Rm[2]!!, 0.001)
+        assertEquals(w1Expected, result.baseline1Rm!!, 0.001)
+        assertEquals(w2Expected, result.peak1Rm!!, 0.001)
+        assertEquals(w2Expected - w1Expected, result.gainKg!!, 0.001)
+    }
+
+    @Test
     fun `warm-up only logs produce empty anchor progression`() {
         val rdlId = 602L
         val logs = listOf(

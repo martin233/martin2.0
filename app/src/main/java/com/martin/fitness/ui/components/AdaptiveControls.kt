@@ -1,6 +1,7 @@
 package com.martin.fitness.ui.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -25,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -168,6 +171,17 @@ fun IrisSetCheckButton(
         label = "setCheckTint"
     )
 
+    val motion = IrisTheme.motion
+    val checkPopScale = remember { Animatable(1f) }
+    var prevChecked by remember { mutableStateOf(checked) }
+    LaunchedEffect(checked) {
+        if (checked && !prevChecked) {
+            checkPopScale.snapTo(0.76f)
+            checkPopScale.animateTo(1f, motion.press)
+        }
+        prevChecked = checked
+    }
+
     Box(
         modifier = modifier
             .size(44.dp)
@@ -198,7 +212,12 @@ fun IrisSetCheckButton(
             imageVector = Icons.Rounded.Check,
             contentDescription = if (checked) "Set completed" else "Mark set complete",
             tint = iconTint,
-            size = 20.dp
+            size = 20.dp,
+            modifier = Modifier.graphicsLayer {
+                val s = checkPopScale.value
+                scaleX = s
+                scaleY = s
+            }
         )
     }
 }
