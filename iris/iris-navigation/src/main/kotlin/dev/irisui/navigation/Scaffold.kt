@@ -74,7 +74,7 @@ fun IrisScaffold(
     val topBarHeight = if (topBar != null) IrisTopBarDefaults.Height else 0.dp
     val hasBottom = bottomBar != null || floatingActionButton != null
     val fabAbove = fabAbovePill && floatingActionButton != null && bottomBar != null
-    val bottomArea = if (hasBottom) 58.dp + 16.dp + 28.dp + (if (fabAbove) 64.dp else 0.dp) else 0.dp
+    val bottomArea = if (hasBottom) 58.dp + 4.dp + 20.dp + (if (fabAbove) 64.dp else 0.dp) else 0.dp
     val bottomDockMistBrush = remember(colors.background) {
         Brush.verticalGradient(
             0.00f to Color.Transparent,
@@ -104,7 +104,7 @@ fun IrisScaffold(
             ProgressiveBlur(
                 Modifier
                     .fillMaxWidth()
-                    .height(statusTop + topBarHeight + 12.dp)
+                    .height(statusTop + topBarHeight + 18.dp)
                     .graphicsLayer { alpha = topBlurAlpha() },
             )
             if (topBar != null) {
@@ -117,7 +117,7 @@ fun IrisScaffold(
                     Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
-                        .height(navBottom + 104.dp)
+                        .height(navBottom + 92.dp)
                         .background(bottomDockMistBrush),
                 )
                 Box(
@@ -125,7 +125,7 @@ fun IrisScaffold(
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
                         .navigationBarsPadding()
-                        .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                        .padding(start = 16.dp, end = 16.dp, bottom = 4.dp),
                 ) {
                     if (fabAbove) {
                         Column(

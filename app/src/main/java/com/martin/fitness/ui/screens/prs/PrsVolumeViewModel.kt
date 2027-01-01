@@ -6,6 +6,8 @@ import com.martin.fitness.data.local.BodyRecoveryLogEntity
 import com.martin.fitness.data.local.BodyweightLogEntity
 import com.martin.fitness.data.local.MesocycleEntity
 import com.martin.fitness.data.repository.FitnessRepository
+import com.martin.fitness.domain.AnchorProgressionCalculator
+import com.martin.fitness.domain.AnchorSetLogPoint
 import com.martin.fitness.domain.BodyweightPoint
 import com.martin.fitness.domain.CompletedSetVolumePoint
 import com.martin.fitness.domain.RelativeStrengthCalculator
@@ -90,9 +92,8 @@ class PrsVolumeViewModel @Inject constructor(
                 combine(
                     basePrsFlow,
                     repository.observeCompletedSetsForWeek(meso.id, activeWeek),
-                    repository.observeSwapsForMesocycle(meso.id),
                     repository.observeBodyweightLogs()
-                ) { bundle, completedSets, mesoSwaps, bodyweightLogs ->
+                ) { bundle, completedSets, bodyweightLogs ->
                     val allExercises = bundle.allExercises
                     val anchorExercises = bundle.anchorExercises
                     val topSetLogs = bundle.topSetLogs
@@ -104,55 +105,44 @@ class PrsVolumeViewModel @Inject constructor(
                     val bwSevenDayDelta = RelativeStrengthCalculator.calculateSevenDayDelta(bwPoints)
                     val zone = ZoneId.systemDefault()
 
-                    val swappedAnchorWeeks = mesoSwaps
-                        .map { it.weekNumber to it.exercisePlanId }
-                        .toSet()
-
-                    val logsByExercise = topSetLogs
-                        .filter { !it.isWarmup && it.setNumber == 1 }
+                    val anchorLogPointsByExercise = topSetLogs
+                        .map { log ->
+                            AnchorSetLogPoint(
+                                exerciseId = log.exerciseId,
+                                weekNumber = log.weekNumber,
+                                setNumber = log.setNumber,
+                                weightKg = log.weightKg,
+                                reps = log.reps,
+                                isCompleted = log.isCompleted,
+                                isWarmup = log.isWarmup,
+                                completedAtMillis = log.completedAtMillis
+                            )
+                        }
                         .groupBy { it.exerciseId }
 
                     val anchorUiList = anchorExercises.map { anchor ->
-                        val exLogs = logsByExercise[anchor.id].orEmpty()
-                        val byWeek = buildMap {
-                            for (week in 1..7) {
-                                if ((week to anchor.id) in swappedAnchorWeeks) continue
-                                val log = exLogs.firstOrNull { it.weekNumber == week }
-                                val w = log?.weightKg
-                                val r = log?.reps
-                                if (w != null && r != null && w > 0.0 && r > 0) {
-                                    put(week, TrainingCalculators.calculateEpley1Rm(w, r))
-                                }
-                            }
-                        }
-                        val sortedValues = byWeek.entries.sortedBy { it.key }.map { it.value }
-                        val baseline = sortedValues.firstOrNull()
-                        val peakEntry = byWeek.maxByOrNull { it.value }
-                        val peak = peakEntry?.value
-                        val gainKg = if (baseline != null && peak != null) peak - baseline else null
-                        val gainPct = if (baseline != null && baseline > 0.0 && gainKg != null) {
-                            (gainKg / baseline) * 100.0
-                        } else {
-                            null
-                        }
-
-                        val peakLogDateIso = peakEntry?.key?.let { peakWeek ->
-                            exLogs.firstOrNull { it.weekNumber == peakWeek }?.completedAtMillis?.let { millis ->
-                                Instant.ofEpochMilli(millis).atZone(zone).toLocalDate().toString()
-                            }
+                        val exLogs = anchorLogPointsByExercise[anchor.id].orEmpty()
+                        val progression = AnchorProgressionCalculator.computeWeeklyProgression(
+                            anchorExerciseId = anchor.id,
+                            logs = exLogs
+                        )
+                        val peakLogDateIso = progression.peakWeekCompletedAtMillis?.let { millis ->
+                            Instant.ofEpochMilli(millis).atZone(zone).toLocalDate().toString()
                         }
                         val resolvedBw = RelativeStrengthCalculator.resolveBodyweightForDate(bwPoints, peakLogDateIso)
-                        val relStrength = peak?.let { RelativeStrengthCalculator.calculateRatio(it, resolvedBw) }
+                        val relStrength = progression.peak1Rm?.let {
+                            RelativeStrengthCalculator.calculateRatio(it, resolvedBw)
+                        }
 
                         AnchorProgressionUi(
                             exerciseId = anchor.id,
                             exerciseName = anchor.name,
                             shortName = abbreviateAnchorName(anchor.name),
-                            weeklyEpley1Rm = byWeek,
-                            baseline1Rm = baseline,
-                            peak1Rm = peak,
-                            gainKg = gainKg,
-                            gainPercent = gainPct,
+                            weeklyEpley1Rm = progression.weeklyEpley1Rm,
+                            baseline1Rm = progression.baseline1Rm,
+                            peak1Rm = progression.peak1Rm,
+                            gainKg = progression.gainKg,
+                            gainPercent = progression.gainPercent,
                             relativeStrengthRatio = relStrength
                         )
                     }

@@ -3,6 +3,21 @@
 All notable changes to **Martin 2.0** (`com.martin.fitness`) are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.10.3] - 2027-01-01
+
+### Fixed & Polished (Wave 2 — Zero Room Schema Changes)
+- **5-Anchor Epley 1RM Dashboard (`AnchorProgressionCalculator`, `Daos`, `PrsVolumeViewModel`):**
+  - Resolved anchor progression strictly by canonical anchor `exerciseId` so session-swapped anchors (e.g., `Hack / Pendulum` swapped to `Smith machine squat`) still plot under their canonical slot, while continuing to exclude warm-up sets (`isWarmup == true` / `setNumber <= 0`) and selecting the first completed working set per week. Added `AnchorProgressionCalculatorTest`.
+- **`PRs & Volume` Row Typography (`PrsVolumeScreen`):**
+  - Shortened anchor progression subtitles to compact tabular-numeral `"117.2 → 117.2 kg"` (`tnum`, `maxLines = 1`) so values never clip beside delta or relative-strength badges.
+- **Top-Bar Scrim & Lowered Bottom Dock (`ProgressiveBlur`, `Scaffold`):**
+  - Strengthened the top-bar dissolve scrim (`tintAlpha = 1.0f`, solid backing through `64%` + `18.dp` tail) so scrolled headers never bleed behind collapsed titles in Light, Dark, or AMOLED Pure Black.
+  - Lowered the floating bottom tab bar (`16.dp` → `4.dp` above `navigationBarsPadding()`) so the dock and floating rest timer sit cleanly above Android's gesture bar.
+- **`Mesocycle Week` Sheet, `Today` Overview & Copy Polish (`StyledComponents`, `WorkoutOverviewComponents`, `TrainingCalculators`, `DefaultProgramSeed`, `DomainModels`):**
+  - Made `WeekPickerBottomSheet` vertically scrollable with `navigationBarsPadding()` + `28.dp` bottom padding so `Week 7 · Deload` never clips, and swept all remaining `"Block A"` copy to `"Plyo Primer"`.
+  - Shortened the completed `Today` Hero CTA to `"18/18 · Review"` and allowed `maxLines = 2` on Warm-Up row subtitles across all 5 lifting days.
+- Bumped version metadata to `versionCode = 33` and `versionName = "1.10.3"`.
+
 ## [1.10.2] - 2026-12-30
 
 ### Fixed (Zero Room Schema Changes)

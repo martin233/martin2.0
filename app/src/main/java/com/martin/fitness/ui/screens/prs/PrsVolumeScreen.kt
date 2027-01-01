@@ -436,7 +436,7 @@ private fun AnchorSummaryRow(
                 )
                 Text(
                     text = if (anchor.baseline1Rm != null && anchor.peak1Rm != null) {
-                        "Base ${TrainingCalculators.formatWeight(anchor.baseline1Rm)} → Peak ${TrainingCalculators.formatWeight(anchor.peak1Rm)} kg"
+                        "${TrainingCalculators.formatWeight(anchor.baseline1Rm)} → ${TrainingCalculators.formatWeight(anchor.peak1Rm)} kg"
                     } else {
                         "No top sets logged yet"
                     },

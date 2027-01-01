@@ -28,7 +28,7 @@ enum class MuscleGroup(
 @Serializable
 enum class CardioSessionType(val displayName: String) {
     SPRINTS("Optional Sprints"),
-    PLYO_PRIMER("Block A Plyo Primer"),
+    PLYO_PRIMER("Plyo Primer"),
     ZONE2("Zone 2 Conditioning")
 }
 

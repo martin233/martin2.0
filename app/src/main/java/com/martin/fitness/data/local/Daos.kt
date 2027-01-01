@@ -83,8 +83,8 @@ interface WorkoutSetLogDao {
 
     @Query(
         "SELECT * FROM workout_set_logs " +
-            "WHERE mesocycleId = :mesocycleId AND setNumber = 1 AND isWarmup = 0 " +
-            "ORDER BY weekNumber ASC"
+            "WHERE mesocycleId = :mesocycleId AND isWarmup = 0 AND setNumber > 0 " +
+            "ORDER BY weekNumber ASC, setNumber ASC"
     )
     fun observeTopSetsForMesocycle(mesocycleId: Long): Flow<List<WorkoutSetLogEntity>>
 

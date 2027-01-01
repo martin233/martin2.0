@@ -330,7 +330,7 @@ internal fun WorkoutOverviewHeroCard(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    text = "$completedSets/$totalSets sets · Tap to review",
+                                    text = "$completedSets/$totalSets · Review",
                                     style = MaterialTheme.typography.labelMedium.copy(
                                         fontWeight = FontWeight.SemiBold,
                                         fontFeatureSettings = "tnum"
@@ -460,7 +460,7 @@ internal fun WorkoutOverviewExerciseListCard(
                         text = warmupProtocol.subtitle,
                         style = MaterialTheme.typography.bodySmall,
                         color = IrisTheme.colors.contentSecondary,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                 }

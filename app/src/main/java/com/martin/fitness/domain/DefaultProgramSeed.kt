@@ -62,7 +62,7 @@ object DefaultProgramSeed {
             shortLabel = "Wed",
             fullDayName = "Wednesday",
             splitTitle = "Legs A",
-            subtitle = "18 sets + Block A Plyo Primer + Flush",
+            subtitle = "18 sets + Plyo Primer + Flush",
             hasPostLegFlush = true
         ),
         DayScheduleMeta(
@@ -115,7 +115,7 @@ object DefaultProgramSeed {
         SeedCardioTemplate(
             dayOfWeek = 3,
             sessionType = CardioSessionType.PLYO_PRIMER,
-            title = "Block A Plyo Primer",
+            title = "Plyo Primer",
             protocol = "FIRST while fresh (W2–W5): Standing Box Jump (up to 90 cm) or Depth→Box (30→60 cm), 3–4×3–5 (max 20 contacts), 2–3 min rest.",
             defaultModality = "Depth→Box (30→60 cm)",
             defaultDropCm = 30,

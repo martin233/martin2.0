@@ -34,25 +34,29 @@ fun ProgressiveBlur(
     maxBlur: Dp = (26f / 3f).dp,
     steps: Int = 5,
     tint: Color = IrisTheme.colors.background,
-    tintAlpha: Float = 0.94f,
+    tintAlpha: Float = 1.0f,
 ) {
     val isLight = !IrisTheme.colors.isDark
     val scrimBrush = remember(tint, tintAlpha, isLight) {
         val peak = tintAlpha.coerceIn(0f, 1f)
         if (isLight) {
-            // Stronger mid-band dissolve in Light mode so saturated blue buttons/links
-            // disappear completely behind the top glass toolbar icons while scrolling.
+            // Solid page-color backing through the status bar & collapsed top-bar band,
+            // then a smooth multi-stop dissolve so saturated controls never bleed through.
             Brush.verticalGradient(
                 0.00f to tint.copy(alpha = peak),
-                0.56f to tint.copy(alpha = (peak * 0.94f).coerceIn(0f, 1f)),
-                0.80f to tint.copy(alpha = (peak * 0.56f).coerceIn(0f, 1f)),
+                0.64f to tint.copy(alpha = peak),
+                0.82f to tint.copy(alpha = (peak * 0.78f).coerceIn(0f, 1f)),
+                0.93f to tint.copy(alpha = (peak * 0.34f).coerceIn(0f, 1f)),
                 1.00f to Color.Transparent,
             )
         } else {
+            // Solid dark / AMOLED #000000 backing through the collapsed title band so scrolled
+            // white section headers (e.g., "Week 1 Schedule") never ghost behind the top bar.
             Brush.verticalGradient(
                 0.00f to tint.copy(alpha = peak),
-                0.56f to tint.copy(alpha = peak * 0.84f),
-                0.82f to tint.copy(alpha = peak * 0.36f),
+                0.64f to tint.copy(alpha = peak),
+                0.82f to tint.copy(alpha = (peak * 0.76f).coerceIn(0f, 1f)),
+                0.93f to tint.copy(alpha = (peak * 0.32f).coerceIn(0f, 1f)),
                 1.00f to Color.Transparent,
             )
         }

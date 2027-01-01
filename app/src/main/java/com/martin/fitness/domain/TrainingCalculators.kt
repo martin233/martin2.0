@@ -192,7 +192,7 @@ object TrainingCalculators {
             weekNumber = 2,
             rirTarget = "2 RIR",
             phaseTitle = "Accumulation I",
-            guidance = "Progressive load/reps at 2 RIR. Sprints & Block A Plyo Primer active.",
+            guidance = "Progressive load/reps at 2 RIR. Sprints & Plyo Primer active.",
             skipSprints = false,
             skipPlyo = false,
             optionalReducedPlyo = false,
