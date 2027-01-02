@@ -178,16 +178,15 @@ object GlassDefaults {
         rimHighlight = highlight,
         rimShade = shade,
         rimWidth = 0.7.dp,
-        // Measured on the Clock pill over black: 2 levels of light along the top and the sides (fading over ~10 dp) and about
-        // 12 levels along the bottom edge that reach ~17 dp inwards.
-        edgeGlowTop = Color.White.copy(alpha = if (dark) 0.02f else 0.12f),
-        edgeGlowBottom = Color.White.copy(alpha = if (dark) 0.02f else 0.12f),
+        // Measured on the Clock pill over black: soft specular inner edge light.
+        // Keep Light Mode outer glow transparent so border-only frosted glass stays crisp with zero gray smudges.
+        edgeGlowTop = Color.White.copy(alpha = if (dark) 0.03f else 0.14f),
+        edgeGlowBottom = Color.White.copy(alpha = if (dark) 0.02f else 0.08f),
         edgeGlowRadius = 8.dp,
-        bottomGlow = Color.White.copy(alpha = if (dark) 0.10f else 0.3f),
-        bottomGlowRadius = 13.3.dp,
-        // Measured under the Clock pill over black: 27 levels at the edge, falling to 0 within 14 px, only below the straight part.
-        outerGlow = Color.White.copy(alpha = if (dark) 0.112f else 0.3f),
-        outerGlowOffset = 2.1.dp,
+        bottomGlow = Color.White.copy(alpha = if (dark) 0.08f else 0.18f),
+        bottomGlowRadius = 12.dp,
+        outerGlow = if (dark) Color.White.copy(alpha = 0.09f) else Color.Transparent,
+        outerGlowOffset = 2.dp,
         outerGlowRadius = 1.4.dp,
     )
 
@@ -214,12 +213,11 @@ object GlassDefaults {
     fun toolbarButton(): GlassStyle {
         val c = IrisTheme.colors
         return surface(GlassMaterials.topBar(c.isDark)).copy(
-            rimHighlight = c.content.copy(alpha = 0.05f),
-            rimShade = c.content.copy(alpha = 0.045f),
-            // The round toolbar buttons: 20 levels under the disc, falling to 0 within 16 px.
-            outerGlow = Color.White.copy(alpha = if (c.isDark) 0.078f else 0.25f),
-            outerGlowOffset = 3.dp,
-            outerGlowRadius = 1.83.dp,
+            rimHighlight = if (c.isDark) Color.White.copy(alpha = 0.18f) else Color.Transparent,
+            rimShade = if (c.isDark) Color.White.copy(alpha = 0.06f) else Color.Transparent,
+            outerGlow = if (c.isDark) Color.White.copy(alpha = 0.07f) else Color.Transparent,
+            outerGlowOffset = 2.5.dp,
+            outerGlowRadius = 1.6.dp,
         )
     }
 

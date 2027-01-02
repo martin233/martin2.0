@@ -8,37 +8,38 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import androidx.core.app.NotificationCompat
-import androidx.core.content.ContextCompat
-import androidx.core.graphics.drawable.DrawableCompat
-import androidx.core.graphics.drawable.IconCompat
 import com.martin.fitness.MainActivity
 import com.martin.fitness.R
 import com.martin.fitness.ui.timer.RestTimerService
 import com.martin.fitness.widget.MartinGlanceWidget
 import java.util.concurrent.ConcurrentHashMap
-import kotlin.math.roundToInt
 
 /**
- * Tiered Live Update notification builder for Martin 2.0:
+ * Tiered Live Update notification builder for Heracles:
  * - **API 37+ seam:** Ready for `NotificationCompat.MetricStyle` once `compileSdk = 37` and
  *   `androidx.core:core:1.19.0+` are adopted (backed by `LiveNotificationSpec.metrics`).
  * - **API 36 (Android 16 / ColorOS 17 Fluid Cloud):** Uses `NotificationCompat.ProgressStyle`
- *   exclusively (zero `RemoteViews`, `colorized = false`, `setRequestPromotedOngoing(true)`).
+ *   exclusively (zero `RemoteViews`, `colorized = false`, `setRequestPromotedOngoing(true)`,
+ *   no `setProgressTrackerIcon` clutter on the track).
  * - **API < 36:** Standard ongoing chronometer + `setProgress(...)` fallback.
  *
- * Also constructs a fully promotable redacted `setPublicVersion(...)` when
- * `spec.visibility == NotificationCompat.VISIBILITY_PRIVATE`, keeping the lockscreen pill promoted
- * without exposing exercise names, weights, reps, or split details.
+ * Keeps `setSmallIcon(...)` strictly monochrome white while providing a distinct, cached
+ * `192×192` `setLargeIcon(...)` badge:
+ * - Active workout: dark-glass circular progress ring with Iris Blue sweep + centered `"X/Y"`
+ *   (or `"H"` monogram when `totalSets == 0` or on redacted lockscreen).
+ * - Rest timer: phase-colored circular badge (`#1A8CFF` / `#FF9F0A` / `#30D158`) with a crisp
+ *   geometric white `"H"` monogram cached per [RestTimerPhase].
  */
 object LiveNotificationTemplateBuilder {
 
     private const val EXTRA_REQUEST_PROMOTED_ONGOING_KEY = "android.requestPromotedOngoing"
-    private const val LARGE_ICON_SIZE_PX = 96
-    private const val TRACKER_ICON_SIZE_PX = 48
+    private const val LARGE_ICON_SIZE_PX = 192
 
     private const val REQUEST_OPEN_APP = 100
     private const val REQUEST_ADD_15S = 101
@@ -49,7 +50,17 @@ object LiveNotificationTemplateBuilder {
 
     const val EXTRA_LIVE_PILL_DAY_OF_WEEK = "com.martin.fitness.livepill.EXTRA_DAY_OF_WEEK"
 
-    private val tintedTimerBitmapCache = ConcurrentHashMap<Pair<Int, Int>, Bitmap>()
+    private const val MAX_WORKOUT_PROGRESS_BADGE_CACHE = 4
+
+    private val workoutProgressBadgeCache = object : LinkedHashMap<Pair<Int, Int>, Bitmap>(
+        MAX_WORKOUT_PROGRESS_BADGE_CACHE + 1,
+        0.75f,
+        true
+    ) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Pair<Int, Int>, Bitmap>?): Boolean =
+            size > MAX_WORKOUT_PROGRESS_BADGE_CACHE
+    }
+    private val restMonogramBadgeCache = ConcurrentHashMap<RestTimerPhase, Bitmap>()
 
     fun build(context: Context, spec: LiveNotificationSpec): Notification {
         val contentPendingIntent = buildOpenPendingIntent(context, spec)
@@ -73,7 +84,7 @@ object LiveNotificationTemplateBuilder {
 
         // When user enables Lockscreen Privacy (`showLockscreenDetails == false`), attach a fully
         // promotable redacted public version so Fluid Cloud / Android 16 lockscreen pills keep working
-        // with generic labels and zero exercise/weight/split leaks.
+        // with generic labels and zero exercise/weight/split/set-count leaks.
         if (spec.visibility == NotificationCompat.VISIBILITY_PRIVATE) {
             val publicVersion = createBasePromotableBuilder(
                 context = context,
@@ -176,21 +187,15 @@ object LiveNotificationTemplateBuilder {
             .setDeleteIntent(deletePendingIntent)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
 
-        if (spec.icon == LiveNotificationIcon.REST_STOPWATCH) {
-            renderTintedTimerBadgeBitmap(
-                context = context,
-                sizePx = LARGE_ICON_SIZE_PX,
-                badgeColorArgb = spec.accentColorArgb
-            )?.let { largeIconBitmap ->
-                builder.setLargeIcon(largeIconBitmap)
-            }
+        resolveLargeIconBitmap(spec, isPublicVersion)?.let { largeIconBitmap ->
+            builder.setLargeIcon(largeIconBitmap)
         }
 
         if (!subText.isNullOrBlank()) {
             builder.setSubText(subText)
         }
 
-        applyTieredStyle(context, builder, spec, isPublicVersion)
+        applyTieredStyle(builder, spec, isPublicVersion)
 
         val effectiveUsesChronometer = spec.usesChronometer && spec.showWhen && spec.whenEpochMs > 0L
         if (spec.showWhen && spec.whenEpochMs > 0L) {
@@ -218,15 +223,203 @@ object LiveNotificationTemplateBuilder {
         return builder
     }
 
+    private fun resolveLargeIconBitmap(
+        spec: LiveNotificationSpec,
+        isPublicVersion: Boolean
+    ): Bitmap? = when (spec.icon) {
+        LiveNotificationIcon.WORKOUT_DUMBBELL -> {
+            // Never leak set counts in redacted public lockscreen notifications
+            val completed = if (isPublicVersion) 0 else spec.completedWorkingSets
+            val total = if (isPublicVersion) 0 else spec.totalWorkingSets
+            renderWorkoutProgressRingBadge(completedSets = completed, totalSets = total)
+        }
+        LiveNotificationIcon.REST_STOPWATCH -> {
+            val phase = spec.restPhase ?: RestTimerPhase.RECOVERING
+            renderRestMonogramBadge(phase = phase)
+        }
+    }
+
+    /**
+     * Renders and caches a `192×192` dark-glass circular badge with an Iris Blue (`#1A8CFF`)
+     * progress ring and centered tabular `"X/Y"` text (or geometric `"H"` monogram when
+     * `totalSets == 0`). Cached by `(completedSets, totalSets)` so it only redraws on set changes.
+     */
+    internal fun renderWorkoutProgressRingBadge(
+        completedSets: Int,
+        totalSets: Int
+    ): Bitmap? {
+        val safeTotal = totalSets.coerceAtLeast(0)
+        val safeCompleted = if (safeTotal > 0) completedSets.coerceIn(0, safeTotal) else 0
+        val key = safeCompleted to safeTotal
+        synchronized(workoutProgressBadgeCache) {
+            workoutProgressBadgeCache[key]?.let { cached ->
+                if (!cached.isRecycled) return cached
+            }
+        }
+        val rendered = runCatching {
+            val size = LARGE_ICON_SIZE_PX
+            val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bitmap)
+            val center = size / 2f
+
+            // Dark-glass circular disc
+            val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.FILL
+                color = Color.rgb(22, 25, 31) // #16191F
+            }
+            canvas.drawCircle(center, center, center, bgPaint)
+
+            // Subtle outer specular rim
+            val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = 3f
+                color = Color.argb(38, 255, 255, 255)
+            }
+            canvas.drawCircle(center, center, center - 1.5f, rimPaint)
+
+            // Progress track & Iris Blue arc
+            val ringStroke = 14f
+            val ringInset = 18f
+            val arcRect = RectF(ringInset, ringInset, size - ringInset, size - ringInset)
+
+            val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = ringStroke
+                color = Color.argb(36, 255, 255, 255)
+            }
+            canvas.drawArc(arcRect, 0f, 360f, false, trackPaint)
+
+            if (safeTotal > 0) {
+                val fraction = (safeCompleted.toFloat() / safeTotal.toFloat()).coerceIn(0f, 1f)
+                if (fraction > 0f) {
+                    val sweepPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        style = Paint.Style.STROKE
+                        strokeWidth = ringStroke
+                        strokeCap = Paint.Cap.ROUND
+                        color = LiveNotificationContentCalculator.COLOR_ACTIVE_WORKOUT_BLUE
+                    }
+                    canvas.drawArc(arcRect, -90f, 360f * fraction, false, sweepPaint)
+                }
+
+                val label = "$safeCompleted/$safeTotal"
+                val textSizePx = when {
+                    label.length <= 3 -> 56f
+                    label.length == 4 -> 50f
+                    else -> 43f
+                }
+                val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.WHITE
+                    textAlign = Paint.Align.CENTER
+                    textSize = textSizePx
+                    typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                    fontFeatureSettings = "tnum"
+                }
+                val metrics = textPaint.fontMetrics
+                val baseline = center - (metrics.ascent + metrics.descent) / 2f
+                canvas.drawText(label, center, baseline, textPaint)
+            } else {
+                // Idle / 0-total / redacted lockscreen fallback: clean geometric "H" monogram
+                val accentArcPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.STROKE
+                    strokeWidth = ringStroke
+                    color = Color.argb(90, 26, 140, 255)
+                }
+                canvas.drawArc(arcRect, 0f, 360f, false, accentArcPaint)
+                drawGeometricHMonogram(canvas, size = size.toFloat(), scale = 0.40f)
+            }
+            bitmap
+        }.getOrNull() ?: return null
+
+        synchronized(workoutProgressBadgeCache) {
+            workoutProgressBadgeCache[key] = rendered
+        }
+        return rendered
+    }
+
+    /**
+     * Renders and caches a `192×192` phase-colored circular badge (`#1A8CFF` / `#FF9F0A` /
+     * `#30D158` / `#8E8E93`) with a bold geometric white `"H"` monogram centered inside.
+     * Cached strictly per [RestTimerPhase] (at most 4 bitmaps total, zero per-tick allocation).
+     */
+    internal fun renderRestMonogramBadge(phase: RestTimerPhase): Bitmap? {
+        restMonogramBadgeCache[phase]?.let { cached ->
+            if (!cached.isRecycled) return cached
+        }
+        val rendered = runCatching {
+            val size = LARGE_ICON_SIZE_PX
+            val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bitmap)
+            val center = size / 2f
+
+            val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.FILL
+                color = phase.colorArgb
+            }
+            canvas.drawCircle(center, center, center, bgPaint)
+
+            val rimStroke = 5f
+            val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = rimStroke
+                color = Color.argb(60, 255, 255, 255)
+            }
+            canvas.drawCircle(center, center, center - rimStroke / 2f, rimPaint)
+
+            drawGeometricHMonogram(canvas, size = size.toFloat(), scale = 0.48f)
+            bitmap
+        }.getOrNull() ?: return null
+
+        restMonogramBadgeCache[phase] = rendered
+        return rendered
+    }
+
+    /**
+     * Draws a balanced, crisp geometric white "H" monogram centered on [canvas] with rounded caps
+     * so it renders identically across every Android OEM without font-metric drift.
+     */
+    private fun drawGeometricHMonogram(
+        canvas: Canvas,
+        size: Float,
+        scale: Float
+    ) {
+        val glyphH = size * scale
+        val glyphW = glyphH * 0.80f
+        val stroke = glyphH * 0.21f
+        val corner = stroke * 0.24f
+        val left = (size - glyphW) / 2f
+        val top = (size - glyphH) / 2f
+        val right = left + glyphW
+        val bottom = top + glyphH
+
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            color = Color.WHITE
+        }
+
+        // Left pillar
+        canvas.drawRoundRect(RectF(left, top, left + stroke, bottom), corner, corner, paint)
+        // Right pillar
+        canvas.drawRoundRect(RectF(right - stroke, top, right, bottom), corner, corner, paint)
+        // Centered crossbar
+        val barH = stroke * 0.90f
+        val barTop = (size - barH) / 2f
+        canvas.drawRoundRect(
+            RectF(left + stroke * 0.5f, barTop, right - stroke * 0.5f, barTop + barH),
+            corner,
+            corner,
+            paint
+        )
+    }
+
     /**
      * Tiered style application:
      * - API 37+ seam (`applyMetricStyleIfSupported`) ready for `NotificationCompat.MetricStyle`
      *   once `compileSdk = 37` and `androidx.core:core:1.19.0+` are enabled.
-     * - API 36: explicit `NotificationCompat.ProgressStyle` (do NOT also call `builder.setProgress`).
+     * - API 36: sleek colored `NotificationCompat.ProgressStyle` (omits `setProgressTrackerIcon`
+     *   so the bar stays uncluttered with zero duplicate icon).
      * - API < 36: standard ongoing `builder.setProgress`.
      */
     private fun applyTieredStyle(
-        context: Context,
         builder: NotificationCompat.Builder,
         spec: LiveNotificationSpec,
         isPublicVersion: Boolean
@@ -242,15 +435,6 @@ object LiveNotificationTemplateBuilder {
                 .setProgressSegments(listOf(segment))
                 .setProgress(clampedProgress)
                 .setStyledByProgress(true)
-            if (spec.icon == LiveNotificationIcon.REST_STOPWATCH) {
-                renderTintedTimerBadgeBitmap(
-                    context = context,
-                    sizePx = TRACKER_ICON_SIZE_PX,
-                    badgeColorArgb = spec.accentColorArgb
-                )?.let { trackerBitmap ->
-                    progressStyle.setProgressTrackerIcon(IconCompat.createWithBitmap(trackerBitmap))
-                }
-            }
             builder.setStyle(progressStyle)
         } else {
             builder.setProgress(safeMax, clampedProgress, false)
@@ -258,58 +442,9 @@ object LiveNotificationTemplateBuilder {
     }
 
     /**
-     * Renders and caches a crisp full-color circular timer badge (vibrant phase disc + subtle
-     * specular top rim + pure white `ic_stat_timer` vector) for `setLargeIcon(...)` and API 36+
-     * `ProgressStyle.setProgressTrackerIcon(...)`. Keeps `setSmallIcon(...)` monochrome white.
-     */
-    internal fun renderTintedTimerBadgeBitmap(
-        context: Context,
-        sizePx: Int,
-        badgeColorArgb: Int
-    ): Bitmap? {
-        if (sizePx <= 0) return null
-        val key = sizePx to badgeColorArgb
-        tintedTimerBitmapCache[key]?.let { cached ->
-            if (!cached.isRecycled) return cached
-        }
-        val rendered = runCatching {
-            val drawable = ContextCompat.getDrawable(context, R.drawable.ic_stat_timer)?.mutate()
-                ?: return@runCatching null
-            val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(bitmap)
-            val radius = sizePx / 2f
-
-            val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                style = Paint.Style.FILL
-                color = badgeColorArgb
-            }
-            canvas.drawCircle(radius, radius, radius, bgPaint)
-
-            val rimStroke = (sizePx * 0.032f).coerceAtLeast(1f)
-            val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                style = Paint.Style.STROKE
-                strokeWidth = rimStroke
-                color = Color.argb(56, 255, 255, 255)
-            }
-            canvas.drawCircle(radius, radius, radius - rimStroke / 2f, rimPaint)
-
-            val inset = (sizePx * 0.22f).roundToInt()
-            DrawableCompat.setTint(drawable, Color.WHITE)
-            drawable.setBounds(inset, inset, sizePx - inset, sizePx - inset)
-            drawable.draw(canvas)
-            bitmap
-        }.getOrNull() ?: return null
-
-        tintedTimerBitmapCache[key] = rendered
-        return rendered
-    }
-
-    /**
      * Reserved API 37+ `NotificationCompat.MetricStyle` hook (Option A: `compileSdk = 36` /
      * `core-ktx:1.17.0` does not compile `MetricStyle` yet, so API 37 falls through cleanly to
      * `NotificationCompat.ProgressStyle` until the SDK + Core 1.19.0+ upgrade is opted into).
-     * When enabled, `isPublicVersion == true` MUST omit sensitive metrics (e.g. set counts) and
-     * include only generic timer/elapsed metrics.
      */
     @Suppress("UNUSED_PARAMETER")
     private fun applyMetricStyleIfSupported(

@@ -6,6 +6,7 @@ import coil.ImageLoaderFactory
 import com.martin.fitness.data.backup.drive.DriveAutoBackupScheduler
 import com.martin.fitness.data.update.AppForegroundTracker
 import com.martin.fitness.data.update.AutoUpdateScheduler
+import com.martin.fitness.ui.timer.RestTimerController
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -24,6 +25,9 @@ class MartinApplication : Application(), ImageLoaderFactory {
     lateinit var driveAutoBackupScheduler: DriveAutoBackupScheduler
 
     @Inject
+    lateinit var restTimerController: RestTimerController
+
+    @Inject
     lateinit var coilImageLoader: dagger.Lazy<ImageLoader>
 
     override fun newImageLoader(): ImageLoader = coilImageLoader.get()
@@ -33,6 +37,7 @@ class MartinApplication : Application(), ImageLoaderFactory {
     override fun onCreate() {
         super.onCreate()
         registerActivityLifecycleCallbacks(AppForegroundTracker)
+        restTimerController.rehydrateFromPersistence()
         appScope.launch {
             try {
                 autoUpdateScheduler.syncSchedule(replaceExisting = false)

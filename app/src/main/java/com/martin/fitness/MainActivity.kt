@@ -62,7 +62,6 @@ class MainActivity : ComponentActivity() {
             val pendingFocusExerciseId by mainViewModel.pendingFocusExerciseId.collectAsStateWithLifecycle()
             val supplementTopBarDot by mainViewModel.supplementTopBarDot.collectAsStateWithLifecycle()
             val updateDownloadState by mainViewModel.downloadState.collectAsStateWithLifecycle()
-            val timerState by mainViewModel.timerState.collectAsStateWithLifecycle()
 
             MartinTheme(settings = themeSettings) {
                 MartinApp(
@@ -77,7 +76,7 @@ class MainActivity : ComponentActivity() {
                     pendingOpenFocusedWorkout = pendingOpenFocusedWorkout,
                     pendingFocusExerciseId = pendingFocusExerciseId,
                     updateDownloadState = updateDownloadState,
-                    timerState = timerState,
+                    timerStateFlow = mainViewModel.timerState,
                     onSelectDayFromPlan = mainViewModel::selectDayOverride,
                     onResetDayToToday = mainViewModel::resetDayToToday,
                     onConsumePendingFinishReview = mainViewModel::consumePendingFinishReview,

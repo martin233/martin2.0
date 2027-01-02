@@ -26,55 +26,92 @@ import dev.irisui.core.IrisTheme
  * The variable radius is built from [steps] stacked blurs of increasing radius, each fading in over its own slice
  * of the bar, which is indistinguishable from a true variable blur at five steps.
  */
+/** Anchor edge where [ProgressiveBlur] reaches full Gaussian blur strength. */
+enum class ProgressiveBlurDirection { Top, Bottom }
+
+/**
+ * ColorOS 17 progressive edge blur for top bars and floating bottom docks.
+ * Content scrolling past the edge is blurred with a radius that ramps smoothly from [maxBlur]
+ * at the anchored edge to `0.dp` at the inner edge, paired with a translucent page-colour dissolve
+ * so titles and chrome remain crisp while scrolled cards visibly glow underneath.
+ */
 @Composable
 fun ProgressiveBlur(
     modifier: Modifier = Modifier,
     backdrop: Backdrop? = LocalBackdrop.current,
-    /** Blur radius at the top edge (a Gaussian sigma; the stock value is 26 px at 480 dpi). */
-    maxBlur: Dp = (26f / 3f).dp,
+    /** Peak Gaussian blur radius at the anchored viewport edge. */
+    maxBlur: Dp = 18.dp,
     steps: Int = 5,
     tint: Color = IrisTheme.colors.background,
     tintAlpha: Float = 1.0f,
+    direction: ProgressiveBlurDirection = ProgressiveBlurDirection.Top,
 ) {
     val isLight = !IrisTheme.colors.isDark
-    val scrimBrush = remember(tint, tintAlpha, isLight) {
+    val scrimBrush = remember(tint, tintAlpha, isLight, direction) {
         val peak = tintAlpha.coerceIn(0f, 1f)
-        if (isLight) {
-            // Solid page-color backing through the status bar & collapsed top-bar band,
-            // then a smooth multi-stop dissolve so saturated controls never bleed through.
-            Brush.verticalGradient(
-                0.00f to tint.copy(alpha = peak),
-                0.64f to tint.copy(alpha = peak),
-                0.82f to tint.copy(alpha = (peak * 0.78f).coerceIn(0f, 1f)),
-                0.93f to tint.copy(alpha = (peak * 0.34f).coerceIn(0f, 1f)),
-                1.00f to Color.Transparent,
-            )
-        } else {
-            // Solid dark / AMOLED #000000 backing through the collapsed title band so scrolled
-            // white section headers (e.g., "Week 1 Schedule") never ghost behind the top bar.
-            Brush.verticalGradient(
-                0.00f to tint.copy(alpha = peak),
-                0.64f to tint.copy(alpha = peak),
-                0.82f to tint.copy(alpha = (peak * 0.76f).coerceIn(0f, 1f)),
-                0.93f to tint.copy(alpha = (peak * 0.32f).coerceIn(0f, 1f)),
-                1.00f to Color.Transparent,
-            )
+        when (direction) {
+            ProgressiveBlurDirection.Top -> if (isLight) {
+                Brush.verticalGradient(
+                    0.00f to tint.copy(alpha = peak * 0.80f),
+                    0.42f to tint.copy(alpha = peak * 0.54f),
+                    0.76f to tint.copy(alpha = peak * 0.22f),
+                    1.00f to Color.Transparent,
+                )
+            } else {
+                Brush.verticalGradient(
+                    0.00f to tint.copy(alpha = peak * 0.84f),
+                    0.42f to tint.copy(alpha = peak * 0.58f),
+                    0.76f to tint.copy(alpha = peak * 0.24f),
+                    1.00f to Color.Transparent,
+                )
+            }
+
+            ProgressiveBlurDirection.Bottom -> if (isLight) {
+                Brush.verticalGradient(
+                    0.00f to Color.Transparent,
+                    0.42f to tint.copy(alpha = peak * 0.20f),
+                    0.78f to tint.copy(alpha = peak * 0.54f),
+                    1.00f to tint.copy(alpha = peak * 0.82f),
+                )
+            } else {
+                Brush.verticalGradient(
+                    0.00f to Color.Transparent,
+                    0.42f to tint.copy(alpha = peak * 0.22f),
+                    0.78f to tint.copy(alpha = peak * 0.58f),
+                    1.00f to tint.copy(alpha = peak * 0.86f),
+                )
+            }
         }
     }
 
     Box(modifier) {
         for (k in 1..steps) {
-            // Layer k holds the full radius k / steps of maxBlur above the slice it fades in over.
+            // Layer k holds radius k / steps of maxBlur across its progressive edge slice.
             val sigma = maxBlur * (k.toFloat() / steps)
-            val fullUntil = 1f - k.toFloat() / steps
-            val goneFrom = 1f - (k - 1).toFloat() / steps
-            val maskBrush = remember(fullUntil, goneFrom) {
-                Brush.verticalGradient(
-                    0f to Color.Black,
-                    fullUntil.coerceAtLeast(0.0001f) to Color.Black,
-                    goneFrom to Color.Transparent,
-                    1f to Color.Transparent,
-                )
+            val maskBrush = remember(k, steps, direction) {
+                when (direction) {
+                    ProgressiveBlurDirection.Top -> {
+                        val fullUntil = (1f - k.toFloat() / steps).coerceAtLeast(0.0001f)
+                        val goneFrom = (1f - (k - 1).toFloat() / steps).coerceAtMost(1f)
+                        Brush.verticalGradient(
+                            0f to Color.Black,
+                            fullUntil to Color.Black,
+                            goneFrom to Color.Transparent,
+                            1f to Color.Transparent,
+                        )
+                    }
+
+                    ProgressiveBlurDirection.Bottom -> {
+                        val goneUntil = ((k - 1).toFloat() / steps).coerceAtLeast(0f)
+                        val fullFrom = (k.toFloat() / steps).coerceAtMost(0.9999f)
+                        Brush.verticalGradient(
+                            0f to Color.Transparent,
+                            goneUntil to Color.Transparent,
+                            fullFrom to Color.Black,
+                            1f to Color.Black,
+                        )
+                    }
+                }
             }
             Box(
                 Modifier

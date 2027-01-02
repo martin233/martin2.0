@@ -20,7 +20,11 @@ interface UpdateReceiverEntryPoint {
     fun autoUpdateScheduler(): AutoUpdateScheduler
 }
 
-class UpdateInstallReceiver : BroadcastReceiver() {
+/**
+ * Explicit `PackageInstaller.Session.commit(...)` result receiver with ColorOS / Android 14–17
+ * resilient fallback handling.
+ */
+class UpdateInstallResultReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent?) {
         if (intent == null) return
@@ -41,9 +45,9 @@ class UpdateInstallReceiver : BroadcastReceiver() {
         val updater = entryPoint.appUpdater()
         val notificationHelper = entryPoint.updateNotificationHelper()
 
-        when (status) {
-            PackageInstaller.STATUS_PENDING_USER_ACTION -> {
-                // Safeguard 1: Keep cached APK intact so canceling the prompt allows instant retry.
+        when (val outcome = UpdateStatePolicy.classifyPackageInstallerStatus(status, statusMessage)) {
+            UpdateStatePolicy.PackageInstallerOutcome.PendingUserAction -> {
+                notificationHelper.cancelProgressNotification()
                 val confirmIntent = IntentCompat.getParcelableExtra(
                     intent,
                     Intent.EXTRA_INTENT,
@@ -51,62 +55,60 @@ class UpdateInstallReceiver : BroadcastReceiver() {
                 )
                 updater.onInstallPendingUserAction(apkPath = apkPath)
 
-                if (confirmIntent == null) {
-                    notificationHelper.postUpdateReadyNotification(
-                        releaseTag = releaseTag,
-                        confirmIntent = null
-                    )
-                    return
-                }
+                // Always post the tap-to-finish confirmation notification on STATUS_PENDING_USER_ACTION
+                // (auto-cancelled on STATUS_SUCCESS / MY_PACKAGE_REPLACED) so Android 14–17 / ColorOS
+                // silent Background Activity Launch drops can never strand the user.
+                notificationHelper.postUpdateReadyNotification(
+                    releaseTag = releaseTag,
+                    confirmIntent = confirmIntent
+                )
 
-                // Safeguard 2: Guard foreground launch with try/catch and fall back to notification if blocked.
-                if (AppForegroundTracker.isForeground) {
+                if (confirmIntent != null && AppForegroundTracker.isForeground) {
                     val launched = runCatching {
                         val launchIntent = Intent(confirmIntent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         appContext.startActivity(launchIntent)
                     }.isSuccess
                     if (!launched) {
-                        Log.w(TAG, "Foreground confirmation launch blocked; falling back to notification.")
-                        notificationHelper.postUpdateReadyNotification(
-                            releaseTag = releaseTag,
-                            confirmIntent = confirmIntent
-                        )
+                        Log.w(TAG, "Foreground confirmation launch blocked; tap-to-finish notification remains active.")
                     }
-                } else {
-                    notificationHelper.postUpdateReadyNotification(
-                        releaseTag = releaseTag,
-                        confirmIntent = confirmIntent
-                    )
                 }
             }
 
-            PackageInstaller.STATUS_SUCCESS -> {
-                // Wipe cached APKs only on confirmed success (MY_PACKAGE_REPLACED also cleans up).
+            UpdateStatePolicy.PackageInstallerOutcome.Success -> {
+                notificationHelper.cancelProgressNotification()
                 notificationHelper.cancelUpdateReadyNotification()
+                notificationHelper.cancelUpdateAvailableNotification()
                 updater.clearAllCachedApks()
                 updater.onInstallSuccess()
             }
 
-            else -> {
+            is UpdateStatePolicy.PackageInstallerOutcome.Failure -> {
                 Log.w(TAG, "PackageInstaller failed (status=$status, msg=$statusMessage)")
                 if (sessionId >= 0) {
                     runCatching { appContext.packageManager.packageInstaller.abandonSession(sessionId) }
                 }
-                if (status == PackageInstaller.STATUS_FAILURE_INVALID && !apkPath.isNullOrBlank()) {
-                    runCatching { File(apkPath).delete() }
+                if (outcome.deleteCachedApk) {
+                    if (!apkPath.isNullOrBlank()) {
+                        runCatching { File(apkPath).delete() }
+                    }
+                    updater.clearAllCachedApks()
                 }
-                val friendly = UpdateStatePolicy.mapPackageInstallerFailure(status, statusMessage)
                 updater.onInstallFailed(
-                    message = friendly,
+                    message = outcome.friendlyMessage,
                     apkPath = apkPath,
-                    keepCachedApk = status != PackageInstaller.STATUS_FAILURE_INVALID
+                    keepCachedApk = !outcome.deleteCachedApk
+                )
+                notificationHelper.postInstallFailureNotification(
+                    releaseTag = releaseTag,
+                    message = outcome.friendlyMessage,
+                    canRetry = outcome.isRetryable
                 )
             }
         }
     }
 
     companion object {
-        private const val TAG = "UpdateInstallReceiver"
+        private const val TAG = "UpdateInstallResult"
         const val ACTION_INSTALL_RESULT = "com.martin.fitness.action.UPDATE_INSTALL_RESULT"
         const val EXTRA_RELEASE_TAG = "com.martin.fitness.extra.RELEASE_TAG"
         const val EXTRA_APK_PATH = "com.martin.fitness.extra.APK_PATH"

@@ -2,6 +2,7 @@ package com.martin.fitness
 
 import androidx.compose.ui.unit.dp
 import com.martin.fitness.domain.CompletedSetVolumePoint
+import com.martin.fitness.domain.Estimated1RmCalculator
 import com.martin.fitness.domain.HistoricalSetPoint
 import com.martin.fitness.domain.MuscleGroup
 import com.martin.fitness.domain.PlyoContactStatus
@@ -37,6 +38,21 @@ class TrainingCalculatorsTest {
     }
 
     @Test
+    fun backOffCalculator_respectsCustomStepsClampsPositiveFloorAndGuardsNonFinite() {
+        // Custom 1.25 kg step: 80 * 0.85 = 68.0 -> nearest 1.25 is 67.5; 50 * 0.85 = 42.5 -> 42.5; 45 * 0.85 = 38.25 -> 38.75
+        assertEquals(67.5, TrainingCalculators.calculateBackOffWeight(80.0, incrementKg = 1.25), 0.001)
+        assertEquals(38.75, TrainingCalculators.calculateBackOffWeight(45.0, incrementKg = 1.25), 0.001)
+        // Custom 5.0 kg step: 110 * 0.85 = 93.5 -> nearest 5.0 is 95.0
+        assertEquals(95.0, TrainingCalculators.calculateBackOffWeight(110.0, incrementKg = 5.0), 0.001)
+        // Positive load lower-clamp: 1.25 * 0.85 = 1.0625 (< 1.25) must clamp to incrementKg (2.5), never 0.0
+        assertEquals(2.5, TrainingCalculators.calculateBackOffWeight(1.25, incrementKg = 2.5), 0.001)
+        // NaN / Infinity guards
+        assertEquals(0.0, TrainingCalculators.calculateBackOffWeight(Double.NaN), 0.001)
+        assertEquals(0.0, TrainingCalculators.calculateBackOffWeight(Double.POSITIVE_INFINITY), 0.001)
+        assertEquals(0.0, TrainingCalculators.calculateBackOffWeight(100.0, incrementKg = Double.NaN), 0.001)
+    }
+
+    @Test
     fun epley1Rm_handlesStandardRepsAndRepsEqualsOneEdgeCase() {
         // Edge case: reps == 1 must return exact Weight
         assertEquals(120.0, TrainingCalculators.calculateEpley1Rm(120.0, 1), 0.0001)
@@ -44,9 +60,13 @@ class TrainingCalculatorsTest {
         assertEquals(120.0, TrainingCalculators.calculateEpley1Rm(100.0, 6), 0.0001)
         // 80 * (1 + 10/30) = 106.6667
         assertEquals(106.6667, TrainingCalculators.calculateEpley1Rm(80.0, 10), 0.001)
-        // Invalid inputs
+        // Invalid & non-finite inputs
         assertEquals(0.0, TrainingCalculators.calculateEpley1Rm(100.0, 0), 0.0001)
         assertEquals(0.0, TrainingCalculators.calculateEpley1Rm(0.0, 8), 0.0001)
+        assertEquals(0.0, TrainingCalculators.calculateEpley1Rm(Double.NaN, 8), 0.0001)
+        assertEquals(0.0, TrainingCalculators.calculateEpley1Rm(Double.POSITIVE_INFINITY, 8), 0.0001)
+        assertNull(Estimated1RmCalculator.calculate(Double.NaN, 8))
+        assertNull(Estimated1RmCalculator.calculate(Double.POSITIVE_INFINITY, 8))
     }
 
     @Test
@@ -154,6 +174,23 @@ class TrainingCalculatorsTest {
             "Smith Machine RDL",
             TrainingCalculators.cleanExerciseDisplayName("Smith Machine RDL (Alt: DB RDL)")
         )
+
+        // Trailing parenthetical equipment tag splitter for Focused Mode typography
+        val machineSplit = TrainingCalculators.splitTrailingEquipmentTag("Seated Leg Curl (Machine)")
+        assertEquals("Seated Leg Curl", machineSplit.baseName)
+        assertEquals("(Machine)", machineSplit.equipmentSuffix)
+
+        val cableSplit = TrainingCalculators.splitTrailingEquipmentTag("Face Pull (Cable)")
+        assertEquals("Face Pull", cableSplit.baseName)
+        assertEquals("(Cable)", cableSplit.equipmentSuffix)
+
+        val legacyCleanedSplit = TrainingCalculators.splitTrailingEquipmentTag("Smith Machine RDL (Alt: DB RDL)")
+        assertEquals("Smith Machine RDL", legacyCleanedSplit.baseName)
+        assertNull(legacyCleanedSplit.equipmentSuffix)
+
+        val plainSplit = TrainingCalculators.splitTrailingEquipmentTag("Weighted Pull-Up")
+        assertEquals("Weighted Pull-Up", plainSplit.baseName)
+        assertNull(plainSplit.equipmentSuffix)
 
         assertEquals(1, TrainingCalculators.stepReps(null, 1))
         assertEquals(9, TrainingCalculators.stepReps(8, 1))

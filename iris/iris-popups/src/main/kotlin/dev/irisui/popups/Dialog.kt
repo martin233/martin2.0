@@ -117,16 +117,20 @@ fun IrisDialog(
 @Composable
 internal fun DialogButton(text: String, color: Color, modifier: Modifier, enabled: Boolean = true, onClick: () -> Unit) {
     val colors = IrisTheme.colors
-    // Measured in the Settings "device name" dialog: 44 dp pills, the active one 25 % white, a disabled one about half
-    // of that with dimmed text.
-    val tint = if (colors.isDark) Color.White else Color.Black
+    // Measured in the Settings "device name" dialog: 44 dp pills; keep Dark/AMOLED 25 % white,
+    // and use a crisp translucent neutral pill in Light mode matching Iris Light controls.
+    val bgColor = if (colors.isDark) {
+        Color.White.copy(alpha = if (enabled) 0.25f else 0.14f)
+    } else {
+        Color.Black.copy(alpha = if (enabled) 0.08f else 0.04f)
+    }
     Box(
         modifier
             .height(44.dp)
             .touchMotion(enabled = enabled, shape = IrisTheme.shapes.pill, highlightAlpha = 0f)
             .clip(IrisTheme.shapes.pill)
-            .background(tint.copy(alpha = if (enabled) 0.25f else 0.14f))
-            .buttonRim(IrisTheme.shapes.pill, if (colors.isDark) 0.14f else 0.8f)
+            .background(bgColor)
+            .buttonRim(IrisTheme.shapes.pill, if (colors.isDark) 0.14f else 0.16f)
             .touchGlow(enabled = enabled)
             .irisClickable(onClick, enabled),
         contentAlignment = Alignment.Center,

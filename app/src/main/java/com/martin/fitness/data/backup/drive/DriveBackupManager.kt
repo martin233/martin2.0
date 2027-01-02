@@ -4,8 +4,18 @@ import android.app.PendingIntent
 import com.martin.fitness.data.backup.BackupManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+
+data class DriveRemoteSyncStatus(
+    val isChecking: Boolean = false,
+    val hasVerifiedRemote: Boolean = false,
+    val remoteSnapshotCount: Int? = null
+)
 
 sealed interface DriveOperationOutcome<out T> {
     data class Success<T>(val data: T, val message: String) : DriveOperationOutcome<T>
@@ -100,16 +110,28 @@ object DriveTokenRetryExecutor {
 class DriveBackupManager(
     private val tokenProvider: DriveTokenProvider,
     private val driveClient: GoogleDriveBackupClient,
-    private val backupManager: BackupManager,
-    private val preferences: DriveBackupPreferences,
-    private val autoBackupScheduler: DriveAutoBackupScheduler
+    private val backupManager: BackupManager?,
+    private val preferences: DriveBackupMetadataStore,
+    private val autoBackupScheduler: DriveAutoBackupScheduler?
 ) {
     private val syncMutex = Mutex()
 
     @Volatile
     private var lastAccessTokenInMemory: String? = null
 
+    @Volatile
+    private var lastRemoteRefreshEpochMs: Long = 0L
+
+    private val _remoteSyncStatus = MutableStateFlow(DriveRemoteSyncStatus())
+    val remoteSyncStatus: StateFlow<DriveRemoteSyncStatus> = _remoteSyncStatus.asStateFlow()
+
     val settingsFlow: Flow<DriveBackupSettings> = preferences.settingsFlow
+
+    /**
+     * Serializes local JSON imports against background/manual Google Drive backup & restore
+     * operations using the shared [syncMutex].
+     */
+    suspend fun <T> withBackupSyncLock(block: suspend () -> T): T = syncMutex.withLock { block() }
 
     /**
      * Initiates Google Drive connection. Omits account pinning on initial Connect so multi-account
@@ -144,6 +166,11 @@ class DriveBackupManager(
             accountEmail = resolvedEmail,
             clearEmailIfNull = resolvedEmail.isNullOrBlank()
         )
+        // Immediately backfill remote cloud backup metadata so existing backups appear right away.
+        syncRemoteMetadataLocked(
+            pinnedEmail = resolvedEmail,
+            explicitAccessToken = accessToken
+        )
         DriveOperationOutcome.Success(
             data = Unit,
             message = if (!resolvedEmail.isNullOrBlank()) {
@@ -152,6 +179,105 @@ class DriveBackupManager(
                 "Connected to Google Drive."
             }
         )
+    }
+
+    /**
+     * Lightweight, `syncMutex`-guarded remote metadata refresh against `appDataFolder`.
+     * - Updates cached `lastCloudBackupEpochMs` with the newest valid snapshot's `modifiedTime`
+     *   (or `0L` only once Drive confirms `0` snapshots exist).
+     * - Preserves any existing cached timestamp on transient offline/network errors.
+     */
+    suspend fun refreshRemoteBackupStatus(
+        explicitAccessToken: String? = null,
+        force: Boolean = false
+    ): DriveOperationOutcome<Int> = syncMutex.withLock {
+        val current = preferences.currentSettings()
+        if (!current.driveConnected) {
+            _remoteSyncStatus.value = DriveRemoteSyncStatus()
+            return@withLock DriveOperationOutcome.PermanentFailure("Google Drive is not connected.")
+        }
+        val now = System.currentTimeMillis()
+        val cachedStatus = _remoteSyncStatus.value
+        if (!force &&
+            cachedStatus.hasVerifiedRemote &&
+            (now - lastRemoteRefreshEpochMs) < REMOTE_REFRESH_THROTTLE_MS
+        ) {
+            return@withLock DriveOperationOutcome.Success(
+                data = cachedStatus.remoteSnapshotCount ?: 0,
+                message = ""
+            )
+        }
+        syncRemoteMetadataLocked(
+            pinnedEmail = current.driveAccountEmail.takeIf { it.isNotBlank() },
+            explicitAccessToken = explicitAccessToken
+        )
+    }
+
+    private suspend fun syncRemoteMetadataLocked(
+        pinnedEmail: String?,
+        explicitAccessToken: String?
+    ): DriveOperationOutcome<Int> {
+        _remoteSyncStatus.update { it.copy(isChecking = true) }
+        return try {
+            var usedToken: String? = explicitAccessToken
+            val outcome = DriveTokenRetryExecutor.execute(
+                tokenProvider = tokenProvider,
+                pinnedAccountEmail = pinnedEmail,
+                explicitAccessToken = explicitAccessToken,
+                onTokenUsed = { token ->
+                    usedToken = token
+                    lastAccessTokenInMemory = token
+                },
+                onAccountResolved = { preferences.updateAccountEmail(it) },
+                operation = { token -> driveClient.listSnapshots(accessToken = token, pageSize = 20) }
+            )
+            when (outcome) {
+                is DriveOperationOutcome.Success -> {
+                    val snapshots = outcome.data
+                    val newestEpochMs = GoogleDriveBackupClient.findNewestSnapshotEpochMs(snapshots)
+                    preferences.syncRemoteBackupMetadata(newestEpochMs)
+                    if (pinnedEmail.isNullOrBlank() && !usedToken.isNullOrBlank()) {
+                        try {
+                            preferences.updateAccountEmail(driveClient.fetchAccountEmail(usedToken!!))
+                        } catch (ce: CancellationException) {
+                            throw ce
+                        } catch (_: Throwable) {
+                            // Best-effort only
+                        }
+                    }
+                    lastRemoteRefreshEpochMs = System.currentTimeMillis()
+                    _remoteSyncStatus.value = DriveRemoteSyncStatus(
+                        isChecking = false,
+                        hasVerifiedRemote = true,
+                        remoteSnapshotCount = snapshots.size
+                    )
+                    DriveOperationOutcome.Success(snapshots.size, "")
+                }
+
+                is DriveOperationOutcome.ResolutionRequired -> {
+                    preferences.recordReconnectRequired()
+                    _remoteSyncStatus.update { it.copy(isChecking = false) }
+                    outcome
+                }
+
+                is DriveOperationOutcome.TransientFailure -> {
+                    // Preserve cached timestamp cleanly when offline / transient error
+                    _remoteSyncStatus.update { it.copy(isChecking = false) }
+                    outcome
+                }
+
+                is DriveOperationOutcome.PermanentFailure -> {
+                    _remoteSyncStatus.update { it.copy(isChecking = false) }
+                    outcome
+                }
+            }
+        } catch (ce: CancellationException) {
+            _remoteSyncStatus.update { it.copy(isChecking = false) }
+            throw ce
+        } catch (t: Throwable) {
+            _remoteSyncStatus.update { it.copy(isChecking = false) }
+            DriveOperationOutcome.TransientFailure(t.message ?: "Unable to check Google Drive.")
+        }
     }
 
     /**
@@ -167,7 +293,10 @@ class DriveBackupManager(
             return@withLock DriveOperationOutcome.PermanentFailure("Auto-backup disabled.")
         }
 
-        val exported = backupManager.exportToJsonString(prettyPrint = false).getOrElse { err ->
+        val manager = backupManager ?: return@withLock DriveOperationOutcome.PermanentFailure(
+            "Local backup engine unavailable."
+        )
+        val exported = manager.exportToJsonString(prettyPrint = false).getOrElse { err ->
             val msg = "Backup export failed: ${err.message ?: "unknown error"}"
             preferences.recordBackupStatus(msg)
             return@withLock DriveOperationOutcome.PermanentFailure(msg)
@@ -218,7 +347,17 @@ class DriveBackupManager(
                 }
 
                 val summary = "Backed up ${exported.setLogsCount} sets to Google Drive."
-                preferences.recordBackupSuccess(epochMs = nowMs, status = summary)
+                val uploadedEpochMs = GoogleDriveBackupClient.parseModifiedTimeEpochMs(uploaded.modifiedTime) ?: nowMs
+                preferences.recordBackupSuccess(epochMs = uploadedEpochMs, status = summary)
+                lastRemoteRefreshEpochMs = System.currentTimeMillis()
+                _remoteSyncStatus.update { prev ->
+                    DriveRemoteSyncStatus(
+                        isChecking = false,
+                        hasVerifiedRemote = true,
+                        remoteSnapshotCount = ((prev.remoteSnapshotCount ?: 0) + 1)
+                            .coerceAtMost(GoogleDriveBackupClient.MAX_CLOUD_SNAPSHOTS)
+                    )
+                }
                 DriveOperationOutcome.Success(uploaded, summary)
             }
 
@@ -258,13 +397,23 @@ class DriveBackupManager(
             operation = { token -> driveClient.listSnapshots(accessToken = token, pageSize = 20) }
         )
 
-        if (outcome is DriveOperationOutcome.Success && pinnedEmail.isNullOrBlank() && !usedToken.isNullOrBlank()) {
-            try {
-                preferences.updateAccountEmail(driveClient.fetchAccountEmail(usedToken!!))
-            } catch (ce: CancellationException) {
-                throw ce
-            } catch (_: Throwable) {
-                // Best-effort only
+        if (outcome is DriveOperationOutcome.Success) {
+            val newestEpochMs = GoogleDriveBackupClient.findNewestSnapshotEpochMs(outcome.data)
+            preferences.syncRemoteBackupMetadata(newestEpochMs)
+            lastRemoteRefreshEpochMs = System.currentTimeMillis()
+            _remoteSyncStatus.value = DriveRemoteSyncStatus(
+                isChecking = false,
+                hasVerifiedRemote = true,
+                remoteSnapshotCount = outcome.data.size
+            )
+            if (pinnedEmail.isNullOrBlank() && !usedToken.isNullOrBlank()) {
+                try {
+                    preferences.updateAccountEmail(driveClient.fetchAccountEmail(usedToken!!))
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (_: Throwable) {
+                    // Best-effort only
+                }
             }
         }
         if (outcome is DriveOperationOutcome.ResolutionRequired) {
@@ -279,16 +428,24 @@ class DriveBackupManager(
      */
     suspend fun restoreSnapshot(
         fileId: String,
-        explicitAccessToken: String? = null
+        explicitAccessToken: String? = null,
+        snapshotModifiedTime: String? = null
     ): DriveOperationOutcome<String> = syncMutex.withLock {
+        val manager = backupManager ?: return@withLock DriveOperationOutcome.PermanentFailure(
+            "Local backup engine unavailable."
+        )
         val current = preferences.currentSettings()
         val pinnedEmail = current.driveAccountEmail.takeIf { it.isNotBlank() }
+        var usedToken: String? = explicitAccessToken
 
         val downloadOutcome = DriveTokenRetryExecutor.execute(
             tokenProvider = tokenProvider,
             pinnedAccountEmail = pinnedEmail,
             explicitAccessToken = explicitAccessToken,
-            onTokenUsed = { lastAccessTokenInMemory = it },
+            onTokenUsed = { token ->
+                usedToken = token
+                lastAccessTokenInMemory = token
+            },
             onAccountResolved = { preferences.updateAccountEmail(it) },
             operation = { token -> driveClient.downloadSnapshot(accessToken = token, fileId = fileId) }
         )
@@ -296,11 +453,21 @@ class DriveBackupManager(
         when (downloadOutcome) {
             is DriveOperationOutcome.Success -> {
                 // importFromJsonString validates full JSON strictly in memory BEFORE opening Room transaction
-                backupManager.importFromJsonString(downloadOutcome.data).fold(
+                manager.importFromJsonString(downloadOutcome.data).fold(
                     onSuccess = { msg ->
                         if (current.needsReconnect) {
                             preferences.markConnected()
                         }
+                        val fallbackEpochMs = snapshotModifiedTime
+                            ?.let(GoogleDriveBackupClient::parseModifiedTimeEpochMs)
+                        if (fallbackEpochMs != null && current.lastCloudBackupEpochMs == 0L) {
+                            preferences.syncRemoteBackupMetadata(fallbackEpochMs)
+                        }
+                        // Refresh newest remote snapshot metadata after restore (best-effort)
+                        syncRemoteMetadataLocked(
+                            pinnedEmail = pinnedEmail,
+                            explicitAccessToken = usedToken
+                        )
                         DriveOperationOutcome.Success(msg, msg)
                     },
                     onFailure = { err ->
@@ -324,11 +491,11 @@ class DriveBackupManager(
     suspend fun setAutoBackupOnWifiEnabled(enabled: Boolean) = syncMutex.withLock {
         val current = preferences.currentSettings()
         if (!current.driveConnected) {
-            autoBackupScheduler.cancelSchedule()
+            autoBackupScheduler?.cancelSchedule()
             return@withLock
         }
         preferences.setAutoBackupOnWifiEnabled(enabled)
-        autoBackupScheduler.applySchedule(enabled = enabled, replaceExisting = true)
+        autoBackupScheduler?.applySchedule(enabled = enabled, replaceExisting = true)
     }
 
     /**
@@ -337,9 +504,11 @@ class DriveBackupManager(
      */
     suspend fun disconnect(): String = syncMutex.withLock {
         val current = preferences.currentSettings()
-        autoBackupScheduler.cancelSchedule()
+        autoBackupScheduler?.cancelSchedule()
         val tokenToClear = lastAccessTokenInMemory
         lastAccessTokenInMemory = null
+        lastRemoteRefreshEpochMs = 0L
+        _remoteSyncStatus.value = DriveRemoteSyncStatus()
         tokenProvider.revokeAccess(
             accountEmail = current.driveAccountEmail.takeIf { it.isNotBlank() },
             lastAccessToken = tokenToClear
@@ -365,5 +534,9 @@ class DriveBackupManager(
         } catch (_: Throwable) {
             // Pruning is best-effort; never fail an already succeeded upload
         }
+    }
+
+    companion object {
+        private const val REMOTE_REFRESH_THROTTLE_MS = 60_000L
     }
 }

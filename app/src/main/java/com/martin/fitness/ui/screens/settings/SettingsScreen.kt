@@ -255,13 +255,13 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             if (largeTitle != null) {
-                item(key = "iris_settings_header") {
+                item(key = "iris_settings_header", contentType = "large_title") {
                     largeTitle()
                 }
             }
 
             if (state.statusMessage != null) {
-                item(key = "settings_status_banner") {
+                item(key = "settings_status_banner", contentType = "status_banner") {
                     MartinCard(
                         containerColor = semantics.optimalGreenContainer,
                         borderColor = semantics.optimalGreen,
@@ -289,7 +289,7 @@ fun SettingsScreen(
             // =========================================================================
             // GROUP 1 — LIVE PILL & NOTIFICATIONS
             // =========================================================================
-            item(key = "group_live_notifications") {
+            item(key = "group_live_notifications", contentType = "settings_group") {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     SettingsSectionHeader("Live Pill & Notifications")
                     MartinCard(contentPadding = PaddingValues(vertical = 4.dp)) {
@@ -465,7 +465,7 @@ fun SettingsScreen(
             // =========================================================================
             // GROUP 2 — APPEARANCE & DISPLAY
             // =========================================================================
-            item(key = "group_appearance") {
+            item(key = "group_appearance", contentType = "settings_group") {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     SettingsSectionHeader("Appearance & Display")
                     MartinCard(contentPadding = PaddingValues(vertical = 4.dp)) {
@@ -519,7 +519,7 @@ fun SettingsScreen(
             // =========================================================================
             // GROUP 3 — TRAINING & MESOCYCLE
             // =========================================================================
-            item(key = "group_mesocycle") {
+            item(key = "group_mesocycle", contentType = "settings_group") {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     val mesoSub = state.mesocycle?.let { "${it.name} · Week ${it.activeWeek}/7" }
                     SettingsSectionHeader(
@@ -565,7 +565,7 @@ fun SettingsScreen(
             // =========================================================================
             // GROUP 4 — CLOUD & LOCAL BACKUP
             // =========================================================================
-            item(key = "group_google_drive_backup") {
+            item(key = "group_google_drive_backup", contentType = "settings_group") {
                 val driveSettings = driveState.settings
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     SettingsSectionHeader("Google Drive Backup")
@@ -587,13 +587,21 @@ fun SettingsScreen(
                                 onClick = { if (!driveState.isBusy) viewModel.connectGoogleDrive() }
                             )
                         } else {
+                            LaunchedEffect(driveSettings.driveConnected) {
+                                if (driveSettings.driveConnected) {
+                                    viewModel.refreshDriveRemoteStatusIfConnected()
+                                }
+                            }
                             val needsReconnect = driveSettings.needsReconnect
                             val statusText = when {
                                 driveState.isBusy -> driveState.busyLabel.ifBlank { "Syncing..." }
                                 needsReconnect -> driveSettings.lastCloudBackupStatus.ifBlank { "Reconnect Google Drive" }
                                 driveSettings.lastCloudBackupEpochMs > 0L ->
                                     "Last backup: ${formatCloudTimestamp(driveSettings.lastCloudBackupEpochMs)}"
-                                else -> "No cloud backups yet"
+                                driveState.isCheckingRemote -> "Checking Drive..."
+                                driveState.hasVerifiedRemote && (driveState.remoteSnapshotCount ?: 0) == 0 ->
+                                    "No backup yet"
+                                else -> "Drive status unavailable"
                             }
                             val headerInteractive = needsReconnect && !driveState.isBusy
                             val accountEmail = driveSettings.driveAccountEmail.trim()
@@ -799,7 +807,7 @@ fun SettingsScreen(
                 }
             }
 
-            item(key = "group_backup") {
+            item(key = "group_backup", contentType = "settings_group") {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     SettingsSectionHeader("Local Backup & Export")
                     MartinCard(contentPadding = PaddingValues(vertical = 4.dp)) {
@@ -843,7 +851,7 @@ fun SettingsScreen(
             // =========================================================================
             // GROUP 5 — APP UPDATES & ABOUT
             // =========================================================================
-            item(key = "group_updates") {
+            item(key = "group_updates", contentType = "settings_group") {
                 val downloadState = state.downloadState
                 val isUpdateBusy = downloadState is DownloadState.Checking ||
                     downloadState is DownloadState.Downloading ||
@@ -915,7 +923,7 @@ fun SettingsScreen(
 
                         SettingsGroupDivider()
 
-                        // Row 2: Check for Updates
+                        // Row 2: Check / 1-Tap Update (shares PackageInstaller pipeline with notifications)
                         SettingsActionRow(
                             icon = Icons.Rounded.SystemUpdate,
                             iconTint = accent,
@@ -923,40 +931,49 @@ fun SettingsScreen(
                                 DownloadState.Checking -> "Checking GitHub Releases..."
                                 is DownloadState.Downloading -> "Downloading · ${(downloadState.progress * 100).toInt()}%"
                                 is DownloadState.Installing -> "Installing update..."
+                                is DownloadState.Available -> "Update to ${downloadState.release.tagName}"
                                 is DownloadState.ReadyToInstall -> "Install ${downloadState.release.tagName} Now"
                                 else -> "Check for Updates"
                             },
-                            subtitle = if (downloadState is DownloadState.ReadyToInstall) {
-                                "Verified APK already cached · zero download wait"
-                            } else {
-                                "Fetch latest release APK directly from GitHub"
+                            subtitle = when (downloadState) {
+                                is DownloadState.ReadyToInstall -> "Verified APK ready · 1-tap PackageInstaller update"
+                                is DownloadState.Available -> "Tap to download & self-install directly from GitHub"
+                                else -> "Fetch latest release APK directly from GitHub"
                             },
                             showChevron = !isUpdateBusy,
                             enabled = !isUpdateBusy,
                             haptic = IrisHaptic.Confirm,
                             onClick = {
-                                if (downloadState is DownloadState.ReadyToInstall) {
-                                    if (!ApkInstaller.canRequestPackageInstalls(context)) {
-                                        ApkInstaller.openUnknownSourcesSettings(context)
-                                    } else {
-                                        viewModel.installReadyUpdate(downloadState.release, downloadState.apkFile)
+                                when (downloadState) {
+                                    is DownloadState.ReadyToInstall -> {
+                                        if (!ApkInstaller.canRequestPackageInstalls(context)) {
+                                            ApkInstaller.openUnknownSourcesSettings(context)
+                                        } else {
+                                            viewModel.startOneTapUpdate(downloadState.release)
+                                        }
                                     }
-                                } else {
-                                    viewModel.checkForUpdates()
+                                    is DownloadState.Available -> {
+                                        if (!ApkInstaller.canRequestPackageInstalls(context)) {
+                                            ApkInstaller.openUnknownSourcesSettings(context)
+                                        } else {
+                                            viewModel.startOneTapUpdate(downloadState.release)
+                                        }
+                                    }
+                                    else -> viewModel.checkForUpdates()
                                 }
                             }
                         )
 
                         SettingsGroupDivider()
 
-                        // Row 2b: Unified Auto-Update on Wi-Fi (drives auto-download + Android 12+ silent install)
+                        // Row 2b: Auto-Check for Updates (periodic WorkManager release check + notification)
                         SettingsToggleRow(
                             icon = Icons.Rounded.Wifi,
                             iconTint = semantics.zone2Cyan,
-                            title = "Auto-Update on Wi-Fi",
-                            subtitle = "Checks every 12h & installs when permitted",
-                            checked = state.autoDownloadOnWifi,
-                            onCheckedChange = viewModel::setAutoUpdateOnWifi
+                            title = "Auto-Check for Updates",
+                            subtitle = "Checks every 12h & notifies on new releases",
+                            checked = state.autoCheckUpdatesEnabled,
+                            onCheckedChange = viewModel::setAutoCheckUpdatesEnabled
                         )
 
                         if (!canInstallUnknownApps) {
@@ -1192,7 +1209,7 @@ fun SettingsScreen(
                 }
             }
 
-            item(key = "settings_typography_attribution") {
+            item(key = "settings_typography_attribution", contentType = "attribution") {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1532,7 +1549,7 @@ private fun SettingsActionRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleSmall,
+                style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
                 fontWeight = FontWeight.SemiBold,
                 color = primaryInk,
                 maxLines = 2,
@@ -1588,7 +1605,7 @@ private fun SettingsToggleRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleSmall,
+                style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
                 fontWeight = FontWeight.SemiBold,
                 color = primaryInk,
                 maxLines = 2,

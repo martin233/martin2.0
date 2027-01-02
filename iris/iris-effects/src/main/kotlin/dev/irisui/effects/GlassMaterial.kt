@@ -1,6 +1,8 @@
 package dev.irisui.effects
 
 import android.graphics.BlendModeColorFilter
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.RenderEffect
 import android.graphics.Shader
 import android.os.Build
@@ -29,7 +31,7 @@ data class GlassLayer(val color: Color, val blendMode: BlendMode)
  */
 @Immutable
 data class GlassMaterial(
-    /** Standard deviation of the Gaussian. The stock values are pixels on a 480 dpi screen, so 3 px = 1 dp. */
+    /** Standard deviation of the Gaussian blur. */
     val blur: Dp,
     val layers: List<GlassLayer>,
     /**
@@ -37,6 +39,11 @@ data class GlassMaterial(
      * outside the glass. View level materials (bars, buttons) only see what is behind the view and mirror at its edges.
      */
     val sampleOutside: Boolean = false,
+    /**
+     * Vibrancy saturation multiplier applied to the blurred backdrop on API 31+ (`1.0f` = neutral,
+     * `1.15f–1.25f` = ColorOS 17 luminous vibrancy so accent pills softly glow through glass).
+     */
+    val saturation: Float = 1f,
 ) {
     /**
      * The colour this material produces over a uniform, opaque background. Used as the stand-in where blur effects
@@ -56,6 +63,7 @@ data class GlassMaterial(
     /** Identity of the effect chain, so the node only rebuilds it when something really changed. */
     internal fun effectKey(density: Float): Long {
         var h = (blur.value * density).toBits().toLong()
+        h = h * 31 + saturation.toBits().toLong()
         for (l in layers) h = h * 31 + l.color.toArgb() * 7L + l.blendMode.hashCode()
         return h
     }
@@ -115,6 +123,15 @@ internal fun GlassMaterial.buildRenderEffect(blurPx: Float): androidx.compose.ui
     } else {
         null
     }
+    if (saturation != 1f) {
+        val satMatrix = ColorMatrix().apply { setSaturation(saturation) }
+        val satFilter = ColorMatrixColorFilter(satMatrix)
+        effect = if (effect == null) {
+            RenderEffect.createColorFilterEffect(satFilter)
+        } else {
+            RenderEffect.createColorFilterEffect(satFilter, effect)
+        }
+    }
     for (layer in layers) {
         val filter = BlendModeColorFilter(layer.color.toArgb(), layer.blendMode.toAndroid())
         effect = if (effect == null) RenderEffect.createColorFilterEffect(filter) else RenderEffect.createColorFilterEffect(filter, effect)
@@ -123,28 +140,49 @@ internal fun GlassMaterial.buildRenderEffect(blurPx: Float): androidx.compose.ui
 }
 
 /**
- * The materials of ColorOS 17, matched on a OnePlus 15: view level materials (bars, buttons) and window level
- * materials (popup menu, dialog, bottom sheet).
- *
- * All blur values are pixels at 480 dpi in the system, converted to dp here (3 px = 1 dp). The window level radius
- * units of the system (160 popup, 200 dialog, 400 sheet) are 6 units per pixel of Gaussian sigma.
+ * ColorOS 17 Luminous Blur materials for view-level chrome (floating bottom dock, rest timer pill,
+ * circular toolbar buttons) and window-level panels (popup menu, dialog, bottom sheet).
  */
 object GlassMaterials {
     private fun px(v: Float): Dp = (v / 3f).dp
     private fun c(argb: Long) = Color(argb)
 
-    /** Floating bottom navigation pill. Over black it is #1B1B1B (dark) and keeps the hue of the page behind it. */
+    /**
+     * Floating bottom navigation pill, floating rest timer pill, and Focused Mode floating chrome:
+     * 26.dp live Gaussian blur + 1.22x luminous vibrancy over smoked dark glass (47% alpha) in
+     * Dark/AMOLED and airy translucent white frost (45% alpha) in Light Mode.
+     */
     fun bottomBar(dark: Boolean) = if (dark) {
-        GlassMaterial(px(25f), listOf(GlassLayer(c(0x80666666), BlendMode.Overlay), GlassLayer(c(0xB3262626), BlendMode.Luminosity)))
+        GlassMaterial(
+            blur = 26.dp,
+            layers = listOf(GlassLayer(c(0x7814161A), BlendMode.SrcOver)),
+            saturation = 1.22f,
+        )
     } else {
-        GlassMaterial(px(25f), listOf(GlassLayer(c(0xB3666666), BlendMode.ColorDodge), GlassLayer(c(0x99F5F5F5), BlendMode.Luminosity)))
+        GlassMaterial(
+            blur = 26.dp,
+            layers = listOf(GlassLayer(c(0x73FFFFFF), BlendMode.SrcOver)),
+            saturation = 1.22f,
+        )
     }
 
-    /** Top bar, toolbar buttons and the search bar (which uses it without blur). Over black it is #1E1E1E (dark). */
+    /**
+     * Top bar circular glass buttons (`💊`, `W1`, `⚙️`, `⌄`, `...`):
+     * 24.dp live Gaussian blur + 1.20x vibrancy over smoked dark glass (48% alpha) in Dark/AMOLED
+     * and crisp translucent white frost (43% alpha) in Light Mode.
+     */
     fun topBar(dark: Boolean, blur: Boolean = true) = if (dark) {
-        GlassMaterial(if (blur) px(20f) else 0.dp, listOf(GlassLayer(c(0xCC262626), BlendMode.SrcOver), GlassLayer(c(0xB37F7F7F), BlendMode.Overlay)))
+        GlassMaterial(
+            blur = if (blur) 24.dp else 0.dp,
+            layers = listOf(GlassLayer(c(0x7A181A1F), BlendMode.SrcOver)),
+            saturation = if (blur) 1.20f else 1f,
+        )
     } else {
-        GlassMaterial(if (blur) px(20f) else 0.dp, listOf(GlassLayer(c(0x66333333), BlendMode.ColorDodge), GlassLayer(c(0x99F5F5F5), BlendMode.Luminosity)))
+        GlassMaterial(
+            blur = if (blur) 24.dp else 0.dp,
+            layers = listOf(GlassLayer(c(0x6EFFFFFF), BlendMode.SrcOver)),
+            saturation = if (blur) 1.20f else 1f,
+        )
     }
 
     /** Search bar: the top bar colours without blur (light uses slightly stronger layers). */

@@ -1,5 +1,6 @@
 package com.martin.fitness
 
+import com.martin.fitness.data.backup.BackupManager
 import com.martin.fitness.data.backup.MartinBackupSnapshot
 import com.martin.fitness.data.local.BodyRecoveryLogEntity
 import com.martin.fitness.data.local.BodyweightLogEntity
@@ -21,7 +22,9 @@ import com.martin.fitness.ui.theme.ThemeSettings
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.ByteArrayInputStream
 
 class BackupSerializationTest {
 
@@ -267,5 +270,98 @@ class BackupSerializationTest {
         assertEquals(emptyList<BodyweightLogEntity>(), decoded.bodyweightLogs)
         assertEquals(emptyList<SupplementItemEntity>(), decoded.supplementItems)
         assertEquals(emptyList<SupplementLogEntity>(), decoded.supplementLogs)
+    }
+
+    @Test
+    fun validateBackupJson_rejectsBlankUnsupportedVersionMissingDataAndInvalidActiveMesocycleCounts() {
+        val validPlan = ExercisePlanEntity(
+            id = 101L,
+            dayOfWeek = 1,
+            orderIndex = 1,
+            name = "Incline Press",
+            muscleGroup = MuscleGroup.CHEST,
+            setsCount = 3,
+            repRangeLabel = "6-8",
+            restSeconds = 150,
+            setupCue = "Cue"
+        )
+        val activeMeso = MesocycleEntity(
+            id = 1L,
+            name = "Mesocycle 1",
+            startDateEpochDay = 20_450L,
+            activeWeek = 2,
+            isActive = true
+        )
+        val baseValid = MartinBackupSnapshot(
+            schemaVersion = BackupManager.CURRENT_SCHEMA_VERSION,
+            exportedAtMillis = 1_750_000_000_000L,
+            themeSettings = ThemeSettings(),
+            mesocycles = listOf(activeMeso),
+            exercisePlans = listOf(validPlan),
+            workoutSetLogs = emptyList(),
+            cardioPlyoLogs = emptyList(),
+            bodyRecoveryLogs = emptyList(),
+            postLegFlushLogs = emptyList()
+        )
+
+        // Valid snapshot passes
+        assertTrue(BackupManager.validateBackupJson(json.encodeToString(baseValid)).isSuccess)
+
+        // Blank JSON rejected
+        val blankRes = BackupManager.validateBackupJson("   ")
+        assertTrue(blankRes.isFailure)
+
+        // Future schema version (> CURRENT_SCHEMA_VERSION) rejected
+        val futureVersionRes = BackupManager.validateBackupJson(
+            json.encodeToString(baseValid.copy(schemaVersion = BackupManager.CURRENT_SCHEMA_VERSION + 2))
+        )
+        assertTrue(futureVersionRes.isFailure)
+        assertTrue(futureVersionRes.exceptionOrNull()?.message.orEmpty().contains("Unsupported backup version"))
+
+        // Zero active mesocycles rejected
+        val zeroActiveRes = BackupManager.validateBackupJson(
+            json.encodeToString(baseValid.copy(mesocycles = listOf(activeMeso.copy(isActive = false))))
+        )
+        assertTrue(zeroActiveRes.isFailure)
+        assertTrue(zeroActiveRes.exceptionOrNull()?.message.orEmpty().contains("no active mesocycle"))
+
+        // Multiple active mesocycles rejected
+        val multiActiveRes = BackupManager.validateBackupJson(
+            json.encodeToString(
+                baseValid.copy(
+                    mesocycles = listOf(
+                        activeMeso,
+                        activeMeso.copy(id = 2L, name = "Mesocycle 2", isActive = true)
+                    )
+                )
+            )
+        )
+        assertTrue(multiActiveRes.isFailure)
+        assertTrue(multiActiveRes.exceptionOrNull()?.message.orEmpty().contains("multiple active mesocycles"))
+
+        // Empty exercise plans rejected
+        val emptyPlansRes = BackupManager.validateBackupJson(
+            json.encodeToString(baseValid.copy(exercisePlans = emptyList()))
+        )
+        assertTrue(emptyPlansRes.isFailure)
+
+        // Empty mesocycles rejected
+        val emptyMesosRes = BackupManager.validateBackupJson(
+            json.encodeToString(baseValid.copy(mesocycles = emptyList()))
+        )
+        assertTrue(emptyMesosRes.isFailure)
+    }
+
+    @Test
+    fun readStreamWithLimit_enforcesSafetyByteCap() {
+        val small = ByteArray(128) { 'a'.code.toByte() }
+        assertEquals(128, BackupManager.readStreamWithLimit(ByteArrayInputStream(small), maxBytes = 256).length)
+
+        val oversized = ByteArray(300) { 'b'.code.toByte() }
+        val result = runCatching {
+            BackupManager.readStreamWithLimit(ByteArrayInputStream(oversized), maxBytes = 256)
+        }
+        assertTrue(result.isFailure)
+        assertTrue(result.exceptionOrNull()?.message.orEmpty().contains("safety limit"))
     }
 }

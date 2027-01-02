@@ -46,6 +46,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.martin.fitness.domain.SupplementTopBarDot
 import com.martin.fitness.domain.TrainingCalculators
 import com.martin.fitness.ui.theme.LocalAppStyle
@@ -59,6 +60,9 @@ import dev.irisui.navigation.IrisBottomNavPill
 import dev.irisui.navigation.IrisLargeTitleScaffold
 import dev.irisui.navigation.NavItem
 import dev.irisui.navigation.titleScrollOffset
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
 enum class MainTab(
     val route: String,
@@ -106,7 +110,7 @@ data class IrisTabChrome(
     val onOpenSupplements: () -> Unit,
     val onOpenWeekPicker: () -> Unit,
     val onOpenSettings: () -> Unit,
-    val timerState: RestTimerState,
+    val timerStateFlow: StateFlow<RestTimerState>,
     val suppressFloatingTimer: Boolean = false,
     val onAdjustTimer: (Int) -> Unit,
     val onToggleTimerPause: () -> Unit,
@@ -138,7 +142,10 @@ fun AdaptiveTabScaffold(
         }
     }
     val selectedIndex = MainTab.entries.indexOf(chrome.currentTab).coerceAtLeast(0)
-    val showGlobalTimer = chrome.timerState.isActive && !chrome.suppressFloatingTimer
+    val isTimerActive by remember(chrome.timerStateFlow) {
+        chrome.timerStateFlow.map { it.isActive }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = false)
+    val showGlobalTimer = isTimerActive && !chrome.suppressFloatingTimer
     val extraTimerBottom by animateDpAsState(
         targetValue = if (showGlobalTimer) 96.dp else 20.dp,
         label = "tabTimerBottomClearance"
@@ -169,7 +176,7 @@ fun AdaptiveTabScaffold(
             ) {
                 if (!chrome.suppressFloatingTimer) {
                     FloatingRestTimerOverlay(
-                        timer = chrome.timerState,
+                        timerStateFlow = chrome.timerStateFlow,
                         onAdjust = chrome.onAdjustTimer,
                         onTogglePause = chrome.onToggleTimerPause,
                         onDismiss = chrome.onDismissTimer
@@ -203,8 +210,9 @@ fun AdaptiveTabScaffold(
 fun MartinCard(
     modifier: Modifier = Modifier,
     containerColor: Color = Color.Unspecified,
-    @Suppress("UNUSED_PARAMETER") borderColor: Color = Color.Unspecified,
+    borderColor: Color = Color.Unspecified,
     irisAccentBorderColor: Color = Color.Unspecified,
+    irisGlassRim: Boolean = false,
     contentPadding: PaddingValues? = null,
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
@@ -216,17 +224,24 @@ fun MartinCard(
     } else {
         containerColor
     }
-    val contourStyle = if (irisAccentBorderColor != Color.Unspecified) {
-        ColorOsContourStyle.COMPLETED_EMERALD
-    } else {
-        ColorOsContourStyle.PRIMARY_CARD
+    val defaultOutline = MaterialTheme.colorScheme.outlineVariant
+    val customBorder = when {
+        irisAccentBorderColor != Color.Unspecified -> irisAccentBorderColor
+        borderColor != Color.Unspecified && borderColor != defaultOutline -> borderColor
+        else -> Color.Unspecified
     }
+    val contourStyle = when {
+        customBorder != Color.Unspecified -> ColorOsContourStyle.PRIMARY_CARD
+        irisGlassRim -> ColorOsContourStyle.GLASS_SPECULAR
+        else -> ColorOsContourStyle.PRIMARY_CARD
+    }
+    val cardShape = IrisTheme.shapes.card
     if (onClick != null) {
         Column(
             modifier = modifier
                 .fillMaxWidth()
                 .colorOsInteractiveSurface(
-                    shape = IrisTheme.shapes.card,
+                    shape = cardShape,
                     backgroundColor = resolvedBg,
                     contourStyle = contourStyle,
                     motionMode = ColorOsMotionMode.VERTICAL_LIST_SAFE,
@@ -234,6 +249,7 @@ fun MartinCard(
                     withGlow = true,
                     glowStrength = 0.12f,
                     glowRadius = 120.dp,
+                    customBorderColor = customBorder,
                     onClick = onClick
                 )
                 .padding(contentPadding ?: PaddingValues(style.cardPadding)),
@@ -243,12 +259,13 @@ fun MartinCard(
         Column(
             modifier = modifier
                 .fillMaxWidth()
-                .clip(IrisTheme.shapes.card)
+                .clip(cardShape)
                 .background(resolvedBg)
                 .colorOsContour(
-                    shape = IrisTheme.shapes.card,
+                    shape = cardShape,
                     style = contourStyle,
-                    isDark = isDark
+                    isDark = isDark,
+                    customBorderColor = customBorder
                 )
                 .padding(contentPadding ?: PaddingValues(style.cardPadding)),
             content = content
@@ -332,7 +349,7 @@ fun WeekWaveBanner(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "Week ${spec.weekNumber} of 7 • ${spec.phaseTitle}",
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
                     color = IrisTheme.colors.content
                 )
                 Spacer(Modifier.height(2.dp))

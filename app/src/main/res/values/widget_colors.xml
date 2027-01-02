@@ -14,19 +14,19 @@
     <color name="widget_check_unchecked_stroke_light">#C4CAD4</color>
     <color name="widget_check_taken_bg_light">#E5F6EC</color>
 
-    <!-- Explicit Dark / AMOLED Palette -->
+    <!-- Explicit Dark / AMOLED Palette (matched to Iris #000000 / #121214 / #1C1C1E) -->
     <color name="widget_outer_bg_dark">#E0101216</color>
-    <color name="widget_outer_bg_amoled">#EB0A0B0E</color>
+    <color name="widget_outer_bg_amoled">#EB000000</color>
     <color name="widget_outer_stroke_dark">#1EFFFFFF</color>
-    <color name="widget_row_active_bg_dark">#1C1F26</color>
-    <color name="widget_row_done_bg_dark">#12141A</color>
-    <color name="widget_segment_track_bg_dark">#1B1E25</color>
+    <color name="widget_row_active_bg_dark">#121214</color>
+    <color name="widget_row_done_bg_dark">#0B0B0D</color>
+    <color name="widget_segment_track_bg_dark">#1C1C1E</color>
     <color name="widget_segment_track_stroke_dark">#1AFFFFFF</color>
-    <color name="widget_pill_neutral_bg_dark">#1C1F26</color>
+    <color name="widget_pill_neutral_bg_dark">#1C1C1E</color>
     <color name="widget_pill_neutral_stroke_dark">#14FFFFFF</color>
     <color name="widget_pill_done_bg_dark">#1A3A2A</color>
     <color name="widget_pill_done_stroke_dark">#2E34D399</color>
-    <color name="widget_check_unchecked_stroke_dark">#383E4A</color>
+    <color name="widget_check_unchecked_stroke_dark">#424754</color>
     <color name="widget_check_taken_bg_dark">#1A3A2A</color>
 
     <!-- Shared Brand Accent -->

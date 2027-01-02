@@ -7,6 +7,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -114,7 +116,7 @@ fun PlanCuesScreen(
             verticalArrangement = Arrangement.spacedBy(style.sectionSpacing)
         ) {
             if (largeTitle != null) {
-                item(key = "iris_plan_header") {
+                item(key = "iris_plan_header", contentType = "large_title") {
                     Box(modifier = Modifier.clickable(onClick = onOpenWeekPicker)) {
                         largeTitle()
                     }
@@ -122,7 +124,7 @@ fun PlanCuesScreen(
             }
 
             if (state.statusMessage != null) {
-                item(key = "plan_status_banner") {
+                item(key = "plan_status_banner", contentType = "status_banner") {
                     MartinCard(
                         containerColor = semantics.optimalGreenContainer,
                         borderColor = semantics.optimalGreen
@@ -147,7 +149,7 @@ fun PlanCuesScreen(
             }
 
             // Section 1: Week X 7-Day Schedule Hub
-            item(key = "schedule_header") {
+            item(key = "schedule_header", contentType = "section_header") {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         text = "Week $activeWeek Schedule",
@@ -157,12 +159,16 @@ fun PlanCuesScreen(
                     Text(
                         text = "Tap any day to open it directly in Today.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = IrisTheme.colors.contentSecondary
                     )
                 }
             }
 
-            items(state.weekSchedule, key = { "sched_${it.dayOfWeek}" }) { dayUi ->
+            items(
+                items = state.weekSchedule,
+                key = { "sched_${it.dayOfWeek}" },
+                contentType = { "schedule_day_card" }
+            ) { dayUi ->
                 PlanDayScheduleCard(
                     day = dayUi,
                     isSelectedDay = dayUi.dayOfWeek == selectedDayOfWeek,
@@ -171,7 +177,7 @@ fun PlanCuesScreen(
             }
 
             // Section 2: 7-Week Mesocycle Wave Overview
-            item(key = "wave_overview") {
+            item(key = "wave_overview", contentType = "wave_overview") {
                 MesocycleWaveOverviewCard(
                     activeWeek = activeWeek,
                     onSelectWeek = viewModel::selectWeek
@@ -179,7 +185,7 @@ fun PlanCuesScreen(
             }
 
             // Section 3: Biomechanical Setup Cues & Exercise Editor
-            item(key = "cues_header") {
+            item(key = "cues_header", contentType = "section_header") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         text = "Biomechanical Setup Cues & Editor",
@@ -189,7 +195,7 @@ fun PlanCuesScreen(
                     Text(
                         text = "Tap any exercise for setup cues, or tap edit to customize sets or swap exercises.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = IrisTheme.colors.contentSecondary
                     )
                     Row(
                         modifier = Modifier
@@ -214,7 +220,11 @@ fun PlanCuesScreen(
                 }
             }
 
-            items(filteredExercises, key = { "plan_${it.id}" }) { exercise ->
+            items(
+                items = filteredExercises,
+                key = { "plan_${it.id}" },
+                contentType = { "exercise_cue_card" }
+            ) { exercise ->
                 ExerciseCueCard(
                     exercise = exercise,
                     onEditClick = { editingExercise = exercise }
@@ -234,6 +244,7 @@ fun PlanCuesScreen(
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PlanDayScheduleCard(
     day: PlanDayScheduleUi,
@@ -290,9 +301,10 @@ private fun PlanDayScheduleCard(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically
                 ) {
                     if (day.isCalendarToday) {
                         SemanticBadge(
@@ -369,7 +381,7 @@ private fun MesocycleWaveOverviewCard(
                 Text(
                     text = currentSpec.guidance,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = IrisTheme.colors.contentSecondary
                 )
             }
             SemanticBadge(
@@ -423,7 +435,7 @@ private fun MesocycleWaveOverviewCard(
                             if (spec.isDeload) append(" · -15% / -40% sets")
                         },
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (selected) MaterialTheme.colorScheme.primary else IrisTheme.colors.contentSecondary,
                         softWrap = false,
                         maxLines = 1
                     )
@@ -433,6 +445,7 @@ private fun MesocycleWaveOverviewCard(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ExerciseCueCard(
     exercise: ExercisePlanEntity,
@@ -463,7 +476,7 @@ private fun ExerciseCueCard(
                 Text(
                     text = "${dayMeta.shortLabel} ${dayMeta.splitTitle} • ${exercise.muscleGroup.displayName} • ${exercise.setsCount} sets (${exercise.repRangeLabel})",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = IrisTheme.colors.contentSecondary
                 )
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -473,7 +486,7 @@ private fun ExerciseCueCard(
                 Icon(
                     imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
                     contentDescription = "Toggle Setup Cue",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    tint = IrisTheme.colors.contentSecondary
                 )
             }
         }
@@ -498,7 +511,10 @@ private fun ExerciseCueCard(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
                     if (exercise.isTopSetAnchor) {
                         SemanticBadge(
                             text = "★ Anchor",
@@ -516,7 +532,7 @@ private fun ExerciseCueCard(
                     SemanticBadge(
                         text = "Rest ${exercise.restSeconds}s",
                         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                        contentColor = IrisTheme.colors.contentSecondary
                     )
                 }
             }

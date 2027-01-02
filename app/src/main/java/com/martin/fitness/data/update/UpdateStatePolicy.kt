@@ -26,6 +26,81 @@ object UpdateStatePolicy {
         data class Invalid(val reason: String) : PackageArchiveValidation
     }
 
+    sealed interface PackageInstallerOutcome {
+        data object PendingUserAction : PackageInstallerOutcome
+        data object Success : PackageInstallerOutcome
+        data class Failure(
+            val friendlyMessage: String,
+            val isSignatureConflict: Boolean,
+            val isRetryable: Boolean,
+            val deleteCachedApk: Boolean
+        ) : PackageInstallerOutcome
+    }
+
+    /**
+     * Checks the ZIP/APK magic header (`'P'`, `'K'` -> `0x50, 0x4B`) before archive parsing.
+     */
+    fun hasValidApkZipHeader(headerBytes: ByteArray): Boolean =
+        headerBytes.size >= 2 &&
+            headerBytes[0] == 0x50.toByte() &&
+            headerBytes[1] == 0x4B.toByte()
+
+    /**
+     * Duplicate-notification suppression policy:
+     * Returns `true` only when [remoteTag] is strictly newer than [currentVersionName] AND
+     * has not already been notified ([lastNotifiedVersionTag]). Automatically notifies again
+     * when a newer version publishes.
+     */
+    fun shouldNotifyForRelease(
+        remoteTag: String,
+        currentVersionName: String,
+        lastNotifiedVersionTag: String
+    ): Boolean {
+        val cleanRemote = remoteTag.trim()
+        if (cleanRemote.isEmpty()) return false
+        if (!VersionComparator.isUpdateAvailable(cleanRemote, currentVersionName)) return false
+        val cleanLast = lastNotifiedVersionTag.trim()
+        if (cleanLast.isEmpty()) return true
+        // Suppress if already notified for this exact version (or a newer one)
+        return VersionComparator.compare(cleanRemote, cleanLast) > 0
+    }
+
+    /**
+     * Extracts a clean single-line summary from Markdown release notes for the notification body,
+     * falling back to `"Tap Update to install."`.
+     */
+    fun extractReleaseSummaryLine(changelog: String, maxChars: Int = 110): String {
+        val candidate = changelog
+            .lineSequence()
+            .map { line ->
+                line.trim()
+                    .trimStart('#', '-', '*', '•', '>')
+                    .replace("**", "")
+                    .replace("__", "")
+                    .replace("`", "")
+                    .trim()
+            }
+            .firstOrNull { line ->
+                line.isNotEmpty() &&
+                    !line.startsWith("Heracles v", ignoreCase = true) &&
+                    !line.equals("What's New", ignoreCase = true) &&
+                    !line.equals("Highlights", ignoreCase = true)
+            }
+            .orEmpty()
+        if (candidate.isEmpty()) return "Tap Update to install."
+        return if (candidate.length <= maxChars) {
+            candidate
+        } else {
+            candidate.take(maxChars - 1).trimEnd() + "…"
+        }
+    }
+
+    fun formatDisplayTag(rawTag: String): String {
+        val clean = rawTag.trim()
+        if (clean.isEmpty()) return ""
+        return if (clean.startsWith("v", ignoreCase = true)) clean else "v$clean"
+    }
+
     fun validatePackageArchive(
         expectedPackageName: String,
         archivePackageName: String?,
@@ -96,16 +171,62 @@ object UpdateStatePolicy {
     fun shouldDeleteCachedApkOnInstallStatus(status: Int): Boolean =
         status == STATUS_SUCCESS
 
-    fun mapPackageInstallerFailure(status: Int, statusMessage: String?): String {
-        val cleanDetail = statusMessage?.trim().takeUnless { it.isNullOrBlank() }
+    fun classifyPackageInstallerStatus(status: Int, statusMessage: String?): PackageInstallerOutcome {
         return when (status) {
-            STATUS_FAILURE_ABORTED -> "Installation was canceled. Tap Install to retry."
-            STATUS_FAILURE_BLOCKED -> "Installation was blocked by system security policy."
-            STATUS_FAILURE_CONFLICT -> "Update conflicts with the installed app signature or version."
-            STATUS_FAILURE_INCOMPATIBLE -> "This APK is not compatible with your device."
-            STATUS_FAILURE_INVALID -> "The downloaded APK package is invalid."
-            STATUS_FAILURE_STORAGE -> "Not enough storage space to install the update."
-            else -> cleanDetail ?: "Installation failed (code $status). Tap Retry to try again."
+            STATUS_PENDING_USER_ACTION -> PackageInstallerOutcome.PendingUserAction
+            STATUS_SUCCESS -> PackageInstallerOutcome.Success
+            STATUS_FAILURE_CONFLICT -> PackageInstallerOutcome.Failure(
+                friendlyMessage = "Signature or package conflict — this APK was signed differently than the installed Heracles build.",
+                isSignatureConflict = true,
+                isRetryable = false,
+                deleteCachedApk = true
+            )
+            STATUS_FAILURE_STORAGE -> PackageInstallerOutcome.Failure(
+                friendlyMessage = "Not enough storage space to install the update. Free up space and retry.",
+                isSignatureConflict = false,
+                isRetryable = true,
+                deleteCachedApk = true
+            )
+            STATUS_FAILURE_INVALID -> PackageInstallerOutcome.Failure(
+                friendlyMessage = "The downloaded APK package is invalid or corrupted. Tap Retry to re-download.",
+                isSignatureConflict = false,
+                isRetryable = true,
+                deleteCachedApk = true
+            )
+            STATUS_FAILURE_ABORTED -> PackageInstallerOutcome.Failure(
+                friendlyMessage = "Installation was canceled. Tap Retry to install again.",
+                isSignatureConflict = false,
+                isRetryable = true,
+                deleteCachedApk = false
+            )
+            STATUS_FAILURE_BLOCKED -> PackageInstallerOutcome.Failure(
+                friendlyMessage = "Installation was blocked by system security policy.",
+                isSignatureConflict = false,
+                isRetryable = true,
+                deleteCachedApk = true
+            )
+            STATUS_FAILURE_INCOMPATIBLE -> PackageInstallerOutcome.Failure(
+                friendlyMessage = "This APK is not compatible with your device.",
+                isSignatureConflict = false,
+                isRetryable = false,
+                deleteCachedApk = true
+            )
+            else -> {
+                val cleanDetail = statusMessage?.trim().takeUnless { it.isNullOrBlank() }
+                PackageInstallerOutcome.Failure(
+                    friendlyMessage = cleanDetail ?: "Installation failed (code $status). Tap Retry to try again.",
+                    isSignatureConflict = false,
+                    isRetryable = true,
+                    deleteCachedApk = true
+                )
+            }
         }
     }
+
+    fun mapPackageInstallerFailure(status: Int, statusMessage: String?): String =
+        when (val outcome = classifyPackageInstallerStatus(status, statusMessage)) {
+            is PackageInstallerOutcome.Failure -> outcome.friendlyMessage
+            PackageInstallerOutcome.PendingUserAction -> "Confirmation required to finish installing."
+            PackageInstallerOutcome.Success -> "Update installed."
+        }
 }

@@ -41,12 +41,16 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import javax.inject.Inject
+
+private val LEADING_SET_COUNT_REGEX = Regex("^\\d+\\s*[×xX]\\s*")
 
 data class TodaySetUiRow(
     val setNumber: Int,
@@ -102,7 +106,6 @@ data class TodayExerciseUiItem(
     val exercise: ExercisePlanEntity,
     val displayName: String,
     val activeSwap: SessionExerciseSwapEntity?,
-    val sameMuscleAlternatives: List<String>,
     val effectiveSetCount: Int,
     val completedSetCount: Int,
     val isAllCompleted: Boolean,
@@ -164,8 +167,7 @@ data class TodayUiState(
     val workoutSession: WorkoutSessionEntity? = null,
     val previousWeekSessionTonnageKg: Double? = null,
     val warmupProtocol: DayWarmupProtocol? = null,
-    val checkedWarmupDrillIds: Set<String> = emptySet(),
-    val timerState: RestTimerState = RestTimerState()
+    val checkedWarmupDrillIds: Set<String> = emptySet()
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -185,6 +187,7 @@ class TodayViewModel @Inject constructor(
     private val selectedHistoryExerciseFlow = MutableStateFlow<ExercisePlanEntity?>(null)
     private val _wrapUpAutoOpenEvent = MutableStateFlow<Long?>(null)
     val wrapUpAutoOpenEvent: StateFlow<Long?> = _wrapUpAutoOpenEvent
+    private val setWriteMutex = Mutex()
 
     init {
         viewModelScope.launch { repository.ensureSeeded() }
@@ -223,7 +226,7 @@ class TodayViewModel @Inject constructor(
             val dayHistoryFlow = exercisesForDayFlow
                 .map { list -> list.map { it.id } }
                 .distinctUntilChanged()
-                .flatMapLatest { ids -> repository.observeHistoryForExercises(ids) }
+                .flatMapLatest { ids -> repository.observeFullHistoryForExercises(ids) }
 
             val swapsFlow = combine(
                 repository.observeSwapsForDay(meso.id, activeWeek, day),
@@ -297,22 +300,6 @@ class TodayViewModel @Inject constructor(
                     val isSwappedToday = activeSwap != null
                     val weightStepKg = exercise.weightStepKg.takeIf { it > 0.0 } ?: 2.5
 
-                    val sameMuscleAlts = buildList {
-                        exercise.swapAlternativesList().forEach { add(it) }
-                        DefaultProgramSeed.exercises
-                            .filter {
-                                it.muscleGroup == exercise.muscleGroup &&
-                                    it.id != exercise.id &&
-                                    !it.name.equals(exercise.name, ignoreCase = true) &&
-                                    !it.name.equals(cleanedPlannedName, ignoreCase = true)
-                            }
-                            .forEach { seedEx ->
-                                if (none { it.equals(seedEx.name, ignoreCase = true) }) {
-                                    add(seedEx.name)
-                                }
-                            }
-                    }.filter { !it.equals(displayName, ignoreCase = true) }
-
                     val effectiveSets = TrainingCalculators.effectiveSetsForWeek(
                         baseSets = exercise.setsCount,
                         weekNumber = activeWeek
@@ -320,12 +307,15 @@ class TodayViewModel @Inject constructor(
                     val set1Log = currentByKey[exercise.id to 1]
                     val prevSet1Log = prevByKey[exercise.id to 1]
                     val backOffSuggestion = if (exercise.isTopSetAnchor && set1Log?.weightKg != null && set1Log.weightKg > 0.0) {
-                        TrainingCalculators.calculateBackOffWeight(set1Log.weightKg)
+                        TrainingCalculators.calculateBackOffWeight(
+                            topSetWeightKg = set1Log.weightKg,
+                            incrementKg = weightStepKg
+                        )
                     } else {
                         null
                     }
 
-                    // Exclude both warm-up sets and any prior session that was swapped
+                    // Exclude warm-up sets, uncompleted drafts, and any prior session that was swapped
                     val priorSessionHistory = loggedByExercise[exercise.id].orEmpty()
                         .filter { hist ->
                             val isEarlier = hist.mesocycleId < meso.id ||
@@ -336,7 +326,7 @@ class TodayViewModel @Inject constructor(
                                 hist.dayOfWeek,
                                 hist.exerciseId
                             ) in allSwappedKeys
-                            isEarlier && !wasSwapped && !hist.isWarmup
+                            isEarlier && !wasSwapped && !hist.isWarmup && hist.isCompleted
                         }
                         .mapNotNull { hist ->
                             val w = hist.weightKg
@@ -445,12 +435,16 @@ class TodayViewModel @Inject constructor(
                             else -> exercise.repRangeLabel
                         }
                         val targetRep = rawTargetRep
-                            .replace(Regex("^\\d+\\s*[×xX]\\s*"), "")
+                            .replace(LEADING_SET_COUNT_REGEX, "")
                             .substringBefore(" ")
                             .trim()
 
                         val deloadSuggested = if (spec.isDeload && prev?.weightKg != null && prev.weightKg > 0.0) {
-                            TrainingCalculators.calculateBackOffWeight(prev.weightKg, reductionFraction = 0.15)
+                            TrainingCalculators.calculateBackOffWeight(
+                                topSetWeightKg = prev.weightKg,
+                                reductionFraction = 0.15,
+                                incrementKg = weightStepKg
+                            )
                         } else {
                             null
                         }
@@ -649,7 +643,6 @@ class TodayViewModel @Inject constructor(
                         exercise = exercise,
                         displayName = displayName,
                         activeSwap = activeSwap,
-                        sameMuscleAlternatives = sameMuscleAlts,
                         effectiveSetCount = effectiveSets,
                         completedSetCount = completedSetCount,
                         isAllCompleted = isAllCompleted,
@@ -683,12 +676,9 @@ class TodayViewModel @Inject constructor(
         }
     }
 
-    val uiState: StateFlow<TodayUiState> = combine(
-        dayDataFlow,
-        restTimerController.state
-    ) { state, timer ->
-        state.copy(timerState = timer)
-    }.stateIn(
+    val timerState: StateFlow<RestTimerState> = restTimerController.state
+
+    val uiState: StateFlow<TodayUiState> = dayDataFlow.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000L),
         initialValue = TodayUiState()
@@ -762,6 +752,7 @@ class TodayViewModel @Inject constructor(
                     val validLogs = logs.filter {
                         !it.isWarmup &&
                             it.setNumber > 0 &&
+                            it.isCompleted &&
                             (it.weightKg ?: 0.0) > 0.0 &&
                             (it.reps ?: 0) > 0 &&
                             SwapSessionKey(it.mesocycleId, it.weekNumber, it.dayOfWeek, it.exerciseId) !in swappedKeys
@@ -846,24 +837,18 @@ class TodayViewModel @Inject constructor(
         selectedDayFlow.value = dayOfWeek.coerceIn(1, 7)
     }
 
-    fun selectWeek(weekNumber: Int) {
-        val meso = uiState.value.mesocycle ?: return
-        viewModelScope.launch {
-            repository.setActiveWeek(meso.id, weekNumber)
-        }
-    }
-
     fun updateSet(
         exercise: ExercisePlanEntity,
         setNumber: Int,
         weightKg: Double?,
         reps: Int?,
         rir: Double?,
-        isCompleted: Boolean,
+        isCompleted: Boolean? = null,
         startRestTimer: Boolean = false
     ) {
         val state = uiState.value
         val meso = state.mesocycle ?: return
+        val explicitComplete = isCompleted == true
         val wasAlreadyCompleted = state.exercises
             .firstOrNull { it.exercise.id == exercise.id }
             ?.sets
@@ -875,21 +860,23 @@ class TodayViewModel @Inject constructor(
                 (exItem.exercise.id == exercise.id && row.setNumber == setNumber) || row.isCompleted
             }
         }
-        val isNowCompletingWorkout = isCompleted && !wasWorkoutComplete && allOtherSetsCompleted && state.exercises.isNotEmpty()
+        val isNowCompletingWorkout = explicitComplete && !wasWorkoutComplete && allOtherSetsCompleted && state.exercises.isNotEmpty()
 
         viewModelScope.launch {
-            repository.upsertSetLog(
-                mesocycleId = meso.id,
-                weekNumber = state.activeWeek,
-                dayOfWeek = state.selectedDayOfWeek,
-                exerciseId = exercise.id,
-                setNumber = setNumber,
-                weightKg = weightKg,
-                reps = reps,
-                rir = rir,
-                isCompleted = isCompleted
-            )
-            if (isCompleted) {
+            setWriteMutex.withLock {
+                repository.upsertSetLog(
+                    mesocycleId = meso.id,
+                    weekNumber = state.activeWeek,
+                    dayOfWeek = state.selectedDayOfWeek,
+                    exerciseId = exercise.id,
+                    setNumber = setNumber,
+                    weightKg = weightKg,
+                    reps = reps,
+                    rir = rir,
+                    isCompleted = isCompleted
+                )
+            }
+            if (explicitComplete) {
                 repository.markSessionStartedIfNeeded(
                     mesocycleId = meso.id,
                     weekNumber = state.activeWeek,
@@ -903,7 +890,7 @@ class TodayViewModel @Inject constructor(
             }
         }
         // Safeguard 3: editing an already-completed set never re-triggers the rest timer.
-        if (startRestTimer && isCompleted && !wasAlreadyCompleted) {
+        if (startRestTimer && explicitComplete && !wasAlreadyCompleted) {
             if (allOtherSetsCompleted && state.exercises.isNotEmpty()) {
                 // Entire workout is complete — dismiss any running rest timer instead of starting a new one
                 restTimerController.dismiss()
@@ -1089,21 +1076,26 @@ class TodayViewModel @Inject constructor(
         val backOffKg = item.suggestedBackOffKg ?: return
         val state = uiState.value
         val meso = state.mesocycle ?: return
-        val updates = item.sets.filter { it.isBackOffSet }.map { setRow ->
-            SetLogBatchUpdate(
-                mesocycleId = meso.id,
-                weekNumber = state.activeWeek,
-                dayOfWeek = state.selectedDayOfWeek,
-                exerciseId = item.exercise.id,
-                setNumber = setRow.setNumber,
-                weightKg = backOffKg,
-                reps = setRow.reps,
-                rir = setRow.rir,
-                isCompleted = setRow.isCompleted
-            )
-        }
+        val updates = item.sets
+            .filter { it.isBackOffSet && !it.isCompleted }
+            .map { setRow ->
+                SetLogBatchUpdate(
+                    mesocycleId = meso.id,
+                    weekNumber = state.activeWeek,
+                    dayOfWeek = state.selectedDayOfWeek,
+                    exerciseId = item.exercise.id,
+                    setNumber = setRow.setNumber,
+                    weightKg = backOffKg,
+                    reps = setRow.reps,
+                    rir = setRow.rir,
+                    isCompleted = false
+                )
+            }
+        if (updates.isEmpty()) return
         viewModelScope.launch {
-            repository.upsertSetLogsBatch(updates)
+            setWriteMutex.withLock {
+                repository.upsertSetLogsBatch(updates)
+            }
         }
     }
 
@@ -1158,24 +1150,32 @@ class TodayViewModel @Inject constructor(
         setNumber: Int,
         weightKg: Double?,
         reps: Int?,
-        isCompleted: Boolean
+        isCompleted: Boolean? = null
     ) {
         val state = uiState.value
         val meso = state.mesocycle ?: return
+        val explicitComplete = isCompleted == true
         viewModelScope.launch {
-            repository.upsertSetLog(
-                mesocycleId = meso.id,
-                weekNumber = state.activeWeek,
-                dayOfWeek = state.selectedDayOfWeek,
-                exerciseId = exercise.id,
-                setNumber = setNumber,
-                weightKg = weightKg,
-                reps = reps,
-                rir = null,
-                isCompleted = isCompleted,
-                isWarmup = true
-            )
-            if (isCompleted) {
+            setWriteMutex.withLock {
+                repository.upsertSetLog(
+                    mesocycleId = meso.id,
+                    weekNumber = state.activeWeek,
+                    dayOfWeek = state.selectedDayOfWeek,
+                    exerciseId = exercise.id,
+                    setNumber = setNumber,
+                    weightKg = weightKg,
+                    reps = reps,
+                    rir = null,
+                    isCompleted = isCompleted,
+                    isWarmup = true
+                )
+            }
+            if (explicitComplete) {
+                repository.markSessionStartedIfNeeded(
+                    mesocycleId = meso.id,
+                    weekNumber = state.activeWeek,
+                    dayOfWeek = state.selectedDayOfWeek
+                )
                 reminderScheduler.onSetLogged()
             }
         }
@@ -1277,12 +1277,6 @@ class TodayViewModel @Inject constructor(
         }
     }
 
-    fun swapExercise(exercise: ExercisePlanEntity, alternativeName: String) {
-        viewModelScope.launch {
-            repository.swapExerciseWithAlternative(exercise, alternativeName)
-        }
-    }
-
     fun updateWeightStep(exercise: ExercisePlanEntity, stepKg: Double) {
         viewModelScope.launch {
             repository.updateExerciseWeightStep(exercise, stepKg)
@@ -1346,8 +1340,19 @@ class TodayViewModel @Inject constructor(
                 append(" reps")
             }
         }
+        val meso = state.mesocycle
+        if (meso != null && state.workoutSession?.startedAtEpochMs == null) {
+            viewModelScope.launch {
+                repository.markSessionStartedIfNeeded(
+                    mesocycleId = meso.id,
+                    weekNumber = state.activeWeek,
+                    dayOfWeek = state.selectedDayOfWeek
+                )
+            }
+        }
         restTimerController.start(
             seconds = duration,
+            exerciseId = item.exercise.id,
             exerciseName = item.displayName,
             nextSetLabel = nextSetPos,
             nextSetTargetText = nextSetTargetText,

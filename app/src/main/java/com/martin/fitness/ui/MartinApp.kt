@@ -31,6 +31,7 @@ import com.martin.fitness.ui.screens.today.TodayScreen
 import com.martin.fitness.ui.supplements.SupplementsScreen
 import com.martin.fitness.ui.theme.ThemeSettings
 import com.martin.fitness.ui.timer.RestTimerState
+import kotlinx.coroutines.flow.StateFlow
 import java.io.File
 import java.time.LocalDate
 
@@ -50,7 +51,7 @@ fun MartinApp(
     pendingOpenFocusedWorkout: Boolean = false,
     pendingFocusExerciseId: Long? = null,
     updateDownloadState: DownloadState,
-    timerState: RestTimerState,
+    timerStateFlow: StateFlow<RestTimerState>,
     onSelectDayFromPlan: (Int) -> Unit,
     onResetDayToToday: () -> Unit,
     onConsumePendingFinishReview: () -> Unit = {},
@@ -138,20 +139,31 @@ fun MartinApp(
         }
     }
 
-    val tabChrome = IrisTabChrome(
-        activeWeek = activeWeek,
-        currentTab = currentTab,
-        supplementTopBarDot = supplementTopBarDot,
-        onSelectTab = navigateToTab,
-        onOpenSupplements = openSupplements,
-        onOpenWeekPicker = { showWeekSheet = true },
-        onOpenSettings = openSettings,
-        timerState = timerState,
-        suppressFloatingTimer = isFocusedExerciseOpen,
-        onAdjustTimer = onAdjustTimer,
-        onToggleTimerPause = onToggleTimerPause,
-        onDismissTimer = onDismissTimer
-    )
+    val tabChrome = remember(
+        activeWeek,
+        currentTab,
+        supplementTopBarDot,
+        timerStateFlow,
+        isFocusedExerciseOpen,
+        onAdjustTimer,
+        onToggleTimerPause,
+        onDismissTimer
+    ) {
+        IrisTabChrome(
+            activeWeek = activeWeek,
+            currentTab = currentTab,
+            supplementTopBarDot = supplementTopBarDot,
+            onSelectTab = navigateToTab,
+            onOpenSupplements = openSupplements,
+            onOpenWeekPicker = { showWeekSheet = true },
+            onOpenSettings = openSettings,
+            timerStateFlow = timerStateFlow,
+            suppressFloatingTimer = isFocusedExerciseOpen,
+            onAdjustTimer = onAdjustTimer,
+            onToggleTimerPause = onToggleTimerPause,
+            onDismissTimer = onDismissTimer
+        )
+    }
 
     CompositionLocalProvider(LocalIrisTabChrome provides tabChrome) {
         NavHost(
@@ -218,6 +230,21 @@ fun MartinApp(
         updateDownloadState is DownloadState.ReadyToInstall ||
         updateDownloadState is DownloadState.Installing ||
         (updateDownloadState is DownloadState.Error && updateDownloadState.release != null)
+
+    val appContext = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(updateDownloadState, currentRoute) {
+        if (updateDownloadState is DownloadState.Error &&
+            updateDownloadState.release == null &&
+            currentRoute != ROUTE_SETTINGS
+        ) {
+            android.widget.Toast.makeText(
+                appContext,
+                updateDownloadState.message,
+                android.widget.Toast.LENGTH_LONG
+            ).show()
+            onDismissUpdatePrompt()
+        }
+    }
 
     UpdateAvailableSheet(
         visible = showUpdateSheet,

@@ -45,6 +45,7 @@ data class SettingsUiState(
     val testPillFeedback: String? = null,
     val isLivePillActive: Boolean = false,
     val githubToken: String = "",
+    val autoCheckUpdatesEnabled: Boolean = true,
     val autoDownloadOnWifi: Boolean = true,
     val silentInstallEnabled: Boolean = true,
     val downloadState: DownloadState = DownloadState.Idle
@@ -54,6 +55,9 @@ data class DriveBackupUiState(
     val settings: DriveBackupSettings = DriveBackupSettings(),
     val isBusy: Boolean = false,
     val busyLabel: String = "",
+    val isCheckingRemote: Boolean = false,
+    val hasVerifiedRemote: Boolean = false,
+    val remoteSnapshotCount: Int? = null,
     val snapshots: List<DriveFileMetadata> = emptyList(),
     val showRestoreSheet: Boolean = false,
     val pendingConsentIntent: PendingIntent? = null
@@ -86,12 +90,16 @@ class SettingsViewModel @Inject constructor(
 
     val driveUiState: StateFlow<DriveBackupUiState> = combine(
         driveBackupManager.settingsFlow,
+        driveBackupManager.remoteSyncStatus,
         driveTransientFlow
-    ) { settings, transient ->
+    ) { settings, remoteStatus, transient ->
         DriveBackupUiState(
             settings = settings,
             isBusy = transient.isBusy,
             busyLabel = transient.busyLabel,
+            isCheckingRemote = remoteStatus.isChecking,
+            hasVerifiedRemote = remoteStatus.hasVerifiedRemote,
+            remoteSnapshotCount = remoteStatus.remoteSnapshotCount,
             snapshots = transient.snapshots,
             showRestoreSheet = transient.showRestoreSheet,
             pendingConsentIntent = transient.pendingConsentIntent
@@ -124,6 +132,7 @@ class SettingsViewModel @Inject constructor(
             testPillFeedback = testFeedback,
             isLivePillActive = isLivePillActive,
             githubToken = updateSettings.githubToken,
+            autoCheckUpdatesEnabled = updateSettings.autoCheckUpdatesEnabled,
             autoDownloadOnWifi = updateSettings.autoDownloadOnWifi,
             silentInstallEnabled = updateSettings.silentInstallEnabled,
             downloadState = downloadState
@@ -186,7 +195,10 @@ class SettingsViewModel @Inject constructor(
 
     fun startNewMesocycle() {
         viewModelScope.launch {
-            repository.startNewMesocycle()
+            driveBackupManager.withBackupSyncLock {
+                repository.startNewMesocycle()
+                backupManager.runPostRestoreRuntimeCleanup()
+            }
             statusMessageFlow.value = "Started a fresh 7-week mesocycle at Week 1."
         }
     }
@@ -194,7 +206,10 @@ class SettingsViewModel @Inject constructor(
     fun resetActiveMesocycle() {
         val meso = uiState.value.mesocycle ?: return
         viewModelScope.launch {
-            repository.resetActiveMesocycle(meso.id)
+            driveBackupManager.withBackupSyncLock {
+                repository.resetActiveMesocycle(meso.id)
+                backupManager.runPostRestoreRuntimeCleanup()
+            }
             statusMessageFlow.value = "Reset ${meso.name} logs back to Week 1."
         }
     }
@@ -228,7 +243,9 @@ class SettingsViewModel @Inject constructor(
 
     fun importBackup(uri: Uri) {
         viewModelScope.launch {
-            val result = backupManager.importFromUri(uri)
+            val result = driveBackupManager.withBackupSyncLock {
+                backupManager.importFromUri(uri)
+            }
             statusMessageFlow.value = result.fold(
                 onSuccess = { it },
                 onFailure = { "Import failed: ${it.message}" }
@@ -243,6 +260,17 @@ class SettingsViewModel @Inject constructor(
     // -------------------------------------------------------------------------
     // Google Drive Backup & Restore
     // -------------------------------------------------------------------------
+
+    /**
+     * Silently refreshes online cloud snapshot metadata from Google Drive when Settings opens
+     * while connected. Never blocks UI or shows intrusive error banners when offline.
+     */
+    fun refreshDriveRemoteStatusIfConnected() {
+        if (driveTransientFlow.value.isBusy) return
+        viewModelScope.launch {
+            driveBackupManager.refreshRemoteBackupStatus(force = false)
+        }
+    }
 
     fun connectGoogleDrive() {
         if (driveTransientFlow.value.isBusy) return
@@ -491,7 +519,11 @@ class SettingsViewModel @Inject constructor(
         explicitToken: String?,
         allowConsentFallback: Boolean
     ): Boolean {
-        return when (val outcome = driveBackupManager.restoreSnapshot(snapshot.id, explicitAccessToken = explicitToken)) {
+        return when (val outcome = driveBackupManager.restoreSnapshot(
+            fileId = snapshot.id,
+            explicitAccessToken = explicitToken,
+            snapshotModifiedTime = snapshot.modifiedTime
+        )) {
             is DriveOperationOutcome.Success -> {
                 statusMessageFlow.value = outcome.message
                 false
@@ -590,19 +622,20 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun setAutoUpdateOnWifi(enabled: Boolean) {
+    fun setAutoCheckUpdatesEnabled(enabled: Boolean) {
         viewModelScope.launch {
-            appUpdater.setAutoDownloadOnWifi(enabled)
+            appUpdater.setAutoCheckUpdatesEnabled(enabled)
             appUpdater.setSilentInstallEnabled(enabled)
-            autoUpdateScheduler.applySchedule(autoDownloadOnWifi = enabled, replaceExisting = true)
+            autoUpdateScheduler.applySchedule(autoCheckEnabled = enabled, replaceExisting = true)
         }
     }
 
+    fun setAutoUpdateOnWifi(enabled: Boolean) {
+        setAutoCheckUpdatesEnabled(enabled)
+    }
+
     fun setAutoDownloadOnWifi(enabled: Boolean) {
-        viewModelScope.launch {
-            appUpdater.setAutoDownloadOnWifi(enabled)
-            autoUpdateScheduler.applySchedule(autoDownloadOnWifi = enabled, replaceExisting = true)
-        }
+        setAutoCheckUpdatesEnabled(enabled)
     }
 
     fun setSilentInstallEnabled(enabled: Boolean) {
@@ -618,11 +651,14 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    fun startOneTapUpdate(release: AppUpdateRelease) {
+        statusMessageFlow.value = null
+        autoUpdateScheduler.enqueueOneTapInstall(release)
+    }
+
     fun installReadyUpdate(release: AppUpdateRelease, apkFile: File) {
         statusMessageFlow.value = null
-        viewModelScope.launch {
-            appUpdater.installUpdate(release, apkFile)
-        }
+        autoUpdateScheduler.enqueueOneTapInstall(release)
     }
 
     private data class CoreBundle(

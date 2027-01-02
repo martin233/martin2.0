@@ -7,6 +7,10 @@ import com.martin.fitness.data.backup.MartinBackupSnapshot
 import com.martin.fitness.data.backup.drive.DriveApiResult
 import com.martin.fitness.data.backup.drive.DriveAuthOutcome
 import com.martin.fitness.data.backup.drive.DriveAutoBackupPolicy
+import com.martin.fitness.data.backup.drive.DriveBackupManager
+import com.martin.fitness.data.backup.drive.DriveBackupMetadataStore
+import com.martin.fitness.data.backup.drive.DriveBackupPreferences
+import com.martin.fitness.data.backup.drive.DriveBackupSettings
 import com.martin.fitness.data.backup.drive.DriveFileMetadata
 import com.martin.fitness.data.backup.drive.DriveOperationOutcome
 import com.martin.fitness.data.backup.drive.DriveTokenProvider
@@ -16,6 +20,9 @@ import com.martin.fitness.data.local.ExercisePlanEntity
 import com.martin.fitness.data.local.MesocycleEntity
 import com.martin.fitness.domain.MuscleGroup
 import com.martin.fitness.ui.theme.ThemeSettings
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -29,8 +36,10 @@ import okhttp3.ResponseBody.Companion.toResponseBody
 import okio.Buffer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.Instant
 import java.time.ZoneOffset
 
 class GoogleDriveBackupTest {
@@ -323,5 +332,168 @@ class GoogleDriveBackupTest {
                 runAttemptCount = 0
             )
         )
+    }
+
+    private class FakeDriveMetadataStore(
+        initial: DriveBackupSettings
+    ) : DriveBackupMetadataStore {
+        private val state = MutableStateFlow(initial)
+        override val settingsFlow: Flow<DriveBackupSettings> = state
+
+        override suspend fun currentSettings(): DriveBackupSettings = state.value
+
+        override suspend fun markConnected(accountEmail: String?, clearEmailIfNull: Boolean) {
+            state.update { prev ->
+                prev.copy(
+                    driveConnected = true,
+                    needsReconnect = false,
+                    driveAccountEmail = when {
+                        !accountEmail.isNullOrBlank() -> accountEmail.trim()
+                        clearEmailIfNull -> ""
+                        else -> prev.driveAccountEmail
+                    },
+                    lastCloudBackupStatus = if (prev.lastCloudBackupStatus == DriveBackupPreferences.STATUS_RECONNECT_REQUIRED) {
+                        ""
+                    } else {
+                        prev.lastCloudBackupStatus
+                    }
+                )
+            }
+        }
+
+        override suspend fun updateAccountEmail(accountEmail: String?) {
+            val cleaned = accountEmail?.trim().orEmpty()
+            if (cleaned.isNotEmpty()) {
+                state.update { it.copy(driveAccountEmail = cleaned) }
+            }
+        }
+
+        override suspend fun setAutoBackupOnWifiEnabled(enabled: Boolean) {
+            state.update { it.copy(autoBackupOnWifiEnabled = enabled) }
+        }
+
+        override suspend fun recordBackupSuccess(epochMs: Long, status: String) {
+            state.update {
+                it.copy(
+                    driveConnected = true,
+                    needsReconnect = false,
+                    lastCloudBackupEpochMs = epochMs,
+                    lastCloudBackupStatus = status
+                )
+            }
+        }
+
+        override suspend fun syncRemoteBackupMetadata(newestEpochMs: Long?) {
+            state.update { prev ->
+                prev.copy(
+                    needsReconnect = false,
+                    lastCloudBackupEpochMs = newestEpochMs?.takeIf { it > 0L } ?: 0L,
+                    lastCloudBackupStatus = if (prev.lastCloudBackupStatus == DriveBackupPreferences.STATUS_RECONNECT_REQUIRED) {
+                        ""
+                    } else {
+                        prev.lastCloudBackupStatus
+                    }
+                )
+            }
+        }
+
+        override suspend fun recordReconnectRequired(status: String) {
+            state.update { it.copy(needsReconnect = true, lastCloudBackupStatus = status) }
+        }
+
+        override suspend fun recordBackupStatus(status: String) {
+            state.update { it.copy(lastCloudBackupStatus = status) }
+        }
+
+        override suspend fun markDisconnected() {
+            state.value = DriveBackupSettings()
+        }
+    }
+
+    @Test
+    fun `refreshRemoteBackupStatus backfills remote modifiedTime, preserves cache on 503, and handles empty list`() = runBlocking {
+        assertNull(GoogleDriveBackupClient.parseModifiedTimeEpochMs("garbage"))
+
+        var nextCode = 200
+        var nextBody = """
+            {
+              "files": [
+                {"id":"f1","name":"heracles_backup_2027-01-02_100000.json","modifiedTime":"2027-01-02T10:00:00.000Z","size":"2048"}
+              ]
+            }
+        """.trimIndent()
+
+        val fakeProvider = object : DriveTokenProvider {
+            override suspend fun authorizeSilently(accountEmail: String?): DriveAuthOutcome =
+                DriveAuthOutcome.Authorized("tok", "user@example.com")
+
+            override fun parseConsentResult(data: Intent?): DriveAuthOutcome =
+                DriveAuthOutcome.Failed("unused")
+
+            override suspend fun clearToken(accessToken: String) = Unit
+            override suspend fun revokeAccess(accountEmail: String?, lastAccessToken: String?) = Unit
+        }
+
+        val client = GoogleDriveBackupClient(
+            httpClient = stubHttpClient { req -> jsonResponse(req, nextCode, nextBody) }
+        )
+
+        val fakeStore = FakeDriveMetadataStore(
+            DriveBackupSettings(
+                driveConnected = true,
+                driveAccountEmail = "user@example.com",
+                lastCloudBackupEpochMs = 0L
+            )
+        )
+        val manager = DriveBackupManager(
+            tokenProvider = fakeProvider,
+            driveClient = client,
+            backupManager = null,
+            preferences = fakeStore,
+            autoBackupScheduler = null
+        )
+
+        // Test A: remote snapshot populates cached modifiedTime when local cache is empty (0L)
+        val expectedEpoch = Instant.parse("2027-01-02T10:00:00Z").toEpochMilli()
+        val resA = manager.refreshRemoteBackupStatus(force = true)
+        assertTrue(resA is DriveOperationOutcome.Success)
+        assertEquals(1, (resA as DriveOperationOutcome.Success).data)
+        assertEquals(expectedEpoch, fakeStore.currentSettings().lastCloudBackupEpochMs)
+        assertTrue(manager.remoteSyncStatus.value.hasVerifiedRemote)
+        assertEquals(1, manager.remoteSyncStatus.value.remoteSnapshotCount)
+        assertFalse(manager.remoteSyncStatus.value.isChecking)
+
+        // Test B: transient 503 preserves cached lastCloudBackupEpochMs
+        nextCode = 503
+        nextBody = """{"error":"unavailable"}"""
+        val resB = manager.refreshRemoteBackupStatus(force = true)
+        assertTrue(resB is DriveOperationOutcome.TransientFailure)
+        assertEquals(expectedEpoch, fakeStore.currentSettings().lastCloudBackupEpochMs)
+        assertFalse(manager.remoteSyncStatus.value.isChecking)
+
+        // Test C: empty list on a fresh store marks verified with 0 snapshots
+        val emptyStore = FakeDriveMetadataStore(
+            DriveBackupSettings(
+                driveConnected = true,
+                driveAccountEmail = "user@example.com",
+                lastCloudBackupEpochMs = 0L
+            )
+        )
+        val emptyManager = DriveBackupManager(
+            tokenProvider = fakeProvider,
+            driveClient = client,
+            backupManager = null,
+            preferences = emptyStore,
+            autoBackupScheduler = null
+        )
+        nextCode = 200
+        nextBody = """{"files":[]}"""
+        val resC = emptyManager.refreshRemoteBackupStatus(force = true)
+        assertTrue(resC is DriveOperationOutcome.Success)
+        assertEquals(0, (resC as DriveOperationOutcome.Success).data)
+        assertEquals(0L, emptyStore.currentSettings().lastCloudBackupEpochMs)
+        assertTrue(emptyManager.remoteSyncStatus.value.hasVerifiedRemote)
+        assertEquals(0, emptyManager.remoteSyncStatus.value.remoteSnapshotCount)
+        assertFalse(emptyManager.remoteSyncStatus.value.isChecking)
     }
 }

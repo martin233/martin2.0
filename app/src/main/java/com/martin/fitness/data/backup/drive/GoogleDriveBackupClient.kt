@@ -336,6 +336,17 @@ class GoogleDriveBackupClient(
             return sortedNewestFirst.drop(safeKeep)
         }
 
+        fun parseModifiedTimeEpochMs(raw: String): Long? =
+            runCatching { Instant.parse(raw.trim()).toEpochMilli() }
+                .getOrNull()
+                ?.takeIf { it > 0L }
+
+        fun findNewestSnapshotEpochMs(snapshots: List<DriveFileMetadata>): Long? =
+            snapshots
+                .filter { it.id.isNotBlank() }
+                .mapNotNull { parseModifiedTimeEpochMs(it.modifiedTime) }
+                .maxOrNull()
+
         private fun parseModifiedInstant(raw: String): Instant =
             runCatching { Instant.parse(raw) }.getOrDefault(Instant.EPOCH)
     }

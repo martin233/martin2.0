@@ -21,10 +21,14 @@ import com.martin.fitness.data.update.AutoUpdateScheduler
 import com.martin.fitness.data.update.UpdatePreferences
 import com.martin.fitness.ui.notifications.NotificationPreferences
 import com.martin.fitness.ui.notifications.UnfinishedWorkoutReminderScheduler
+import com.martin.fitness.ui.screens.today.WarmupChecklistPreferences
 import com.martin.fitness.ui.supplements.SupplementAlarmScheduler
 import com.martin.fitness.ui.supplements.SupplementReminderPreferences
 import com.martin.fitness.ui.theme.ThemePreferences
+import com.martin.fitness.ui.timer.AndroidRestTimerAlarmScheduler
 import com.martin.fitness.ui.timer.RestTimerController
+import com.martin.fitness.ui.timer.RestTimerPersistence
+import com.martin.fitness.ui.timer.RestTimerPreferences
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -51,9 +55,7 @@ object AppModule {
             MartinDatabase.MIGRATION_4_5,
             MartinDatabase.MIGRATION_5_6,
             MartinDatabase.MIGRATION_6_7
-        )
-            .fallbackToDestructiveMigration()
-            .build()
+        ).build()
 
     @Provides
     @Singleton
@@ -98,8 +100,20 @@ object AppModule {
     fun provideBackupManager(
         @ApplicationContext context: Context,
         database: MartinDatabase,
-        themePreferences: ThemePreferences
-    ): BackupManager = BackupManager(context, database, themePreferences)
+        themePreferences: ThemePreferences,
+        restTimerController: RestTimerController,
+        reminderScheduler: UnfinishedWorkoutReminderScheduler,
+        supplementAlarmScheduler: SupplementAlarmScheduler,
+        warmupChecklistPreferences: WarmupChecklistPreferences
+    ): BackupManager = BackupManager(
+        context = context,
+        database = database,
+        themePreferences = themePreferences,
+        restTimerController = restTimerController,
+        reminderScheduler = reminderScheduler,
+        supplementAlarmScheduler = supplementAlarmScheduler,
+        warmupChecklistPreferences = warmupChecklistPreferences
+    )
 
     @Provides
     @Singleton
@@ -162,11 +176,24 @@ object AppModule {
 
     @Provides
     @Singleton
+    fun provideRestTimerPersistence(
+        @ApplicationContext context: Context
+    ): RestTimerPersistence = RestTimerPreferences(context)
+
+    @Provides
+    @Singleton
     fun provideRestTimerController(
         @ApplicationContext context: Context,
         notificationPreferences: NotificationPreferences,
-        reminderScheduler: UnfinishedWorkoutReminderScheduler
-    ): RestTimerController = RestTimerController(context, notificationPreferences, reminderScheduler)
+        reminderScheduler: UnfinishedWorkoutReminderScheduler,
+        restTimerPersistence: RestTimerPersistence
+    ): RestTimerController = RestTimerController(
+        context = context,
+        notificationPreferences = notificationPreferences,
+        reminderScheduler = reminderScheduler,
+        restTimerPersistence = restTimerPersistence,
+        alarmScheduler = AndroidRestTimerAlarmScheduler(context)
+    )
 
     @Provides
     @Singleton
@@ -183,8 +210,14 @@ object AppModule {
     fun provideSupplementAlarmScheduler(
         @ApplicationContext context: Context,
         preferences: SupplementReminderPreferences,
-        repository: FitnessRepository
-    ): SupplementAlarmScheduler = SupplementAlarmScheduler(context, preferences, repository)
+        repository: FitnessRepository,
+        notificationPreferences: NotificationPreferences
+    ): SupplementAlarmScheduler = SupplementAlarmScheduler(
+        context = context,
+        preferences = preferences,
+        repository = repository,
+        notificationPreferences = notificationPreferences
+    )
 
     @Provides
     @Singleton
@@ -204,6 +237,7 @@ object AppModule {
     fun provideAppUpdater(
         @ApplicationContext context: Context,
         updatePreferences: UpdatePreferences,
-        notificationHelper: AutoUpdateNotificationHelper
-    ): AppUpdater = AppUpdater(context, updatePreferences, notificationHelper)
+        notificationHelper: AutoUpdateNotificationHelper,
+        okHttpClient: OkHttpClient
+    ): AppUpdater = AppUpdater(context, updatePreferences, notificationHelper, okHttpClient)
 }

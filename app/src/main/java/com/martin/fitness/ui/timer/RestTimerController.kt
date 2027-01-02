@@ -5,6 +5,7 @@ import android.content.Context
 import android.os.Build
 import android.os.PowerManager
 import android.os.SystemClock
+import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -14,8 +15,10 @@ import com.martin.fitness.ui.notifications.LiveNotificationPermissionHelper
 import com.martin.fitness.ui.notifications.LiveNotificationSpec
 import com.martin.fitness.ui.notifications.NotificationPreferences
 import com.martin.fitness.ui.notifications.NotificationSettings
+import com.martin.fitness.ui.notifications.RestTimerPhaseCalculator
 import com.martin.fitness.ui.notifications.TestLivePillState
 import com.martin.fitness.ui.notifications.UnfinishedWorkoutReminderScheduler
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -29,6 +32,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicLong
 
 data class RestTimerState(
     val isActive: Boolean = false,
@@ -87,20 +91,32 @@ internal object RestTimerClockMath {
 }
 
 class RestTimerController(
-    private val context: Context,
+    private val context: Context?,
     private val notificationPreferences: NotificationPreferences? = null,
     private val reminderScheduler: UnfinishedWorkoutReminderScheduler? = null,
+    private val restTimerPersistence: RestTimerPersistence? = null,
+    private val alarmScheduler: RestTimerAlarmScheduler? = context?.let { AndroidRestTimerAlarmScheduler(it) },
     private val elapsedRealtimeProvider: () -> Long = { SystemClock.elapsedRealtime() },
-    private val wallClockProvider: () -> Long = { System.currentTimeMillis() }
+    private val wallClockProvider: () -> Long = { System.currentTimeMillis() },
+    private val screenInteractiveProvider: (() -> Boolean)? = null,
+    private val notificationPermissionProvider: (() -> Boolean)? = null,
+    private val mainDispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
+    private val dispatchSystemEffects: Boolean = true
 ) {
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val scope = CoroutineScope(SupervisorJob() + mainDispatcher)
     private var timerJob: Job? = null
     private var phaseRepushJob: Job? = null
     private var autoDismissJob: Job? = null
     private var testPillJob: Job? = null
     private var testPhaseRepushJob: Job? = null
     private var testDiagnosticsJob: Job? = null
+    private var rehydrationJob: Job? = null
+    private var persistenceJob: Job? = null
+
+    private val stateMutationSeq = AtomicLong(0L)
+    private val persistenceWriteSeq = AtomicLong(0L)
+    private var lastRehydratedExpiredSnapshot: RestTimerSnapshot? = null
 
     private var endElapsedRealtimeMs: Long = 0L
     // Fixed wall-clock end timestamp set ONLY on start/resume/-15s/+15s so phase-boundary
@@ -123,6 +139,12 @@ class RestTimerController(
 
     private val _testPillFeedback = MutableStateFlow<String?>(null)
     val testPillFeedback: StateFlow<String?> = _testPillFeedback.asStateFlow()
+
+    internal val isPhaseRepushActive: Boolean
+        get() = phaseRepushJob?.isActive == true
+
+    internal val isTestPhaseRepushActive: Boolean
+        get() = testPhaseRepushJob?.isActive == true
 
     init {
         if (notificationPreferences != null) {
@@ -151,6 +173,170 @@ class RestTimerController(
                     }
             }
         }
+        rehydrateFromPersistence()
+    }
+
+    /**
+     * Rehydrates an active or paused rest countdown after process death.
+     * Protected by [stateMutationSeq] so a delayed disk read can never overwrite a fresh `start()`.
+     * Expired snapshots (`endWallClockMs <= now`) are silently cleared without firing phantom buzzes.
+     */
+    fun rehydrateFromPersistence() {
+        val persistence = restTimerPersistence ?: return
+        if (rehydrationJob?.isActive == true) return
+        val expectedMutationSeq = stateMutationSeq.get()
+        rehydrationJob = scope.launch {
+            val snapshot = runCatching { persistence.loadSnapshot() }.getOrNull() ?: return@launch
+            if (stateMutationSeq.get() != expectedMutationSeq || _state.value.isActive) {
+                return@launch
+            }
+            val nowWall = wallClockProvider()
+            val nowElapsed = elapsedRealtimeProvider()
+            when (val resolved = RestTimerSnapshotMath.resolveRehydration(snapshot, nowWall, nowElapsed)) {
+                RestTimerRehydrationResult.NoneOrExpired -> {
+                    if (snapshot.isActive && !snapshot.isPaused && snapshot.endWallClockMs > 0L) {
+                        lastRehydratedExpiredSnapshot = snapshot
+                    }
+                    clearPersistedSnapshot()
+                    alarmScheduler?.cancel()
+                }
+
+                is RestTimerRehydrationResult.Paused -> {
+                    lastRehydratedExpiredSnapshot = null
+                    endElapsedRealtimeMs = 0L
+                    fixedEndWallClockMs = 0L
+                    pausedRemainingMs = resolved.pausedRemainingMs
+                    _state.value = RestTimerState(
+                        isActive = true,
+                        isPaused = true,
+                        remainingSeconds = resolved.remainingSeconds,
+                        totalSeconds = resolved.totalSeconds,
+                        remainingMs = resolved.pausedRemainingMs,
+                        totalDurationMs = resolved.totalDurationMs,
+                        exerciseId = resolved.snapshot.exerciseId,
+                        exerciseName = resolved.snapshot.exerciseName,
+                        nextSetLabel = resolved.snapshot.nextSetLabel,
+                        nextSetTargetText = resolved.snapshot.nextSetTargetText,
+                        dayTitle = resolved.snapshot.dayTitle,
+                        finishedAlert = false,
+                        notificationVersion = _state.value.notificationVersion + 1L
+                    )
+                    alarmScheduler?.cancel()
+                    refreshLiveNotification(fromBackgroundAction = true)
+                }
+
+                is RestTimerRehydrationResult.Running -> {
+                    lastRehydratedExpiredSnapshot = null
+                    endElapsedRealtimeMs = resolved.endElapsedRealtimeMs
+                    fixedEndWallClockMs = resolved.fixedEndWallClockMs
+                    pausedRemainingMs = 0L
+                    _state.value = RestTimerState(
+                        isActive = true,
+                        isPaused = false,
+                        remainingSeconds = resolved.remainingSeconds,
+                        totalSeconds = resolved.totalSeconds,
+                        remainingMs = resolved.remainingMs,
+                        totalDurationMs = resolved.totalDurationMs,
+                        exerciseId = resolved.snapshot.exerciseId,
+                        exerciseName = resolved.snapshot.exerciseName,
+                        nextSetLabel = resolved.snapshot.nextSetLabel,
+                        nextSetTargetText = resolved.snapshot.nextSetTargetText,
+                        dayTitle = resolved.snapshot.dayTitle,
+                        finishedAlert = false,
+                        notificationVersion = _state.value.notificationVersion + 1L
+                    )
+                    alarmScheduler?.schedule(
+                        triggerAtWallClockMs = resolved.fixedEndWallClockMs,
+                        exerciseName = resolved.snapshot.exerciseName
+                    )
+                    launchTicker()
+                    schedulePhaseBoundaryRepush()
+                    refreshLiveNotification(fromBackgroundAction = true)
+                }
+            }
+        }
+    }
+
+    /**
+     * Called by [RestTimerAlarmReceiver] when the Doze wakeup alarm fires at `fixedEndWallClockMs`.
+     * NEVER starts a foreground service from the background — updates state, posts the silent
+     * completion alert + `VibrationAttributes.USAGE_ALARM` vibration directly, and cleans up.
+     */
+    suspend fun onDozeCompletionAlarmFired(fallbackExerciseName: String = "") {
+        rehydrationJob?.join()
+        val current = _state.value
+        val nowElapsed = elapsedRealtimeProvider()
+        val nowWall = wallClockProvider()
+
+        if (current.isActive && !current.isPaused && !current.finishedAlert) {
+            val remainingMs = endElapsedRealtimeMs - nowElapsed
+            if (remainingMs <= DOZE_ALARM_EARLY_TOLERANCE_MS) {
+                timerJob?.cancel()
+                phaseRepushJob?.cancel()
+                onTimerCompleted()
+            } else {
+                // User extended rest (e.g., +15s) after this alarm was scheduled — re-arm exact end.
+                alarmScheduler?.schedule(fixedEndWallClockMs, current.exerciseName)
+            }
+            return
+        }
+
+        // Cold-start Doze wakeup: process died mid-rest and rehydration just observed the expired
+        // snapshot within a recent window of its scheduled end timestamp.
+        val expired = lastRehydratedExpiredSnapshot
+        if (!current.isActive && !current.finishedAlert && expired != null) {
+            val elapsedSinceEndMs = nowWall - expired.endWallClockMs
+            lastRehydratedExpiredSnapshot = null
+            if (elapsedSinceEndMs in -DOZE_ALARM_EARLY_TOLERANCE_MS..DOZE_COLD_START_WINDOW_MS) {
+                clearPersistedSnapshot()
+                alarmScheduler?.cancel()
+                val label = expired.exerciseName.ifBlank { fallbackExerciseName }
+                refreshLiveNotification(fromBackgroundAction = true)
+                if (!activeWorkoutState.isActive && dispatchSystemEffects && context != null) {
+                    RestTimerService.stop(context)
+                }
+                if (canPostNotifications() && dispatchSystemEffects && context != null) {
+                    RestTimerService.postCompletionAlert(
+                        context = context,
+                        exerciseName = label,
+                        showLockscreenDetails = notificationSettings.showLockscreenDetails
+                    )
+                }
+                if (dispatchSystemEffects) {
+                    triggerVibration()
+                }
+            }
+        }
+    }
+
+    /**
+     * Hard reset used after a local/Drive backup restore or mesocycle reset so stale timers,
+     * Doze alarms, persisted snapshots, and Fluid Cloud pills never leak across datasets.
+     */
+    fun resetForRestoreOrMesocycleChange() {
+        stateMutationSeq.incrementAndGet()
+        lastRehydratedExpiredSnapshot = null
+        timerJob?.cancel()
+        phaseRepushJob?.cancel()
+        autoDismissJob?.cancel()
+        testPillJob?.cancel()
+        testPhaseRepushJob?.cancel()
+        testDiagnosticsJob?.cancel()
+        endElapsedRealtimeMs = 0L
+        fixedEndWallClockMs = 0L
+        pausedRemainingMs = 0L
+        testEndElapsedRealtimeMs = 0L
+        testPillState = TestLivePillState()
+        activeWorkoutState = ActiveWorkoutLiveState()
+        userDismissedCurrentNotification = false
+        _state.value = RestTimerState()
+        _liveSpec.value = null
+        alarmScheduler?.cancel()
+        clearPersistedSnapshot()
+        if (dispatchSystemEffects && context != null) {
+            RestTimerService.clearCompletionAlert(context)
+            RestTimerService.stop(context)
+        }
     }
 
     fun isTestPillActive(): Boolean = testPillState.isActive
@@ -165,6 +351,8 @@ class RestTimerController(
         fromBackgroundAction: Boolean = false
     ) {
         if (seconds <= 0) return
+        stateMutationSeq.incrementAndGet()
+        lastRehydratedExpiredSnapshot = null
         timerJob?.cancel()
         phaseRepushJob?.cancel()
         autoDismissJob?.cancel()
@@ -190,9 +378,13 @@ class RestTimerController(
             finishedAlert = false,
             notificationVersion = _state.value.notificationVersion + 1L
         )
+        persistCurrentSnapshot()
+        alarmScheduler?.schedule(fixedEndWallClockMs, exerciseName)
         launchTicker()
         schedulePhaseBoundaryRepush()
-        RestTimerService.clearCompletionAlert(context)
+        if (dispatchSystemEffects && context != null) {
+            RestTimerService.clearCompletionAlert(context)
+        }
         refreshLiveNotification(fromBackgroundAction = fromBackgroundAction)
         if (activeWorkoutState.isActive && !fromBackgroundAction) {
             scope.launch { reminderScheduler?.onWorkoutActivityAnchor() }
@@ -246,6 +438,8 @@ class RestTimerController(
         if (!current.isActive) return
         // Avoid re-triggering completion alert/vibration if user taps -15s during 6s finished window
         if (current.finishedAlert && deltaSeconds <= 0) return
+        stateMutationSeq.incrementAndGet()
+        lastRehydratedExpiredSnapshot = null
         autoDismissJob?.cancel()
         userDismissedCurrentNotification = false
 
@@ -271,6 +465,8 @@ class RestTimerController(
             if (updatedRemainingSec == 0) {
                 onTimerCompleted()
             } else {
+                persistCurrentSnapshot()
+                alarmScheduler?.cancel()
                 refreshLiveNotification(fromBackgroundAction = fromBackgroundAction)
             }
         } else {
@@ -296,11 +492,15 @@ class RestTimerController(
                 phaseRepushJob?.cancel()
                 onTimerCompleted()
             } else {
+                persistCurrentSnapshot()
+                alarmScheduler?.schedule(fixedEndWallClockMs, current.exerciseName)
                 if (timerJob?.isActive != true) {
                     launchTicker()
                 }
                 schedulePhaseBoundaryRepush()
-                RestTimerService.clearCompletionAlert(context)
+                if (dispatchSystemEffects && context != null) {
+                    RestTimerService.clearCompletionAlert(context)
+                }
                 refreshLiveNotification(fromBackgroundAction = fromBackgroundAction)
             }
         }
@@ -309,6 +509,8 @@ class RestTimerController(
     fun togglePause() {
         val current = _state.value
         if (!current.isActive) return
+        stateMutationSeq.incrementAndGet()
+        lastRehydratedExpiredSnapshot = null
         autoDismissJob?.cancel()
         userDismissedCurrentNotification = false
         val nowElapsed = elapsedRealtimeProvider()
@@ -318,6 +520,7 @@ class RestTimerController(
             pausedRemainingMs = (endElapsedRealtimeMs - nowElapsed).coerceAtLeast(0L)
             timerJob?.cancel()
             phaseRepushJob?.cancel()
+            alarmScheduler?.cancel()
             val remainingSec = RestTimerClockMath.remainingSecondsFromEnd(pausedRemainingMs, 0L)
             _state.update {
                 it.copy(
@@ -327,6 +530,7 @@ class RestTimerController(
                     notificationVersion = it.notificationVersion + 1L
                 )
             }
+            persistCurrentSnapshot()
             refreshLiveNotification()
         } else {
             if (pausedRemainingMs <= 0L) {
@@ -345,6 +549,8 @@ class RestTimerController(
                     notificationVersion = it.notificationVersion + 1L
                 )
             }
+            persistCurrentSnapshot()
+            alarmScheduler?.schedule(fixedEndWallClockMs, current.exerciseName)
             launchTicker()
             schedulePhaseBoundaryRepush()
             refreshLiveNotification()
@@ -440,9 +646,10 @@ class RestTimerController(
             cancelTestLivePill(fromBackgroundAction = true)
             return
         }
+        cancelScheduledPhaseRepushes()
         userDismissedCurrentNotification = true
         _liveSpec.value = null
-        if (!RestTimerService.isServiceRunning) {
+        if (dispatchSystemEffects && context != null && !RestTimerService.isServiceRunning) {
             RestTimerService.clearNotificationOnly(context)
         }
     }
@@ -462,7 +669,16 @@ class RestTimerController(
         refreshLiveNotification()
     }
 
+    fun cancelScheduledPhaseRepushes() {
+        phaseRepushJob?.cancel()
+        phaseRepushJob = null
+        testPhaseRepushJob?.cancel()
+        testPhaseRepushJob = null
+    }
+
     fun dismiss(fromBackgroundAction: Boolean = false) {
+        stateMutationSeq.incrementAndGet()
+        lastRehydratedExpiredSnapshot = null
         timerJob?.cancel()
         phaseRepushJob?.cancel()
         autoDismissJob?.cancel()
@@ -470,7 +686,11 @@ class RestTimerController(
         fixedEndWallClockMs = 0L
         pausedRemainingMs = 0L
         _state.value = RestTimerState()
-        RestTimerService.clearCompletionAlert(context)
+        alarmScheduler?.cancel()
+        clearPersistedSnapshot()
+        if (dispatchSystemEffects && context != null) {
+            RestTimerService.clearCompletionAlert(context)
+        }
         refreshLiveNotification(fromBackgroundAction = fromBackgroundAction)
     }
 
@@ -542,23 +762,25 @@ class RestTimerController(
     }
 
     /**
-     * Schedules exact phase-boundary repushes (`Blue -> Amber -> Emerald`) for the Test Live Pill.
+     * Silently updates the expanded Fluid Cloud `ProgressStyle` bar during the Test Live Pill
+     * (`1s` cadence for `<= 60s` + exact `50%` / `20%` phase boundary snaps) while keeping
+     * `fixedEndWallClockMs` pinned so the native chronometer never stutters.
      */
     private fun scheduleTestPhaseBoundaryRepush() {
         testPhaseRepushJob?.cancel()
-        if (!testPillState.isActive) return
+        if (!testPillState.isActive || !isScreenInteractive()) return
         testPhaseRepushJob = scope.launch {
-            while (testPillState.isActive) {
+            while (testPillState.isActive && isScreenInteractive()) {
                 val nowElapsed = elapsedRealtimeProvider()
                 val remMs = (testEndElapsedRealtimeMs - nowElapsed).coerceAtLeast(0L)
                 if (remMs <= 0L) break
-                val nextDelayMs = LiveNotificationContentCalculator.nextRestPhaseTransitionDelayMs(
+                val nextDelayMs = RestTimerPhaseCalculator.nextProgressBarRepushDelayMs(
                     remainingMs = remMs,
                     totalDurationMs = testPillState.totalDurationMs,
                     isPaused = false
                 ) ?: break
                 delay(nextDelayMs + PHASE_BOUNDARY_CUSHION_MS)
-                if (!testPillState.isActive) break
+                if (!testPillState.isActive || !isScreenInteractive()) break
                 val afterRemMs = (testEndElapsedRealtimeMs - elapsedRealtimeProvider()).coerceAtLeast(0L)
                 if (afterRemMs <= 0L) break
                 testPillState = testPillState.copy(remainingMs = afterRemMs)
@@ -588,11 +810,12 @@ class RestTimerController(
      * `Notification.FLAG_PROMOTED_ONGOING`, then publishes full real-time diagnostics to Settings.
      */
     fun scheduleTestPillDiagnostics(postedNotification: Notification?) {
+        val appContext = context ?: return
         testDiagnosticsJob?.cancel()
         testDiagnosticsJob = scope.launch {
             delay(250L)
             val diag = LiveNotificationPermissionHelper.collectDiagnostics(
-                context = context,
+                context = appContext,
                 postedNotification = postedNotification,
                 notificationId = RestTimerService.NOTIFICATION_ID
             )
@@ -626,12 +849,13 @@ class RestTimerController(
         }
     }
 
-    fun isScreenInteractive(): Boolean = runCatching {
-        val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+    fun isScreenInteractive(): Boolean = screenInteractiveProvider?.invoke() ?: runCatching {
+        val pm = context?.getSystemService(Context.POWER_SERVICE) as? PowerManager
         pm?.isInteractive ?: true
     }.getOrDefault(true)
 
-    fun canPostNotifications(): Boolean = LiveNotificationPermissionHelper.canPostNotifications(context)
+    fun canPostNotifications(): Boolean = notificationPermissionProvider?.invoke()
+        ?: (context?.let { LiveNotificationPermissionHelper.canPostNotifications(it) } ?: false)
 
     fun currentLiveSpec(): LiveNotificationSpec? = LiveNotificationContentCalculator.compute(
         settings = notificationSettings,
@@ -648,6 +872,7 @@ class RestTimerController(
     ) {
         val spec = currentLiveSpec()
         _liveSpec.value = spec
+        if (!dispatchSystemEffects || context == null) return
         if (spec == null) {
             // When RestTimerService is active, its `liveSpec` collector cleanly calls
             // `stopForeground(STOP_FOREGROUND_REMOVE)` + `stopSelf()`. If not running, just cancel.
@@ -687,29 +912,33 @@ class RestTimerController(
     }
 
     /**
-     * Schedules exact notification repushes ONLY at color-phase boundaries (30s -> Amber,
-     * 10s -> Emerald; or proportional thresholds for short rests). Native chronometer handles
-     * smooth 1s ticking with zero periodic notification polling. Rescheduled cleanly on
-     * start, resume, and `-15s` / `+15s` adjustments.
+     * Lightweight rest-only `ProgressStyle` bar tick loop (strictly while an unpaused rest
+     * countdown is active AND the screen is interactive — zero pocket wakeups / Binder IPC when
+     * the display is off; snaps & resumes immediately in [onScreenTurnedOn]):
+     * - Short rests (`<= 60s`): silent repost every `1s` + exact `50%` / `20%` phase snaps
+     * - Standard rests (`> 60s`): silent repost every `2s` + exact `30s` / `10s` phase snaps
+     * Keeps `fixedEndWallClockMs` pinned so native chronometer ticking never stutters.
+     * Cancelled cleanly on pause, skip, completion, dismiss, or `RestTimerService.onDestroy()`.
      */
     private fun schedulePhaseBoundaryRepush() {
         phaseRepushJob?.cancel()
         val current = _state.value
-        if (!current.isActive || current.isPaused || current.finishedAlert) return
+        if (!current.isActive || current.isPaused || current.finishedAlert || !isScreenInteractive()) return
         phaseRepushJob = scope.launch {
-            while (true) {
+            while (isScreenInteractive()) {
                 val snapshot = _state.value
                 if (!snapshot.isActive || snapshot.isPaused || snapshot.finishedAlert) break
                 val nowElapsed = elapsedRealtimeProvider()
                 val remainingMs = (endElapsedRealtimeMs - nowElapsed).coerceAtLeast(0L)
                 if (remainingMs <= 0L) break
                 val totalMs = snapshot.totalDurationMs.coerceAtLeast(remainingMs)
-                val nextDelayMs = LiveNotificationContentCalculator.nextRestPhaseTransitionDelayMs(
+                val nextDelayMs = RestTimerPhaseCalculator.nextProgressBarRepushDelayMs(
                     remainingMs = remainingMs,
                     totalDurationMs = totalMs,
                     isPaused = false
                 ) ?: break
                 delay(nextDelayMs + PHASE_BOUNDARY_CUSHION_MS)
+                if (!isScreenInteractive()) break
                 val after = _state.value
                 if (!after.isActive || after.isPaused || after.finishedAlert) break
                 val afterNow = elapsedRealtimeProvider()
@@ -752,7 +981,11 @@ class RestTimerController(
 
     private fun onTimerCompleted() {
         val exerciseName = _state.value.exerciseName
+        stateMutationSeq.incrementAndGet()
+        lastRehydratedExpiredSnapshot = null
         phaseRepushJob?.cancel()
+        alarmScheduler?.cancel()
+        clearPersistedSnapshot()
         _state.update {
             it.copy(
                 isPaused = false,
@@ -767,14 +1000,16 @@ class RestTimerController(
         if (activeWorkoutState.isActive) {
             scope.launch { reminderScheduler?.onWorkoutActivityAnchor() }
         }
-        if (canPostNotifications()) {
+        if (canPostNotifications() && dispatchSystemEffects && context != null) {
             RestTimerService.postCompletionAlert(
                 context = context,
                 exerciseName = exerciseName,
                 showLockscreenDetails = notificationSettings.showLockscreenDetails
             )
         }
-        triggerVibration()
+        if (dispatchSystemEffects) {
+            triggerVibration()
+        }
         autoDismissJob?.cancel()
         autoDismissJob = scope.launch {
             delay(6_000L)
@@ -785,23 +1020,70 @@ class RestTimerController(
         }
     }
 
+    private fun persistCurrentSnapshot() {
+        val persistence = restTimerPersistence ?: return
+        val current = _state.value
+        if (!current.isActive || current.finishedAlert) {
+            clearPersistedSnapshot()
+            return
+        }
+        val snapshot = RestTimerSnapshot(
+            isActive = true,
+            isPaused = current.isPaused,
+            endWallClockMs = if (current.isPaused) 0L else fixedEndWallClockMs,
+            pausedRemainingMs = if (current.isPaused) pausedRemainingMs else 0L,
+            totalDurationMs = current.totalDurationMs,
+            exerciseId = current.exerciseId,
+            exerciseName = current.exerciseName,
+            nextSetLabel = current.nextSetLabel,
+            nextSetTargetText = current.nextSetTargetText,
+            dayTitle = current.dayTitle
+        )
+        val seq = persistenceWriteSeq.incrementAndGet()
+        persistenceJob?.cancel()
+        persistenceJob = scope.launch {
+            if (persistenceWriteSeq.get() != seq) return@launch
+            runCatching { persistence.saveSnapshot(snapshot) }
+        }
+    }
+
+    private fun clearPersistedSnapshot() {
+        val persistence = restTimerPersistence ?: return
+        val seq = persistenceWriteSeq.incrementAndGet()
+        persistenceJob?.cancel()
+        persistenceJob = scope.launch {
+            if (persistenceWriteSeq.get() != seq) return@launch
+            runCatching { persistence.clearSnapshot() }
+        }
+    }
+
     @Suppress("DEPRECATION")
     private fun triggerVibration() {
+        val appContext = context ?: return
         runCatching {
-            val vibrator: Vibrator? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                val manager = context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
+            val vibrator: Vibrator = (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val manager = appContext.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
                 manager?.defaultVibrator
             } else {
-                context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+                appContext.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+            }) ?: return
+            if (!vibrator.hasVibrator()) return
+            val effect = VibrationEffect.createWaveform(longArrayOf(0, 180, 120, 220), -1)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                val attrs = VibrationAttributes.Builder()
+                    .setUsage(VibrationAttributes.USAGE_ALARM)
+                    .build()
+                vibrator.vibrate(effect, attrs)
+            } else {
+                vibrator.vibrate(effect)
             }
-            vibrator?.vibrate(
-                VibrationEffect.createWaveform(longArrayOf(0, 180, 120, 220), -1)
-            )
         }
     }
 
     companion object {
         // Small scheduling cushion so phase-boundary wakeups land strictly inside the new phase.
         private const val PHASE_BOUNDARY_CUSHION_MS = 25L
+        private const val DOZE_ALARM_EARLY_TOLERANCE_MS = 2_000L
+        private const val DOZE_COLD_START_WINDOW_MS = 60_000L
     }
 }

@@ -71,7 +71,7 @@ class IrisTypography(
         largeTitle = largeTitle.copy(fontFamily = fontFamily),
         largeTitleXL = largeTitleXL.copy(fontFamily = fontFamily),
         numeric = numeric.copy(fontFamily = fontFamily, fontFeatureSettings = "tnum"),
-        subtitleSmall = subtitleSmall.copy(fontFamily = fontFamily),
+        subtitleSmall = subtitleSmall.copy(fontFamily = fontFamily, fontFeatureSettings = "tnum"),
         title = title.copy(fontFamily = fontFamily),
         dialogTitle = dialogTitle.copy(fontFamily = fontFamily),
         topBarTitle = topBarTitle.copy(fontFamily = fontFamily),

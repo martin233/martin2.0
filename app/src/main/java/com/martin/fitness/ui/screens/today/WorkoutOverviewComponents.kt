@@ -10,17 +10,23 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Check
@@ -36,7 +42,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -45,10 +53,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import com.martin.fitness.data.local.CardioPlyoLogEntity
 import com.martin.fitness.domain.CardioSessionType
 import com.martin.fitness.domain.DayWarmupProtocol
@@ -62,6 +75,7 @@ import com.martin.fitness.ui.components.ColorOsMotionMode
 import com.martin.fitness.ui.components.MartinCard
 import com.martin.fitness.ui.components.SemanticBadge
 import com.martin.fitness.ui.components.colorOsInteractiveSurface
+import com.martin.fitness.ui.components.irisTopLitRim
 import com.martin.fitness.ui.theme.LocalIsDarkTheme
 import com.martin.fitness.ui.theme.LocalSemanticColors
 import dev.irisui.content.IrisProgressCounterPill
@@ -69,6 +83,10 @@ import dev.irisui.content.IrisProgressState
 import dev.irisui.content.IrisProgressStatusBadge
 import dev.irisui.core.IrisTheme
 import dev.irisui.effects.IrisHaptic
+import dev.irisui.effects.irisClickable
+import dev.irisui.effects.touchGlow
+import dev.irisui.inputs.IrisProgressBar
+import kotlinx.coroutines.delay
 
 /**
  * Stage 1 Hero Summary Header:
@@ -76,6 +94,7 @@ import dev.irisui.effects.IrisHaptic
  * (`Start Workout` / `Resume Workout` + `Finish` / emerald `Completed · Xm` banner).
  * Right column renders the 120Hz-cached Front & Back [DualMuscleSilhouette].
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun WorkoutOverviewHeroCard(
     exerciseCount: Int,
@@ -83,7 +102,8 @@ internal fun WorkoutOverviewHeroCard(
     totalSets: Int,
     muscleGroups: List<MuscleGroup>,
     phase: WorkoutSessionPhase,
-    elapsedSeconds: Int,
+    sessionStartedAtEpochMs: Long?,
+    completedDurationSeconds: Int?,
     onStartWorkout: () -> Unit,
     onResumeFocused: () -> Unit,
     onFinishClick: () -> Unit,
@@ -150,26 +170,41 @@ internal fun WorkoutOverviewHeroCard(
                             )
                         }
                         WorkoutSessionPhase.ACTIVE -> {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Box(
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(8.dp)
+                                            .clip(CircleShape)
+                                            .background(emerald)
+                                    )
+                                    LiveHeroSessionClockText(
+                                        startedAtEpochMs = sessionStartedAtEpochMs,
+                                        completedSets = completedSets,
+                                        totalSets = totalSets,
+                                        color = primaryInk
+                                    )
+                                }
+                                val progressFraction = if (totalSets > 0) {
+                                    (completedSets.toFloat() / totalSets.toFloat()).coerceIn(0f, 1f)
+                                } else {
+                                    0f
+                                }
+                                IrisProgressBar(
+                                    progress = progressFraction,
+                                    color = Color(0xFF1A8CFF),
+                                    trackColor = if (isDark) {
+                                        IrisTheme.colors.trackEmpty.copy(alpha = 0.45f)
+                                    } else {
+                                        Color.Black.copy(alpha = 0.08f)
+                                    },
                                     modifier = Modifier
-                                        .size(8.dp)
+                                        .fillMaxWidth()
+                                        .height(4.dp)
                                         .clip(CircleShape)
-                                        .background(emerald)
-                                )
-                                Text(
-                                    text = "${WorkoutSessionLifecycle.formatLiveClock(elapsedSeconds)} · $completedSets/$totalSets sets",
-                                    style = MaterialTheme.typography.bodySmall.copy(
-                                        fontWeight = FontWeight.SemiBold,
-                                        fontFeatureSettings = "tnum"
-                                    ),
-                                    color = primaryInk,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
@@ -184,8 +219,9 @@ internal fun WorkoutOverviewHeroCard(
                                     tint = if (isDark) Color(0xFF4ADE80) else Color(0xFF15803D),
                                     modifier = Modifier.size(16.dp)
                                 )
+                                val completedSec = (completedDurationSeconds ?: 60).coerceAtLeast(60)
                                 Text(
-                                    text = "Completed · ${SessionStatsCalculator.formatDurationShort(elapsedSeconds)}",
+                                    text = "Completed · ${SessionStatsCalculator.formatDurationShort(completedSec)}",
                                     style = MaterialTheme.typography.labelLarge.copy(
                                         fontWeight = FontWeight.Bold,
                                         fontFeatureSettings = "tnum"
@@ -237,9 +273,10 @@ internal fun WorkoutOverviewHeroCard(
                     }
 
                     WorkoutSessionPhase.ACTIVE -> {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            itemVerticalAlignment = Alignment.CenterVertically
                         ) {
                             Box(
                                 modifier = Modifier
@@ -265,29 +302,57 @@ internal fun WorkoutOverviewHeroCard(
                                     softWrap = false
                                 )
                             }
-                            Box(
-                                modifier = Modifier
-                                    .height(38.dp)
-                                    .colorOsInteractiveSurface(
-                                        shape = pillShape,
-                                        backgroundColor = fieldBg,
-                                        contourStyle = ColorOsContourStyle.RECESSED_PILL,
-                                        motionMode = ColorOsMotionMode.VERTICAL_LIST_SAFE,
-                                        haptic = IrisHaptic.Tap,
-                                        withGlow = true,
-                                        onClick = onFinishClick
+                            val hasLoggedSets = completedSets >= 1
+                            val allSetsComplete = totalSets > 0 && completedSets >= totalSets
+                            val emeraldBase = Color(0xFF30D158)
+                            if (hasLoggedSets) {
+                                val finishBg = if (allSetsComplete) {
+                                    if (isDark) emeraldBase else Color(0xFF16A34A)
+                                } else {
+                                    emeraldBase.copy(alpha = if (isDark) 0.18f else 0.14f)
+                                }
+                                val finishTextColor = if (allSetsComplete) {
+                                    Color.White
+                                } else {
+                                    if (isDark) emeraldBase else Color(0xFF15803D)
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .height(38.dp)
+                                        .clip(pillShape)
+                                        .background(finishBg)
+                                        .irisTopLitRim(
+                                            shape = pillShape,
+                                            isDark = isDark,
+                                            strokeWidth = 1.dp,
+                                            topColor = if (allSetsComplete) {
+                                                Color.White.copy(alpha = 0.30f)
+                                            } else {
+                                                emeraldBase.copy(alpha = if (isDark) 0.56f else 0.45f)
+                                            },
+                                            bottomColor = if (allSetsComplete) {
+                                                Color.White.copy(alpha = 0.06f)
+                                            } else {
+                                                emeraldBase.copy(alpha = if (isDark) 0.22f else 0.18f)
+                                            }
+                                        )
+                                        .touchGlow(strength = 0.16f, radius = 64.dp)
+                                        .irisClickable(
+                                            onClick = onFinishClick,
+                                            haptic = IrisHaptic.Confirm
+                                        )
+                                        .padding(horizontal = 11.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "Finish",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = finishTextColor,
+                                        maxLines = 1,
+                                        softWrap = false
                                     )
-                                    .padding(horizontal = 11.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = "Finish",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = primaryInk,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
+                                }
                             }
                             Box(
                                 modifier = Modifier
@@ -420,6 +485,7 @@ internal fun WorkoutOverviewExerciseListCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .heightIn(min = 76.dp)
                     .colorOsInteractiveSurface(
                         shape = RoundedCornerShape(16.dp),
                         backgroundColor = Color.Transparent,
@@ -429,14 +495,13 @@ internal fun WorkoutOverviewExerciseListCard(
                         withGlow = true,
                         onClick = { warmupExpanded = !warmupExpanded }
                     )
-                    .padding(horizontal = 14.dp, vertical = 13.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
                     modifier = Modifier
-                        .size(38.dp)
-                        .clip(RoundedCornerShape(12.dp))
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(11.dp))
                         .background(badgeBg),
                     contentAlignment = Alignment.Center
                 ) {
@@ -444,9 +509,11 @@ internal fun WorkoutOverviewExerciseListCard(
                         imageVector = if (allDone) Icons.Rounded.Check else Icons.Rounded.Whatshot,
                         contentDescription = warmupProtocol.title,
                         tint = badgeFg,
-                        modifier = Modifier.size(19.dp)
+                        modifier = Modifier.size(18.dp)
                     )
                 }
+
+                Spacer(Modifier.width(12.dp))
 
                 Column(
                     modifier = Modifier.weight(1f),
@@ -455,7 +522,9 @@ internal fun WorkoutOverviewExerciseListCard(
                     Text(
                         text = warmupProtocol.title,
                         style = MaterialTheme.typography.titleSmall.copy(
-                            fontWeight = FontWeight.SemiBold
+                            fontSize = 15.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = (-0.3).sp
                         ),
                         color = IrisTheme.colors.content,
                         maxLines = 1,
@@ -463,33 +532,43 @@ internal fun WorkoutOverviewExerciseListCard(
                     )
                     Text(
                         text = warmupProtocol.subtitle,
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            lineHeight = 17.sp,
+                            fontFeatureSettings = "tnum"
+                        ),
                         color = IrisTheme.colors.contentSecondary,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                Spacer(Modifier.width(10.dp))
+
+                Box(
+                    modifier = Modifier.widthIn(min = 52.dp),
+                    contentAlignment = Alignment.CenterEnd
                 ) {
-                    Text(
-                        text = if (allDone) "Done" else "$doneCount/$totalCount",
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontWeight = FontWeight.SemiBold,
-                            fontFeatureSettings = "tnum"
-                        ),
-                        color = if (allDone) semantics.optimalGreen else IrisTheme.colors.contentSecondary,
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                    Icon(
-                        imageVector = if (warmupExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                        contentDescription = if (warmupExpanded) "Collapse warm-up" else "Expand warm-up",
-                        tint = IrisTheme.colors.contentTertiary,
-                        modifier = Modifier.size(18.dp)
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = if (allDone) "Done" else "$doneCount/$totalCount",
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontWeight = FontWeight.SemiBold,
+                                fontFeatureSettings = "tnum"
+                            ),
+                            color = if (allDone) semantics.optimalGreen else IrisTheme.colors.contentSecondary,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                        Icon(
+                            imageVector = if (warmupExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                            contentDescription = if (warmupExpanded) "Collapse warm-up" else "Expand warm-up",
+                            tint = IrisTheme.colors.contentTertiary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
                 }
             }
 
@@ -578,8 +657,8 @@ internal fun WorkoutOverviewExerciseListCard(
         primerEntries.forEachIndexed { primerIdx, entry ->
             if (primerIdx > 0 || warmupProtocol != null) {
                 HorizontalDivider(
-                    modifier = Modifier.padding(start = 64.dp, end = 16.dp),
-                    thickness = 0.6.dp,
+                    modifier = Modifier.padding(start = 62.dp, end = 14.dp),
+                    thickness = 0.5.dp,
                     color = hairlineColor
                 )
             }
@@ -614,6 +693,7 @@ internal fun WorkoutOverviewExerciseListCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .heightIn(min = 76.dp)
                     .colorOsInteractiveSurface(
                         shape = RoundedCornerShape(16.dp),
                         backgroundColor = Color.Transparent,
@@ -623,14 +703,13 @@ internal fun WorkoutOverviewExerciseListCard(
                         withGlow = true,
                         onClick = onOpenCardioTab
                     )
-                    .padding(horizontal = 14.dp, vertical = 13.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
                     modifier = Modifier
-                        .size(38.dp)
-                        .clip(RoundedCornerShape(12.dp))
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(11.dp))
                         .background(badgeBg),
                     contentAlignment = Alignment.Center
                 ) {
@@ -638,9 +717,11 @@ internal fun WorkoutOverviewExerciseListCard(
                         imageVector = if (entry.isCompleted) Icons.Rounded.Check else Icons.Rounded.Bolt,
                         contentDescription = title,
                         tint = badgeFg,
-                        modifier = Modifier.size(19.dp)
+                        modifier = Modifier.size(18.dp)
                     )
                 }
+
+                Spacer(Modifier.width(12.dp))
 
                 Column(
                     modifier = Modifier.weight(1f),
@@ -649,7 +730,9 @@ internal fun WorkoutOverviewExerciseListCard(
                     Text(
                         text = title,
                         style = MaterialTheme.typography.titleSmall.copy(
-                            fontWeight = FontWeight.SemiBold
+                            fontSize = 15.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = (-0.3).sp
                         ),
                         color = IrisTheme.colors.content,
                         maxLines = 1,
@@ -657,33 +740,43 @@ internal fun WorkoutOverviewExerciseListCard(
                     )
                     Text(
                         text = subtitle,
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            lineHeight = 17.sp,
+                            fontFeatureSettings = "tnum"
+                        ),
                         color = IrisTheme.colors.contentSecondary,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                Spacer(Modifier.width(10.dp))
+
+                Box(
+                    modifier = Modifier.widthIn(min = 52.dp),
+                    contentAlignment = Alignment.CenterEnd
                 ) {
-                    Text(
-                        text = trailingStatus,
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontWeight = FontWeight.SemiBold,
-                            fontFeatureSettings = "tnum"
-                        ),
-                        color = if (entry.isCompleted) semantics.optimalGreen else IrisTheme.colors.contentSecondary,
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                    Icon(
-                        imageVector = Icons.Rounded.ChevronRight,
-                        contentDescription = "Open Cardio & Plyo",
-                        tint = IrisTheme.colors.contentTertiary,
-                        modifier = Modifier.size(18.dp)
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = trailingStatus,
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontWeight = FontWeight.SemiBold,
+                                fontFeatureSettings = "tnum"
+                            ),
+                            color = if (entry.isCompleted) semantics.optimalGreen else IrisTheme.colors.contentSecondary,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                        Icon(
+                            imageVector = Icons.Rounded.ChevronRight,
+                            contentDescription = "Open Cardio & Plyo",
+                            tint = IrisTheme.colors.contentTertiary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
                 }
             }
         }
@@ -691,8 +784,8 @@ internal fun WorkoutOverviewExerciseListCard(
         exercises.forEachIndexed { index, item ->
             if (index > 0 || primerEntries.isNotEmpty() || warmupProtocol != null) {
                 HorizontalDivider(
-                    modifier = Modifier.padding(start = 64.dp, end = 16.dp),
-                    thickness = 0.6.dp,
+                    modifier = Modifier.padding(start = 62.dp, end = 14.dp),
+                    thickness = 0.5.dp,
                     color = hairlineColor
                 )
             }
@@ -726,6 +819,7 @@ internal fun WorkoutOverviewExerciseListCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .heightIn(min = 76.dp)
                     .colorOsInteractiveSurface(
                         shape = RoundedCornerShape(16.dp),
                         backgroundColor = Color.Transparent,
@@ -735,15 +829,14 @@ internal fun WorkoutOverviewExerciseListCard(
                         withGlow = true,
                         onClick = { onSelectExercise(index) }
                     )
-                    .padding(horizontal = 14.dp, vertical = 13.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                // 3-state Iris leading squircle badge:
-                // Completed -> emerald ✓, In Progress -> active ring (anchors keep consistent amber ★), Not Started -> neutral / amber ★
+                // Compact 36.dp 3-state Iris leading squircle badge
                 IrisProgressStatusBadge(
                     state = progressState,
                     label = if (exercise.isTopSetAnchor) "★" else "${index + 1}",
+                    size = 36.dp,
                     completedColor = semantics.optimalGreen,
                     notStartedContainerColor = if (exercise.isTopSetAnchor) {
                         semantics.topSetAmberContainer
@@ -772,7 +865,9 @@ internal fun WorkoutOverviewExerciseListCard(
                     }
                 )
 
-                // Center: Title + compact protocol subtitle (subtly dimmed when completed so unfinished lifts pop)
+                Spacer(Modifier.width(12.dp))
+
+                // Center: Auto-fitting single-line title + compact 2-line tabular prescription subtitle
                 Column(
                     modifier = Modifier
                         .weight(1f)
@@ -781,18 +876,16 @@ internal fun WorkoutOverviewExerciseListCard(
                         },
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    Text(
-                        text = item.displayName,
-                        style = MaterialTheme.typography.titleSmall.copy(
-                            fontWeight = FontWeight.SemiBold
-                        ),
-                        color = IrisTheme.colors.content,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
+                    AutoFitOverviewExerciseTitle(
+                        displayName = item.displayName,
+                        primaryColor = IrisTheme.colors.content
                     )
                     Text(
                         text = "${exercise.muscleGroup.displayName} · $repSchemeText · $restLabel",
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            lineHeight = 17.sp,
+                            fontFeatureSettings = "tnum"
+                        ),
                         color = IrisTheme.colors.contentSecondary,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
@@ -818,10 +911,12 @@ internal fun WorkoutOverviewExerciseListCard(
                     }
                 }
 
-                // Trailing 3-state Iris counter pill + chevron
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                Spacer(Modifier.width(10.dp))
+
+                // Consistent compact right-aligned progress slot (no redundant trailing chevron)
+                Box(
+                    modifier = Modifier.widthIn(min = 52.dp),
+                    contentAlignment = Alignment.CenterEnd
                 ) {
                     IrisProgressCounterPill(
                         text = if (progressState == IrisProgressState.COMPLETED) {
@@ -832,14 +927,106 @@ internal fun WorkoutOverviewExerciseListCard(
                         state = progressState,
                         completedColor = semantics.optimalGreen
                     )
-                    Icon(
-                        imageVector = Icons.Rounded.ChevronRight,
-                        contentDescription = "Open ${item.displayName}",
-                        tint = IrisTheme.colors.contentTertiary,
-                        modifier = Modifier.size(18.dp)
-                    )
                 }
             }
         }
     }
+}
+
+/**
+ * Single-line full-name fitting title for Today overview rows:
+ * - Styles trailing parenthetical equipment tags (`(Machine)`, `(Cable)`, `(Dumbbell)`, `(Smith)`)
+ *   at a muted proportional weight/size matching Focused Mode.
+ * - Starts at `15.5.sp` (`FontWeight.SemiBold`, `letterSpacing = -0.3.sp`) and gently steps down
+ *   in `0.5.sp` increments down to `13.sp` when needed so long lift names fit completely on 1 line,
+ *   falling back cleanly to `maxLines = 2` only if a name still overflows at `13.sp`.
+ */
+@Composable
+private fun LiveHeroSessionClockText(
+    startedAtEpochMs: Long?,
+    completedSets: Int,
+    totalSets: Int,
+    color: Color
+) {
+    var nowMs by remember(startedAtEpochMs) { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(startedAtEpochMs) {
+        if (startedAtEpochMs != null) {
+            while (true) {
+                nowMs = System.currentTimeMillis()
+                delay(1_000L)
+            }
+        }
+    }
+    val elapsedSec = if (startedAtEpochMs != null) {
+        ((nowMs - startedAtEpochMs).coerceAtLeast(0L) / 1_000L).toInt()
+    } else {
+        0
+    }
+    Text(
+        text = "${WorkoutSessionLifecycle.formatLiveClock(elapsedSec)} · $completedSets/$totalSets sets",
+        style = MaterialTheme.typography.bodySmall.copy(
+            fontWeight = FontWeight.SemiBold,
+            fontFeatureSettings = "tnum"
+        ),
+        color = color,
+        maxLines = 1,
+        softWrap = false,
+        overflow = TextOverflow.Ellipsis
+    )
+}
+
+/**
+ * Single-line exercise title in Stage 1 Overview:
+ * - Renders trailing parenthetical equipment tags (`(Machine)`, `(Cable)`, etc.) slightly smaller and muted.
+ * - Uses single-pass Foundation `TextAutoSize.StepBased` (`15.5.sp` -> `12.5.sp`) so long titles fit cleanly
+ *   on one line with uniform row heights and zero multi-pass `onTextLayout` recompositions.
+ */
+@Composable
+private fun AutoFitOverviewExerciseTitle(
+    displayName: String,
+    primaryColor: Color,
+    modifier: Modifier = Modifier
+) {
+    val splitTitle = remember(displayName) {
+        TrainingCalculators.splitTrailingEquipmentTag(displayName)
+    }
+    val styledTitle = remember(splitTitle, primaryColor) {
+        buildAnnotatedString {
+            append(splitTitle.baseName)
+            if (splitTitle.equipmentSuffix != null) {
+                append(" ")
+                withStyle(
+                    SpanStyle(
+                        fontSize = 0.78.em,
+                        fontWeight = FontWeight.Medium,
+                        letterSpacing = 0.sp,
+                        color = primaryColor.copy(alpha = 0.55f)
+                    )
+                ) {
+                    append(splitTitle.equipmentSuffix)
+                }
+            }
+        }
+    }
+    val baseStyle = MaterialTheme.typography.titleSmall.copy(
+        fontSize = 15.5.sp,
+        lineHeight = 20.sp,
+        fontWeight = FontWeight.SemiBold,
+        letterSpacing = (-0.3).sp,
+        color = primaryColor
+    )
+
+    BasicText(
+        text = styledTitle,
+        style = baseStyle,
+        maxLines = 1,
+        softWrap = false,
+        overflow = TextOverflow.Ellipsis,
+        autoSize = TextAutoSize.StepBased(
+            minFontSize = 12.5.sp,
+            maxFontSize = 15.5.sp,
+            stepSize = 0.5.sp
+        ),
+        modifier = modifier
+    )
 }

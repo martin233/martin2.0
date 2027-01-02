@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Settings
@@ -27,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,11 +39,18 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -93,8 +102,11 @@ fun Modifier.adaptivePress(
         ColorOsMotionMode.VERTICAL_LIST_SAFE -> Triple(TouchDragAxes.Horizontal, TouchDragAxes.None, true)
         ColorOsMotionMode.HORIZONTAL_ROW_SAFE -> Triple(TouchDragAxes.None, TouchDragAxes.None, true)
     }
+    val isLifted by remember(motionState) {
+        derivedStateOf { motionState.highlight > 0.01f }
+    }
     val motion = this
-        .zIndex(if (motionState.highlight > 0.01f) 1f else 0f)
+        .zIndex(if (isLifted) 1f else 0f)
         .touchMotion(
             enabled = enabled,
             shape = shape,
@@ -155,18 +167,37 @@ fun AdaptiveCheckbox(
 fun IrisSetCheckButton(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    emphasizedActive: Boolean = false,
+    buttonSize: Dp = 44.dp,
+    shape: Shape = IrisTheme.shapes.small
 ) {
     val semantics = LocalSemanticColors.current
     val colors = IrisTheme.colors
-    val shape = IrisTheme.shapes.small
+    val isDark = colors.isDark
+    val activeBlueFill = remember(isDark) {
+        Brush.verticalGradient(
+            listOf(
+                Color(0xFF1A8CFF).copy(alpha = if (isDark) 0.36f else 0.24f),
+                Color(0xFF1478E8).copy(alpha = if (isDark) 0.22f else 0.16f)
+            )
+        )
+    }
     val bg by animateColorAsState(
-        targetValue = if (checked) semantics.optimalGreen else colors.field,
+        targetValue = when {
+            checked -> semantics.optimalGreen
+            emphasizedActive -> Color.Transparent
+            else -> colors.field
+        },
         animationSpec = spring(dampingRatio = 0.85f, stiffness = 420f),
         label = "setCheckBg"
     )
     val iconTint by animateColorAsState(
-        targetValue = if (checked) Color.White else colors.contentSecondary,
+        targetValue = when {
+            checked -> Color.White
+            emphasizedActive -> if (isDark) Color.White else Color(0xFF0A6AD8)
+            else -> colors.contentSecondary
+        },
         animationSpec = spring(dampingRatio = 0.85f, stiffness = 420f),
         label = "setCheckTint"
     )
@@ -184,7 +215,7 @@ fun IrisSetCheckButton(
 
     Box(
         modifier = modifier
-            .size(44.dp)
+            .size(buttonSize)
             .touchMotion(
                 shape = shape,
                 dragAxes = TouchDragAxes.None,
@@ -192,13 +223,31 @@ fun IrisSetCheckButton(
                 highlightAlpha = 0f
             )
             .clip(shape)
-            .background(bg)
-            .buttonRim(
-                shape = shape,
-                strength = when {
-                    checked -> 0.28f
-                    colors.isDark -> 0.14f
-                    else -> 0.10f
+            .then(
+                if (emphasizedActive && !checked) {
+                    Modifier.background(activeBlueFill)
+                } else {
+                    Modifier.background(bg)
+                }
+            )
+            .then(
+                if (emphasizedActive && !checked) {
+                    Modifier.irisTopLitRim(
+                        shape = shape,
+                        isDark = isDark,
+                        strokeWidth = 1.dp,
+                        topColor = Color(0xFF3DA7FF).copy(alpha = if (isDark) 0.72f else 0.60f),
+                        bottomColor = Color(0xFF1A8CFF).copy(alpha = if (isDark) 0.30f else 0.24f)
+                    )
+                } else {
+                    Modifier.buttonRim(
+                        shape = shape,
+                        strength = when {
+                            checked -> 0.28f
+                            isDark -> 0.14f
+                            else -> 0.10f
+                        }
+                    )
                 }
             )
             .touchGlow(strength = 0.20f, radius = 64.dp)
@@ -320,24 +369,51 @@ fun CompactNumberPillField(
     onFocusChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     highlighted: Boolean = false,
+    inlineSuffix: String? = null,
     horizontalPadding: Dp = 8.dp,
     placeholderFontSize: TextUnit = 16.sp,
     shape: Shape = IrisTheme.shapes.small,
-    fieldHeight: Dp = 44.dp
+    fieldHeight: Dp = 44.dp,
+    keyboardActions: KeyboardActions = KeyboardActions.Default
 ) {
     val isDark = LocalIsDarkTheme.current
     var isFocused by remember { mutableStateOf(false) }
-    val fill = IrisTheme.colors.field
     val focusRing = IrisTheme.colors.accent
-    val textColor = IrisTheme.colors.content
-    val hintColor = IrisTheme.colors.contentSecondary
+    val textColor = IrisTheme.colors.content.copy(alpha = 0.95f)
+    val hintColor = IrisTheme.colors.content.copy(alpha = 0.42f)
     val showRing = isFocused || highlighted
+    // Light Mode fix: elevated bright white fill on focused fields so they read as active rather than recessed
+    val fill = if (!isDark && showRing) Color.White else IrisTheme.colors.field
+    val focusGlowWash = remember(focusRing, isDark) {
+        Brush.verticalGradient(
+            listOf(
+                focusRing.copy(alpha = if (isDark) 0.18f else 0.08f),
+                focusRing.copy(alpha = if (isDark) 0.07f else 0.03f)
+            )
+        )
+    }
+    val showInlineSuffix = !inlineSuffix.isNullOrEmpty() && showRing && value.isNotEmpty()
+    val effectiveTextSize = if (showInlineSuffix && value.length >= 4) 15.sp else 17.sp
+    val effectiveHorizontalPadding = if (showInlineSuffix) horizontalPadding.coerceAtMost(3.dp) else horizontalPadding
+    val visualTransformation = remember(inlineSuffix, showRing, hintColor) {
+        if (!inlineSuffix.isNullOrEmpty() && showRing) {
+            InlineUnitSuffixTransformation(
+                suffix = "\u2009$inlineSuffix",
+                suffixColor = hintColor.copy(alpha = 0.72f)
+            )
+        } else {
+            VisualTransformation.None
+        }
+    }
 
     Box(
         modifier = modifier
             .height(fieldHeight)
             .clip(shape)
             .background(fill)
+            .then(
+                if (showRing) Modifier.background(focusGlowWash) else Modifier
+            )
             .colorOsContour(
                 shape = shape,
                 style = ColorOsContourStyle.RECESSED_PILL,
@@ -345,7 +421,7 @@ fun CompactNumberPillField(
                 accentFocusColor = focusRing,
                 focused = showRing
             )
-            .padding(horizontal = horizontalPadding),
+            .padding(horizontal = effectiveHorizontalPadding),
         contentAlignment = Alignment.Center
     ) {
         BasicTextField(
@@ -353,9 +429,11 @@ fun CompactNumberPillField(
             onValueChange = onValueChange,
             singleLine = true,
             keyboardOptions = keyboardOptions,
+            keyboardActions = keyboardActions,
+            visualTransformation = visualTransformation,
             cursorBrush = SolidColor(focusRing),
             textStyle = MaterialTheme.typography.bodyLarge.copy(
-                fontSize = 17.sp,
+                fontSize = effectiveTextSize,
                 color = textColor,
                 fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center,
@@ -397,6 +475,42 @@ fun CompactNumberPillField(
 }
 
 /**
+ * Pure decorative trailing unit suffix (e.g. `" kg"`) that leaves the underlying numeric text
+ * state, cursor movement, backspace, and decimal parsing 100% untouched.
+ */
+private class InlineUnitSuffixTransformation(
+    private val suffix: String,
+    private val suffixColor: Color
+) : VisualTransformation {
+    override fun filter(text: AnnotatedString): TransformedText {
+        if (text.isEmpty()) {
+            return TransformedText(text, OffsetMapping.Identity)
+        }
+        val transformed = buildAnnotatedString {
+            append(text)
+            pushStyle(
+                SpanStyle(
+                    color = suffixColor,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium
+                )
+            )
+            append(suffix)
+            pop()
+        }
+        val originalLength = text.length
+        val offsetMapping = object : OffsetMapping {
+            override fun originalToTransformed(offset: Int): Int =
+                offset.coerceIn(0, originalLength)
+
+            override fun transformedToOriginal(offset: Int): Int =
+                offset.coerceIn(0, originalLength)
+        }
+        return TransformedText(transformed, offsetMapping)
+    }
+}
+
+/**
  * Borderless soft-filled rounded pill input with a compact label above it,
  * matching `CompactNumberPillField` on `TodayScreen`.
  */
@@ -408,6 +522,8 @@ fun LabeledPillField(
     modifier: Modifier = Modifier,
     placeholder: String = "",
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+    onFocusChange: (Boolean) -> Unit = {},
     textAlign: TextAlign = TextAlign.Center
 ) {
     val isDark = LocalIsDarkTheme.current
@@ -453,6 +569,7 @@ fun LabeledPillField(
                 onValueChange = onValueChange,
                 singleLine = true,
                 keyboardOptions = keyboardOptions,
+                keyboardActions = keyboardActions,
                 cursorBrush = SolidColor(focusRing),
                 textStyle = MaterialTheme.typography.bodyLarge.copy(
                     fontSize = 16.sp,
@@ -463,7 +580,12 @@ fun LabeledPillField(
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .onFocusChanged { state -> isFocused = state.isFocused },
+                    .onFocusChanged { state ->
+                        if (isFocused != state.isFocused) {
+                            isFocused = state.isFocused
+                            onFocusChange(state.isFocused)
+                        }
+                    },
                 decorationBox = { innerTextField ->
                     Box(
                         modifier = Modifier.fillMaxWidth(),
@@ -494,6 +616,8 @@ fun LabeledPillField(
 
 /**
  * Unified ColorOS 17 circular glass week-picker button for all 4 tabs' top bar.
+ * Preserves real ColorOS 17 backdrop blur via [glass] in both Light and Dark modes,
+ * adding crisp double-rim specular edge physics in Light mode.
  */
 @Composable
 fun IrisGlassWeekButton(
@@ -502,20 +626,25 @@ fun IrisGlassWeekButton(
     modifier: Modifier = Modifier,
     size: Dp = 40.dp
 ) {
-    val shape = IrisTheme.shapes.pill
+    val isDark = IrisTheme.colors.isDark
+    val shape = CircleShape
     Box(
         modifier = modifier
             .size(size)
             .touchMotion(shape = shape, highlightAlpha = 0f)
             .glass(shape, GlassDefaults.toolbarButton())
             .clip(shape)
+            .then(if (isDark) Modifier else Modifier.irisDoubleGlassRim(shape, isDark = false))
             .touchGlow(strength = 0.135f, radius = 140.dp)
-            .irisClickable(onClick = onClick, haptic = null),
+            .irisClickable(onClick = onClick, haptic = IrisHaptic.Tap),
         contentAlignment = Alignment.Center
     ) {
         IrisText(
             text = "W$activeWeek",
-            style = IrisTheme.typography.label.copy(fontWeight = FontWeight.SemiBold),
+            style = IrisTheme.typography.label.copy(
+                fontWeight = FontWeight.SemiBold,
+                fontFeatureSettings = "tnum"
+            ),
             color = IrisTheme.colors.content
         )
     }
@@ -532,7 +661,8 @@ fun IrisGlassSupplementsButton(
     modifier: Modifier = Modifier,
     size: Dp = 40.dp
 ) {
-    val shape = IrisTheme.shapes.pill
+    val isDark = IrisTheme.colors.isDark
+    val shape = CircleShape
     Box(
         modifier = modifier.size(size),
         contentAlignment = Alignment.Center
@@ -543,6 +673,7 @@ fun IrisGlassSupplementsButton(
                 .touchMotion(shape = shape, highlightAlpha = 0f)
                 .glass(shape, GlassDefaults.toolbarButton())
                 .clip(shape)
+                .then(if (isDark) Modifier else Modifier.irisDoubleGlassRim(shape, isDark = false))
                 .touchGlow(strength = 0.135f, radius = 140.dp)
                 .irisClickable(onClick = onClick, haptic = IrisHaptic.Tap),
             contentAlignment = Alignment.Center

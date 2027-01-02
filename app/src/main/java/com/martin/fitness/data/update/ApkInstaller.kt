@@ -52,6 +52,15 @@ object ApkInstaller {
                 "Downloaded APK file is missing or empty."
             )
         }
+        val headerBytes = ByteArray(2)
+        val headerRead = runCatching {
+            FileInputStream(apkFile).use { it.read(headerBytes) }
+        }.getOrDefault(0)
+        if (headerRead < 2 || !UpdateStatePolicy.hasValidApkZipHeader(headerBytes)) {
+            return UpdateStatePolicy.PackageArchiveValidation.Invalid(
+                "Downloaded file is not a valid APK archive (missing PK zip header)."
+            )
+        }
 
         val pm = context.packageManager
         val archiveInfo = readPackageArchiveInfo(pm, apkFile)
@@ -134,12 +143,12 @@ object ApkInstaller {
                 session.fsync(out)
             }
 
-            // Explicit broadcast intent + FLAG_MUTABLE is required by PackageInstaller.commit on Android 12-16
-            val callbackIntent = Intent(context, UpdateInstallReceiver::class.java).apply {
-                action = UpdateInstallReceiver.ACTION_INSTALL_RESULT
-                putExtra(UpdateInstallReceiver.EXTRA_RELEASE_TAG, releaseTag)
-                putExtra(UpdateInstallReceiver.EXTRA_APK_PATH, apkFile.absolutePath)
-                putExtra(UpdateInstallReceiver.EXTRA_SESSION_ID, sessionId)
+            // Android 14-17 safety: explicit receiver Intent + FLAG_UPDATE_CURRENT | FLAG_MUTABLE
+            val callbackIntent = Intent(context, UpdateInstallResultReceiver::class.java).apply {
+                action = UpdateInstallResultReceiver.ACTION_INSTALL_RESULT
+                putExtra(UpdateInstallResultReceiver.EXTRA_RELEASE_TAG, releaseTag)
+                putExtra(UpdateInstallResultReceiver.EXTRA_APK_PATH, apkFile.absolutePath)
+                putExtra(UpdateInstallResultReceiver.EXTRA_SESSION_ID, sessionId)
             }
             val pendingFlags = PendingIntent.FLAG_UPDATE_CURRENT or
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0

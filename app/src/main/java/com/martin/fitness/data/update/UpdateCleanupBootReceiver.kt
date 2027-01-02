@@ -10,16 +10,14 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 /**
- * Cleans up cached update APKs after the app updates itself (MY_PACKAGE_REPLACED)
- * and keeps the periodic background WorkManager update schedule in sync after reboot/update.
+ * Keeps the periodic background WorkManager update check schedule in sync after device reboot.
+ * Post-update cleanup & confirmation for `MY_PACKAGE_REPLACED` is handled by internal
+ * [PackageReplacedReceiver].
  */
 class UpdateCleanupBootReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent?) {
-        val action = intent?.action ?: return
-        if (action != Intent.ACTION_BOOT_COMPLETED && action != Intent.ACTION_MY_PACKAGE_REPLACED) {
-            return
-        }
+        if (intent?.action != Intent.ACTION_BOOT_COMPLETED) return
 
         val pendingResult = goAsync()
         val appContext = context.applicationContext
@@ -29,10 +27,7 @@ class UpdateCleanupBootReceiver : BroadcastReceiver() {
                     appContext,
                     UpdateReceiverEntryPoint::class.java
                 )
-                if (action == Intent.ACTION_MY_PACKAGE_REPLACED) {
-                    ep.appUpdater().clearAllCachedApks()
-                    ep.updateNotificationHelper().cancelUpdateReadyNotification()
-                }
+                ep.appUpdater().clearAllCachedApks()
                 ep.autoUpdateScheduler().syncSchedule(replaceExisting = false)
             } finally {
                 pendingResult.finish()

@@ -199,4 +199,25 @@ class ProgressionCalculatorTest {
         )
         assertEquals(35.0, recLarge!!.suggestedNextWeightKg, 0.001)
     }
+
+    @Test
+    fun straightSetFatigueDropSet_doesNotRecommendWeightBump() {
+        val dropSets = listOf(
+            ProgressionSetSample(1, 40.0, 12, 2.0, isCompleted = true),
+            ProgressionSetSample(2, 35.0, 12, 2.0, isCompleted = true),
+            ProgressionSetSample(3, 30.0, 12, 2.0, isCompleted = true)
+        )
+        assertNull(
+            ProgressionCalculator.evaluateProgression(
+                sets = dropSets,
+                isTopSetAnchor = false,
+                expectedWorkingSets = 3,
+                repSchemeLabel = "3×10–12",
+                topSetRepRange = null,
+                weekNumber = 2,
+                weightStepKg = 2.5,
+                isSwappedSession = false
+            )
+        )
+    }
 }

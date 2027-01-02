@@ -153,7 +153,12 @@ class PrsVolumeViewModel @Inject constructor(
                     }
 
                     val audit = TrainingCalculators.auditWeeklyVolume(
-                        allExercises.map { VolumeSetItem(it.muscleGroup, it.setsCount) }
+                        allExercises.map {
+                            VolumeSetItem(
+                                it.muscleGroup,
+                                TrainingCalculators.effectiveSetsForWeek(it.setsCount, activeWeek)
+                            )
+                        }
                     )
 
                     val exerciseById = allExercises.associateBy { it.id }

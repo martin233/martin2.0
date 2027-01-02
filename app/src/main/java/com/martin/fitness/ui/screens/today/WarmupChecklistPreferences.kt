@@ -67,4 +67,10 @@ class WarmupChecklistPreferences @Inject constructor(
             prefs.remove(key)
         }
     }
+
+    suspend fun clearAll() {
+        context.warmupChecklistDataStore.edit { prefs ->
+            prefs.clear()
+        }
+    }
 }

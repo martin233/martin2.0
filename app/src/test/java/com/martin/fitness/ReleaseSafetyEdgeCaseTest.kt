@@ -1,5 +1,6 @@
 package com.martin.fitness
 
+import com.martin.fitness.data.backup.BackupManager
 import com.martin.fitness.data.backup.MartinBackupSnapshot
 import com.martin.fitness.data.local.CardioPlyoLogEntity
 import com.martin.fitness.data.local.ExercisePlanEntity
@@ -39,7 +40,7 @@ class ReleaseSafetyEdgeCaseTest {
     @Test
     fun `Room v7 JSON backup round-trip preserves swaps, cardio fatigue, and supplement stack logs`() {
         val snapshot = MartinBackupSnapshot(
-            schemaVersion = 7,
+            schemaVersion = BackupManager.CURRENT_SCHEMA_VERSION,
             exportedAtMillis = 1_798_700_000_000L,
             themeSettings = ThemeSettings(
                 darkMode = DarkMode.DARK,
@@ -154,15 +155,19 @@ class ReleaseSafetyEdgeCaseTest {
         )
 
         val raw = json.encodeToString(snapshot)
-        val restored = json.decodeFromString<MartinBackupSnapshot>(raw)
+        val restored = BackupManager.validateBackupJson(raw).getOrThrow()
 
-        assertEquals(7, restored.schemaVersion)
+        assertEquals(BackupManager.CURRENT_SCHEMA_VERSION, restored.schemaVersion)
         assertEquals(snapshot.sessionExerciseSwaps, restored.sessionExerciseSwaps)
         assertEquals(snapshot.cardioPlyoLogs, restored.cardioPlyoLogs)
         assertEquals(3, restored.cardioPlyoLogs[0].legFatigue)
         assertNull(restored.cardioPlyoLogs[1].legFatigue)
         assertEquals(snapshot.supplementItems, restored.supplementItems)
         assertEquals(snapshot.supplementLogs, restored.supplementLogs)
+
+        // Future schemaVersion > CURRENT_SCHEMA_VERSION must be rejected before touching Room
+        val futureRaw = json.encodeToString(snapshot.copy(schemaVersion = BackupManager.CURRENT_SCHEMA_VERSION + 2))
+        assertTrue(BackupManager.validateBackupJson(futureRaw).isFailure)
     }
 
     @Test

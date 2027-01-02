@@ -83,7 +83,15 @@ fun UpdateAvailableSheet(
     val semantics = LocalSemanticColors.current
 
     var needsUnknownSourcesPermission by remember { mutableStateOf(false) }
-    var autoInstallAfterDownload by remember { mutableStateOf(false) }
+
+    val tryStartOneTapUpdate: (AppUpdateRelease) -> Unit = { targetRelease ->
+        if (!ApkInstaller.canRequestPackageInstalls(context)) {
+            needsUnknownSourcesPermission = true
+        } else {
+            needsUnknownSourcesPermission = false
+            onStartDownload(targetRelease)
+        }
+    }
 
     val tryInstall: (AppUpdateRelease, File) -> Unit = { targetRelease, file ->
         if (!ApkInstaller.canRequestPackageInstalls(context)) {
@@ -94,20 +102,9 @@ fun UpdateAvailableSheet(
         }
     }
 
-    // Reset local permission flags cleanly when starting a download, and auto-commit right after user-initiated download
     LaunchedEffect(state) {
-        when (state) {
-            is DownloadState.Downloading -> {
-                needsUnknownSourcesPermission = false
-                autoInstallAfterDownload = true
-            }
-            is DownloadState.ReadyToInstall -> {
-                if (autoInstallAfterDownload) {
-                    autoInstallAfterDownload = false
-                    tryInstall(state.release, state.apkFile)
-                }
-            }
-            else -> Unit
+        if (state is DownloadState.Downloading || state is DownloadState.Installing) {
+            needsUnknownSourcesPermission = false
         }
     }
 
@@ -116,11 +113,15 @@ fun UpdateAvailableSheet(
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME &&
                 needsUnknownSourcesPermission &&
-                state is DownloadState.ReadyToInstall &&
                 ApkInstaller.canRequestPackageInstalls(context)
             ) {
                 needsUnknownSourcesPermission = false
-                tryInstall(state.release, state.apkFile)
+                when (state) {
+                    is DownloadState.ReadyToInstall -> tryInstall(state.release, state.apkFile)
+                    is DownloadState.Available -> onStartDownload(state.release)
+                    is DownloadState.Error -> state.release?.let(onStartDownload)
+                    else -> Unit
+                }
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -191,15 +192,17 @@ fun UpdateAvailableSheet(
                 )
             }
 
-            // Asset metadata pills
+            // Asset metadata pills (wraps cleanly on narrow 360dp screens / large fontScale)
             Row(
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 SemanticBadge(
                     text = release.assetName,
                     containerColor = fieldBg,
-                    contentColor = secondaryInk
+                    contentColor = secondaryInk,
+                    modifier = Modifier.weight(1f, fill = false)
                 )
                 if (release.assetSizeBytes > 0L) {
                     SemanticBadge(
@@ -321,7 +324,7 @@ fun UpdateAvailableSheet(
                         label = "Open Permission Settings",
                         leadingIcon = Icons.Rounded.Security,
                         containerColor = semantics.topSetAmber,
-                        contentColor = Color.White,
+                        contentColor = Color(0xFF1C1917),
                         contourStyle = ColorOsContourStyle.ACCENT_PRIMARY,
                         shape = pillShape,
                         haptic = IrisHaptic.Tap,
@@ -388,7 +391,7 @@ fun UpdateAvailableSheet(
                             contourStyle = ColorOsContourStyle.ACCENT_PRIMARY,
                             shape = pillShape,
                             haptic = IrisHaptic.Confirm,
-                            onClick = { onStartDownload(release) },
+                            onClick = { tryStartOneTapUpdate(release) },
                             modifier = Modifier.weight(1.45f)
                         )
                     }
@@ -443,7 +446,7 @@ fun UpdateAvailableSheet(
                             contourStyle = ColorOsContourStyle.ACCENT_PRIMARY,
                             shape = pillShape,
                             haptic = IrisHaptic.Confirm,
-                            onClick = { onStartDownload(release) },
+                            onClick = { tryStartOneTapUpdate(release) },
                             modifier = Modifier.weight(1.45f)
                         )
                     }

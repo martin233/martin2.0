@@ -3,6 +3,27 @@
 All notable changes to **Heracles** (formerly **Martin 2.0**, `com.martin.fitness`) are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.2] - 2027-01-02
+
+### UI & ColorOS 17 Glass
+- **Full-Pill Translucent `IrisRestTimerPill`:** Replaced the separate slim bottom progress track with a draw-phase-only horizontal translucent 3-phase liquid fill (`Iris Blue` → `Amber` → `Emerald`) plus a `1.5.dp` leading-edge sheen inside a slimmer, symmetrically centered capsule with clean `12.dp` spacing between the countdown and `−15s` / pause / `+15s` / `×` controls.
+- **Scoped Live Backdrop Blur & Edge `ProgressiveBlur`:** Added a dedicated `focusedBackdrop` inside Focused Mode with full-bleed scroll-under beneath live `.glass()` top/bottom chrome, added GPU `ColorMatrixColorFilter` vibrancy saturation (`1.20f–1.22f`) and `24.dp–26.dp` Gaussian blur in `iris-effects`, and upgraded `Scaffold` top/bottom edges to bidirectional `ProgressiveBlur`.
+- **Light / Dark / AMOLED Parity & Ergonomics:** Restored border-only translucent Light Mode frosted glass (zero drop shadows), improved Light Mode secondary text and amber-badge contrast, standardized single-line auto-fitting Today exercise rows, unified `RoundedCornerShape(12.dp)` checkmarks and vertical set-table column rails, tightened `+ Warm-up` to Set Card spacing, and fixed `360dp` / `fontScale` / IME overlap issues with `FlowRow` and clean bottom-sheet inset ordering.
+
+### Lifting Loop & Math
+- **Input Integrity & Atomic Set Check-Off:** Keyed Focused Mode and body-recovery inputs strictly by row key with `!isFocused`-only Room sync so fast typing and decimals are never eaten; decoupled field-only writes (`isCompleted: Boolean? = null`) via `SetLogUpsertPolicy.merge(...)` and suppressed trailing post-check focus-loss flushes so checked-off sets never intermittently revert to gray `false`.
+- **Domain Safety & Accuracy:** Added empty/zero-rep check-off rejection, preserved completed sets during back-off fills, wired custom `weightStepKg`, surfaced inline prior-session warm-up history, and clamped floating-point edge cases across Epley 1RM / progression calculators.
+
+### 120Hz Performance
+- **Recomposition Isolation & Stable Core Tokens:** Annotated `IrisColors` with `@Immutable` and structural `equals`/`hashCode`, isolated 1-second workout clocks and rest timer state inside leaf composables (outside `backdropSource`), migrated charts and sparklines to `Modifier.drawWithCache`, converted `SmartSwapSheet` to `LazyColumn`, added `HorizontalPager` keys / `LazyColumn` `contentType`, and removed dead legacy composables.
+
+### Reliability, Cloud & Privacy
+- **Google Drive Live Online Backup Status Sync:** Added `syncMutex`-guarded `refreshRemoteBackupStatus()` querying `appDataFolder` (`orderBy=modifiedTime desc`) after Connect/Reconnect, on Settings open, and after list/restore—displaying `"Checking Drive..."` while checking, backfilling the newest cloud snapshot's `modifiedTime` even on a fresh install, showing `"No backup yet"` only when verified empty, showing `"Drive status unavailable"` if unverified offline, and preserving cached timestamps across transient errors.
+- **Process-Death / Doze Rest Timer & Zero Pocket IPC:** Persisted active/paused rest snapshots in DataStore with mutation-guarded rehydration, added an internal `RestTimerAlarmReceiver` Doze wakeup (never calling `startForegroundService()` from background), gated `ProgressStyle` repushes on `isScreenInteractive()` with instant `ACTION_SCREEN_ON` snap/resume, bounded `workoutProgressBadgeCache` to 4 LRU entries, and preserved `focusedExerciseIndex` / `activeSetNumber` / `manualDayOverride` across process death.
+- **Bluetooth-Safe Alerts, Restore Hygiene & Midnight Widget Sync:** Switched rest completion alerts to silent `CATEGORY_STATUS` + single `VibrationAttributes.USAGE_ALARM` vibration, enforced a 10 MB backup stream cap and single-active-mesocycle validation, serialized local restores with `DriveBackupManager.syncMutex`, added shared post-restore cleanup, and refreshed Glance widgets on `DATE_CHANGED` / `TIMEZONE_CHANGED` / `TIME_SET` / `BOOT_COMPLETED`.
+- **Privacy, Self-Updater & Security Hardening:** Added `VISIBILITY_PRIVATE` + redacted `publicVersion` lockscreen privacy for supplement reminders, switched `enqueueOneTapInstall` to `ExistingWorkPolicy.KEEP`, made OkHttp APK downloads cooperatively cancellable while honoring `silentInstallEnabled`, always posted the tap-to-finish notification on `STATUS_PENDING_USER_ACTION`, cleaned stale cached APKs on boot, surfaced offline update errors outside Settings, added `data_extraction_rules.xml` / `backup_rules.xml` (excluding DataStore secrets and Room DB/WAL), removed `.fallbackToDestructiveMigration()` and unused `FileProvider`, and added explicit `CoroutineWorker` R8 keep rules.
+- **Release Metadata:** Bumped to `versionCode = 41` and `versionName = "2.0.2"` (zero Room schema changes — Room `v7`; `142` unit tests passing).
+
 ## [2.0.1] - 2027-01-02
 
 ### Added & Upgraded (Dynamic 3-Phase Rest Timer Icon — Zero Room Schema Changes)

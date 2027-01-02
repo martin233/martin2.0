@@ -41,6 +41,7 @@ import dev.irisui.core.IrisTheme
 import dev.irisui.effects.GlassDefaults
 import dev.irisui.effects.GlassFade
 import dev.irisui.effects.ProgressiveBlur
+import dev.irisui.effects.ProgressiveBlurDirection
 import dev.irisui.effects.TouchDragAxes
 import dev.irisui.effects.LocalBackdrop
 import dev.irisui.effects.backdropSource
@@ -75,21 +76,6 @@ fun IrisScaffold(
     val hasBottom = bottomBar != null || floatingActionButton != null
     val fabAbove = fabAbovePill && floatingActionButton != null && bottomBar != null
     val bottomArea = if (hasBottom) 58.dp + 4.dp + 20.dp + (if (fabAbove) 64.dp else 0.dp) else 0.dp
-    val bottomDockMistBrush = remember(colors.background) {
-        Brush.verticalGradient(
-            0.00f to Color.Transparent,
-            0.34f to colors.background.copy(alpha = 0.54f),
-            0.70f to colors.background.copy(alpha = 0.92f),
-            1.00f to colors.background,
-        )
-    }
-    val gestureBarFadeBrush = remember(colors.background) {
-        Brush.verticalGradient(
-            0.00f to Color.Transparent,
-            0.65f to colors.background.copy(alpha = 0.80f),
-            1.00f to colors.background,
-        )
-    }
 
     Box(modifier.fillMaxSize().background(colors.background)) {
         // The background lives inside the source so the blurred copy is opaque and fully covers
@@ -106,19 +92,22 @@ fun IrisScaffold(
                     .fillMaxWidth()
                     .height(statusTop + topBarHeight + 18.dp)
                     .graphicsLayer { alpha = topBlurAlpha() },
+                direction = ProgressiveBlurDirection.Top,
             )
             if (topBar != null) {
                 Column(Modifier.fillMaxWidth().statusBarsPadding()) { topBar() }
             }
 
             if (hasBottom) {
-                // Soft vertical canvas fade mist strictly behind the floating Iris bottom dock & timer pill (no touch interception)
-                Box(
-                    Modifier
+                // Soft bottom-edge ProgressiveBlur behind the floating Iris bottom dock & timer pill
+                ProgressiveBlur(
+                    modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
-                        .height(navBottom + 92.dp)
-                        .background(bottomDockMistBrush),
+                        .height(navBottom + 88.dp),
+                    maxBlur = 16.dp,
+                    tintAlpha = 0.86f,
+                    direction = ProgressiveBlurDirection.Bottom,
                 )
                 Box(
                     Modifier
@@ -148,13 +137,15 @@ fun IrisScaffold(
                     }
                 }
             } else {
-                // Compact gesture-bar fade for dock-less pages (Settings, Supplements)
-                Box(
-                    Modifier
+                // Subtle bottom-edge ProgressiveBlur for dock-less pages (Settings, Supplements)
+                ProgressiveBlur(
+                    modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
-                        .height(navBottom + 36.dp)
-                        .background(gestureBarFadeBrush),
+                        .height(navBottom + 36.dp),
+                    maxBlur = 14.dp,
+                    tintAlpha = 0.82f,
+                    direction = ProgressiveBlurDirection.Bottom,
                 )
             }
         }

@@ -1,5 +1,6 @@
 package com.martin.fitness.ui.screens.today
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,12 +16,12 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.rounded.Restore
@@ -34,7 +35,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -141,128 +144,152 @@ fun SmartSwapSheet(
         }
 
         val displayList = if (searchQuery.isNotBlank()) searchResults else bestMatches
+        val cardRadius = 18.dp
+        val singleRowShape = RoundedCornerShape(cardRadius)
+        val topRowShape = RoundedCornerShape(topStart = cardRadius, topEnd = cardRadius)
+        val bottomRowShape = RoundedCornerShape(bottomStart = cardRadius, bottomEnd = cardRadius)
 
-        Column(
+        LazyColumn(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = 620.dp)
-                .verticalScroll(rememberScrollState())
-                .imePadding()
-                .navigationBarsPadding()
-                .padding(horizontal = 20.dp)
-                .padding(top = 6.dp, bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .heightIn(max = 620.dp),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 24.dp)
         ) {
-            // Header + optional Revert pill
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    Text(
-                        text = "Swap Exercise",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = colors.content
-                    )
-                    Text(
-                        text = "For today · ${TrainingCalculators.cleanExerciseDisplayName(exercise.name)}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.contentSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-
-                if (target.activeSwap != null) {
+            item(key = "swap_header", contentType = "swap_header") {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    // Header + optional Revert pill
                     Row(
-                        modifier = Modifier
-                            .colorOsInteractiveSurface(
-                                shape = pillShape,
-                                backgroundColor = colors.accent.copy(alpha = if (colors.isDark) 0.18f else 0.12f),
-                                contourStyle = ColorOsContourStyle.ACCENT_PRIMARY,
-                                motionMode = ColorOsMotionMode.FLOATING_2D,
-                                haptic = IrisHaptic.Selection,
-                                withGlow = true,
-                                onClick = onRevertSwap
-                            )
-                            .padding(horizontal = 10.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Restore,
-                            contentDescription = "Revert to planned",
-                            tint = colors.accentText,
-                            modifier = Modifier.size(15.dp)
-                        )
-                        Text(
-                            text = "Revert",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = colors.accentText,
-                            maxLines = 1,
-                            softWrap = false
-                        )
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = "Swap Exercise",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = colors.content
+                            )
+                            Text(
+                                text = "For today · ${TrainingCalculators.cleanExerciseDisplayName(exercise.name)}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.contentSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+
+                        if (target.activeSwap != null) {
+                            Row(
+                                modifier = Modifier
+                                    .colorOsInteractiveSurface(
+                                        shape = pillShape,
+                                        backgroundColor = colors.accent.copy(alpha = if (colors.isDark) 0.18f else 0.12f),
+                                        contourStyle = ColorOsContourStyle.ACCENT_PRIMARY,
+                                        motionMode = ColorOsMotionMode.FLOATING_2D,
+                                        haptic = IrisHaptic.Selection,
+                                        withGlow = true,
+                                        onClick = onRevertSwap
+                                    )
+                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Restore,
+                                    contentDescription = "Revert to planned",
+                                    tint = colors.accentText,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Text(
+                                    text = "Revert",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = colors.accentText,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        }
                     }
-                }
-            }
 
-            // Native Iris Search Bar
-            IrisSearchBar(
-                query = searchQuery,
-                onQueryChange = onSearchQueryChange,
-                placeholder = "Search ${catalog.size} exercises or aliases…",
-                showCancel = true
-            )
+                    // Native Iris Search Bar
+                    IrisSearchBar(
+                        query = searchQuery,
+                        onQueryChange = onSearchQueryChange,
+                        placeholder = "Search ${catalog.size} exercises or aliases…",
+                        showCancel = true
+                    )
 
-            // Native Iris Equipment Filter Chips
-            IrisChipRow(contentPadding = PaddingValues(horizontal = 0.dp)) {
-                SWAP_EQUIPMENT_FILTERS.forEach { equip ->
-                    item(key = equip?.name ?: "ALL") {
-                        IrisChip(
-                            text = equip?.chipLabel ?: "All",
-                            selected = selectedEquipment == equip,
-                            onClick = { onSelectedEquipmentChange(equip) }
-                        )
+                    // Native Iris Equipment Filter Chips
+                    IrisChipRow(contentPadding = PaddingValues(horizontal = 0.dp)) {
+                        SWAP_EQUIPMENT_FILTERS.forEach { equip ->
+                            item(key = equip?.name ?: "ALL", contentType = "equip_chip") {
+                                IrisChip(
+                                    text = equip?.chipLabel ?: "All",
+                                    selected = selectedEquipment == equip,
+                                    onClick = { onSelectedEquipmentChange(equip) }
+                                )
+                            }
+                        }
                     }
-                }
-            }
 
-            // Section Title
-            Text(
-                text = when {
-                    searchQuery.isNotBlank() -> "Matches (${displayList.size})"
-                    selectedEquipment != null -> "Best ${selectedEquipment.displayName} Matches (${displayList.size})"
-                    else -> "Best Matches (${displayList.size})"
-                },
-                style = IrisTheme.typography.sectionHeader,
-                color = colors.contentSecondary,
-                modifier = Modifier.padding(start = 4.dp)
-            )
+                    // Section Title
+                    Text(
+                        text = when {
+                            searchQuery.isNotBlank() -> "Matches (${displayList.size})"
+                            selectedEquipment != null -> "Best ${selectedEquipment.displayName} Matches (${displayList.size})"
+                            else -> "Best Matches (${displayList.size})"
+                        },
+                        style = IrisTheme.typography.sectionHeader,
+                        color = colors.contentSecondary,
+                        modifier = Modifier.padding(start = 4.dp)
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+            }
 
             if (displayList.isEmpty()) {
-                IrisCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    contentPadding = PaddingValues(16.dp)
-                ) {
-                    Text(
-                        text = "No catalog matches found. Try another filter or enter a custom lift below.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.contentSecondary
-                    )
+                item(key = "swap_empty", contentType = "swap_empty") {
+                    IrisCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentPadding = PaddingValues(16.dp)
+                    ) {
+                        Text(
+                            text = "No catalog matches found. Try another filter or enter a custom lift below.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.contentSecondary
+                        )
+                    }
                 }
             } else {
-                IrisCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    contentPadding = PaddingValues(vertical = 4.dp)
-                ) {
-                    displayList.forEachIndexed { idx, candidate ->
-                        if (idx > 0) {
+                itemsIndexed(
+                    items = displayList,
+                    key = { _, candidate -> candidate.id },
+                    contentType = { _, _ -> "swap_row" }
+                ) { idx, candidate ->
+                    val isFirst = idx == 0
+                    val isLast = idx == displayList.lastIndex
+                    val rowShape = when {
+                        isFirst && isLast -> singleRowShape
+                        isFirst -> topRowShape
+                        isLast -> bottomRowShape
+                        else -> RectangleShape
+                    }
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(rowShape)
+                            .background(colors.surface)
+                            .padding(
+                                top = if (isFirst) 4.dp else 0.dp,
+                                bottom = if (isLast) 4.dp else 0.dp
+                            )
+                    ) {
+                        if (!isFirst) {
                             IrisDivider(start = 14.dp, end = 14.dp)
                         }
                         SmartSwapCatalogRow(
@@ -275,74 +302,78 @@ fun SmartSwapSheet(
                 }
             }
 
-            // Custom Fallback Input
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = "Custom Exercise (Today Only)",
-                style = IrisTheme.typography.sectionHeader,
-                color = colors.contentSecondary,
-                modifier = Modifier.padding(start = 4.dp)
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IrisTextField(
-                    value = customText,
-                    onValueChange = { customText = it },
-                    placeholder = "e.g., Pendulum Squat, Seal Row…",
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(
-                        onDone = {
-                            val trimmed = customText.trim()
-                            if (trimmed.isNotEmpty()) {
-                                onSelectSwap(trimmed)
-                                customText = ""
-                            }
-                        }
-                    ),
-                    modifier = Modifier.weight(1f)
-                )
-                val canSwapCustom = customText.trim().isNotEmpty()
-                Box(
-                    modifier = Modifier
-                        .height(48.dp)
-                        .colorOsInteractiveSurface(
-                            shape = IrisTheme.shapes.small,
-                            backgroundColor = if (canSwapCustom) colors.accent else colors.field,
-                            contourStyle = if (canSwapCustom) ColorOsContourStyle.ACCENT_PRIMARY else ColorOsContourStyle.RECESSED_PILL,
-                            motionMode = ColorOsMotionMode.FLOATING_2D,
-                            haptic = IrisHaptic.Confirm,
-                            withGlow = true,
-                            enabled = canSwapCustom,
-                            onClick = {
-                                val trimmed = customText.trim()
-                                if (trimmed.isNotEmpty()) {
-                                    onSelectSwap(trimmed)
-                                    customText = ""
-                                }
-                            }
-                        )
-                        .padding(horizontal = 16.dp),
-                    contentAlignment = Alignment.Center
-                ) {
+            item(key = "swap_custom_footer", contentType = "swap_custom_footer") {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    // Custom Fallback Input
+                    Spacer(Modifier.height(2.dp))
                     Text(
-                        text = "Swap",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (canSwapCustom) Color.White else colors.contentTertiary,
-                        maxLines = 1,
-                        softWrap = false
+                        text = "Custom Exercise (Today Only)",
+                        style = IrisTheme.typography.sectionHeader,
+                        color = colors.contentSecondary,
+                        modifier = Modifier.padding(start = 4.dp)
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IrisTextField(
+                            value = customText,
+                            onValueChange = { customText = it },
+                            placeholder = "e.g., Pendulum Squat, Seal Row…",
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                            keyboardActions = KeyboardActions(
+                                onDone = {
+                                    val trimmed = customText.trim()
+                                    if (trimmed.isNotEmpty()) {
+                                        onSelectSwap(trimmed)
+                                        customText = ""
+                                    }
+                                }
+                            ),
+                            modifier = Modifier.weight(1f)
+                        )
+                        val canSwapCustom = customText.trim().isNotEmpty()
+                        Box(
+                            modifier = Modifier
+                                .height(48.dp)
+                                .colorOsInteractiveSurface(
+                                    shape = IrisTheme.shapes.small,
+                                    backgroundColor = if (canSwapCustom) colors.accent else colors.field,
+                                    contourStyle = if (canSwapCustom) ColorOsContourStyle.ACCENT_PRIMARY else ColorOsContourStyle.RECESSED_PILL,
+                                    motionMode = ColorOsMotionMode.FLOATING_2D,
+                                    haptic = IrisHaptic.Confirm,
+                                    withGlow = true,
+                                    enabled = canSwapCustom,
+                                    onClick = {
+                                        val trimmed = customText.trim()
+                                        if (trimmed.isNotEmpty()) {
+                                            onSelectSwap(trimmed)
+                                            customText = ""
+                                        }
+                                    }
+                                )
+                                .padding(horizontal = 16.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "Swap",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (canSwapCustom) Color.White else colors.contentTertiary,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = "Keeps your 7-week plan, sets/reps, and anchor slot intact for today.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.contentSecondary
                     )
                 }
             }
-
-            Text(
-                text = "Keeps your 7-week plan, sets/reps, and anchor slot intact for today.",
-                style = MaterialTheme.typography.labelSmall,
-                color = colors.contentSecondary
-            )
         }
     }
 }

@@ -31,8 +31,7 @@ data class AnchorWeeklyResult(
  *   still plot under their canonical anchor slot).
  * - Strictly excludes warm-up sets (`isWarmup == true` or `setNumber <= 0`).
  * - For each week (1..7), selects the first completed working set (lowest `setNumber > 0`)
- *   with valid `weightKg > 0` and `reps > 0`; falls back to the first valid working set if
- *   none are marked `isCompleted` yet.
+ *   with valid `weightKg > 0` and `reps > 0`; uncompleted draft sets are excluded.
  */
 object AnchorProgressionCalculator {
 
@@ -42,10 +41,12 @@ object AnchorProgressionCalculator {
     ): AnchorWeeklyResult {
         val workingLogs = logs
             .filter {
+                val w = it.weightKg ?: 0.0
                 it.exerciseId == anchorExerciseId &&
                     !it.isWarmup &&
                     it.setNumber > 0 &&
-                    (it.weightKg ?: 0.0) > 0.0 &&
+                    w.isFinite() &&
+                    w > 0.0 &&
                     (it.reps ?: 0) > 0
             }
             .sortedWith(compareBy<AnchorSetLogPoint> { it.weekNumber }.thenBy { it.setNumber })
@@ -56,7 +57,7 @@ object AnchorProgressionCalculator {
         for (week in 1..7) {
             val weekLogs = workingLogs.filter { it.weekNumber == week }
             if (weekLogs.isEmpty()) continue
-            val chosen = weekLogs.firstOrNull { it.isCompleted } ?: weekLogs.first()
+            val chosen = weekLogs.firstOrNull { it.isCompleted } ?: continue
             val w = chosen.weightKg ?: continue
             val r = chosen.reps ?: continue
             chosenByWeek[week] = chosen

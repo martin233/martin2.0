@@ -14,10 +14,11 @@ object TrainingCalculators {
         reductionFraction: Double = 0.15,
         incrementKg: Double = 2.5
     ): Double {
+        if (!topSetWeightKg.isFinite() || !reductionFraction.isFinite() || !incrementKg.isFinite()) return 0.0
         if (topSetWeightKg <= 0.0 || incrementKg <= 0.0) return 0.0
         val raw = topSetWeightKg * (1.0 - reductionFraction)
         val steps = kotlin.math.floor((raw / incrementKg) + 0.5)
-        return steps * incrementKg
+        return (steps * incrementKg).coerceAtLeast(incrementKg)
     }
 
     /**
@@ -25,7 +26,7 @@ object TrainingCalculators {
      * Edge case: reps == 1 returns exact Weight; invalid weight/reps returns 0.0.
      */
     fun calculateEpley1Rm(weightKg: Double, reps: Int): Double {
-        if (weightKg <= 0.0 || reps <= 0) return 0.0
+        if (!weightKg.isFinite() || weightKg <= 0.0 || reps <= 0) return 0.0
         if (reps == 1) return weightKg
         return weightKg * (1.0 + reps.toDouble() / 30.0)
     }
@@ -285,6 +286,31 @@ object TrainingCalculators {
         rawName
             .replace(Regex("\\s*\\(Alt:\\s*DB RDL\\)", RegexOption.IGNORE_CASE), "")
             .trim()
+
+    data class SplitExerciseTitle(
+        val baseName: String,
+        val equipmentSuffix: String?
+    )
+
+    private val TRAILING_PAREN_REGEX = Regex("""^(.*?)\s*(\([^()]+\))$""")
+
+    /**
+     * Splits a trailing parenthetical equipment tag (e.g., `"Seated Leg Curl (Machine)"` ->
+     * `baseName = "Seated Leg Curl"`, `equipmentSuffix = "(Machine)"`) so Focused Mode can style
+     * the equipment tag at a muted weight and size while highlighting the core lift name.
+     */
+    fun splitTrailingEquipmentTag(rawName: String): SplitExerciseTitle {
+        val cleaned = cleanExerciseDisplayName(rawName)
+        val match = TRAILING_PAREN_REGEX.matchEntire(cleaned)
+        if (match != null) {
+            val base = match.groupValues[1].trim()
+            val suffix = match.groupValues[2].trim()
+            if (base.isNotEmpty() && suffix.length >= 3) {
+                return SplitExerciseTitle(baseName = base, equipmentSuffix = suffix)
+            }
+        }
+        return SplitExerciseTitle(baseName = cleaned, equipmentSuffix = null)
+    }
 
     fun stepWeight(currentKg: Double?, deltaKg: Double): Double {
         val base = currentKg ?: 0.0

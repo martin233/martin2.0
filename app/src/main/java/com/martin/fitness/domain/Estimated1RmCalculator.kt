@@ -14,7 +14,7 @@ object Estimated1RmCalculator {
      * Returns exact `weightKg` when `reps == 1`, or `null` when either input is missing or non-positive.
      */
     fun calculate(weightKg: Double?, reps: Int?): Double? {
-        if (weightKg == null || reps == null || weightKg <= 0.0 || reps <= 0) return null
+        if (weightKg == null || reps == null || !weightKg.isFinite() || weightKg <= 0.0 || reps <= 0) return null
         if (reps == 1) return weightKg
         return weightKg * (1.0 + reps.toDouble() / 30.0)
     }

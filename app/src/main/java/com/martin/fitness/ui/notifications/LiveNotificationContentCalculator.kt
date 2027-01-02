@@ -18,17 +18,165 @@ enum class LiveNotificationIcon {
     REST_STOPWATCH
 }
 
-enum class RestTimerColorPhase {
-    BLUE,
-    AMBER,
-    EMERALD,
-    PAUSED
+/**
+ * Deterministic 3-phase rest timer state shared by Fluid Cloud / Lockscreen notifications
+ * and the in-app `IrisRestTimerPill`.
+ */
+enum class RestTimerPhase(val colorArgb: Int) {
+    /** `> 30s` (standard rests > 60s) or `> 50%` (short rests <= 60s). */
+    RECOVERING(RestTimerPhaseCalculator.COLOR_RECOVERING_BLUE),
+    /** `11s..30s` (standard rests) or `> 20%..50%` (short rests). */
+    GET_SET(RestTimerPhaseCalculator.COLOR_GET_SET_AMBER),
+    /** `<= 10s` (standard rests) or `<= 20%` (short rests). */
+    GO_TIME(RestTimerPhaseCalculator.COLOR_GO_TIME_EMERALD),
+    /** Timer paused by user. */
+    PAUSED(RestTimerPhaseCalculator.COLOR_PAUSED_SLATE)
 }
 
 data class RestPhaseThresholds(
-    val amberThresholdMs: Long,
-    val emeraldThresholdMs: Long
+    val getSetThresholdMs: Long,
+    val goTimeThresholdMs: Long
 )
+
+/**
+ * Pure, unit-testable 3-phase rest timer engine and exact next-transition delay calculator.
+ *
+ * - Standard rests (`totalDurationMs > 60_000L`):
+ *   - `> 30s` -> [RestTimerPhase.RECOVERING] (Iris Blue `#1A8CFF`)
+ *   - `11s..30s` (`> 10s && <= 30s`) -> [RestTimerPhase.GET_SET] (Amber `#FF9F0A`)
+ *   - `<= 10s` -> [RestTimerPhase.GO_TIME] (Emerald `#30D158`)
+ * - Short rests (`totalDurationMs <= 60_000L`, including 15s Settings test pill):
+ *   - `> 50%` -> [RestTimerPhase.RECOVERING] (Iris Blue `#1A8CFF`)
+ *   - `> 20% && <= 50%` -> [RestTimerPhase.GET_SET] (Amber `#FF9F0A`)
+ *   - `<= 20%` -> [RestTimerPhase.GO_TIME] (Emerald `#30D158`)
+ */
+object RestTimerPhaseCalculator {
+    const val COLOR_RECOVERING_BLUE: Int = 0xFF1A8CFF.toInt()
+    const val COLOR_GET_SET_AMBER: Int = 0xFFFF9F0A.toInt()
+    // Single Go Time constant (Emerald #30D158; trivial one-line swap to #FF453A if desired)
+    const val COLOR_GO_TIME_EMERALD: Int = 0xFF30D158.toInt()
+    const val COLOR_PAUSED_SLATE: Int = 0xFF8E8E93.toInt()
+
+    const val STANDARD_REST_CUTOFF_MS: Long = 60_000L
+    const val STANDARD_GET_SET_THRESHOLD_MS: Long = 30_000L
+    const val STANDARD_GO_TIME_THRESHOLD_MS: Long = 10_000L
+    const val SHORT_REST_PROGRESS_TICK_MS: Long = 1_000L
+    const val STANDARD_REST_PROGRESS_TICK_MS: Long = 2_000L
+
+    /**
+     * Silent `ProgressStyle` bar repost cadence strictly while a rest countdown is actively
+     * running (unpaused):
+     * - Short rests (`totalDurationMs <= 60_000L`, including 15s test pill): `1_000L` ms
+     * - Standard rests (`totalDurationMs > 60_000L`): `2_000L` ms
+     * - Paused or invalid duration: `null` (zero polling)
+     */
+    fun progressBarTickIntervalMs(
+        totalDurationMs: Long,
+        isPaused: Boolean
+    ): Long? {
+        if (isPaused || totalDurationMs <= 0L) return null
+        return if (totalDurationMs <= STANDARD_REST_CUTOFF_MS) {
+            SHORT_REST_PROGRESS_TICK_MS
+        } else {
+            STANDARD_REST_PROGRESS_TICK_MS
+        }
+    }
+
+    /**
+     * Exact delay until the next silent `ProgressStyle` notification repost:
+     * snaps to whichever comes first between the smooth progress tick (`1s` short / `2s` standard)
+     * and the next exact phase-boundary transition (`30s` / `10s`, or `50%` / `20%` for short rests).
+     * Returns `null` when paused or expired so no unnecessary reposts run.
+     */
+    fun nextProgressBarRepushDelayMs(
+        remainingMs: Long,
+        totalDurationMs: Long,
+        isPaused: Boolean
+    ): Long? {
+        if (isPaused || remainingMs <= 0L) return null
+        val tickInterval = progressBarTickIntervalMs(totalDurationMs, isPaused = false) ?: return null
+        val phaseDelay = nextTransitionDelayMs(remainingMs, totalDurationMs, isPaused = false)
+        val candidate = if (phaseDelay != null) minOf(tickInterval, phaseDelay) else tickInterval
+        return candidate.coerceAtMost(remainingMs).coerceAtLeast(1L)
+    }
+
+    fun computeThresholdsMs(totalDurationMs: Long): RestPhaseThresholds {
+        val safeTotal = totalDurationMs.coerceAtLeast(1L)
+        return if (safeTotal > STANDARD_REST_CUTOFF_MS) {
+            RestPhaseThresholds(
+                getSetThresholdMs = STANDARD_GET_SET_THRESHOLD_MS,
+                goTimeThresholdMs = STANDARD_GO_TIME_THRESHOLD_MS
+            )
+        } else {
+            RestPhaseThresholds(
+                getSetThresholdMs = safeTotal / 2L,
+                goTimeThresholdMs = (safeTotal * 20L) / 100L
+            )
+        }
+    }
+
+    fun resolvePhase(
+        remainingMs: Long,
+        totalDurationMs: Long,
+        isPaused: Boolean
+    ): RestTimerPhase {
+        if (isPaused) return RestTimerPhase.PAUSED
+        val safeRemaining = remainingMs.coerceAtLeast(0L)
+        val thresholds = computeThresholdsMs(totalDurationMs)
+        return when {
+            safeRemaining <= thresholds.goTimeThresholdMs -> RestTimerPhase.GO_TIME
+            safeRemaining <= thresholds.getSetThresholdMs -> RestTimerPhase.GET_SET
+            else -> RestTimerPhase.RECOVERING
+        }
+    }
+
+    fun resolveColorArgb(
+        remainingMs: Long,
+        totalDurationMs: Long,
+        isPaused: Boolean
+    ): Int = resolvePhase(remainingMs, totalDurationMs, isPaused).colorArgb
+
+    /**
+     * Exact delay in milliseconds until the next color-phase boundary, or `null` when paused,
+     * expired, or already in the final [RestTimerPhase.GO_TIME] phase.
+     */
+    fun nextTransitionDelayMs(
+        remainingMs: Long,
+        totalDurationMs: Long,
+        isPaused: Boolean
+    ): Long? {
+        if (isPaused || remainingMs <= 0L) return null
+        val thresholds = computeThresholdsMs(totalDurationMs)
+        return when {
+            remainingMs > thresholds.getSetThresholdMs ->
+                (remainingMs - thresholds.getSetThresholdMs).coerceAtLeast(1L)
+            remainingMs > thresholds.goTimeThresholdMs ->
+                (remainingMs - thresholds.goTimeThresholdMs).coerceAtLeast(1L)
+            else -> null
+        }
+    }
+
+    /**
+     * Full ordered list of remaining phase-boundary repush offsets (ms from "now") for testing
+     * and deterministic rescheduling verification across `-15s` / `+15s` adjustments.
+     */
+    fun computeRepushScheduleMs(
+        remainingMs: Long,
+        totalDurationMs: Long,
+        isPaused: Boolean
+    ): List<Long> {
+        if (isPaused || remainingMs <= 0L) return emptyList()
+        val thresholds = computeThresholdsMs(totalDurationMs)
+        return buildList {
+            if (remainingMs > thresholds.getSetThresholdMs) {
+                add((remainingMs - thresholds.getSetThresholdMs).coerceAtLeast(1L))
+            }
+            if (remainingMs > thresholds.goTimeThresholdMs) {
+                add((remainingMs - thresholds.goTimeThresholdMs).coerceAtLeast(1L))
+            }
+        }
+    }
+}
 
 enum class LiveMetricKind {
     FIXED_TEXT,
@@ -118,6 +266,9 @@ data class LiveNotificationSpec(
     val dayOfWeek: Int = 1,
     val nextExerciseId: Long? = null,
     val defaultRestSeconds: Int = 90,
+    val completedWorkingSets: Int = 0,
+    val totalWorkingSets: Int = 0,
+    val restPhase: RestTimerPhase? = null,
     val actions: List<LiveNotificationAction>
 )
 
@@ -128,14 +279,57 @@ object LiveNotificationContentCalculator {
     const val MAX_METRIC_LABEL_CHARS: Int = 10
     const val MAX_METRICS_COUNT: Int = 3
 
-    const val COLOR_ACTIVE_WORKOUT_BLUE: Int = 0xFF1A8CFF.toInt()
-    const val COLOR_REST_BLUE: Int = 0xFF1A8CFF.toInt()
-    const val COLOR_REST_AMBER: Int = 0xFFFF9F0A.toInt()
-    const val COLOR_REST_EMERALD: Int = 0xFF30D158.toInt()
-    const val COLOR_REST_PAUSED_SLATE: Int = 0xFF8E8E93.toInt()
+    const val COLOR_ACTIVE_WORKOUT_BLUE: Int = RestTimerPhaseCalculator.COLOR_RECOVERING_BLUE
+    const val COLOR_REST_BLUE: Int = RestTimerPhaseCalculator.COLOR_RECOVERING_BLUE
+    const val COLOR_REST_AMBER: Int = RestTimerPhaseCalculator.COLOR_GET_SET_AMBER
+    const val COLOR_REST_EMERALD: Int = RestTimerPhaseCalculator.COLOR_GO_TIME_EMERALD
+    const val COLOR_REST_PAUSED_SLATE: Int = RestTimerPhaseCalculator.COLOR_PAUSED_SLATE
 
-    const val AMBER_PHASE_THRESHOLD_MS: Long = 30_000L
-    const val EMERALD_PHASE_THRESHOLD_MS: Long = 10_000L
+    const val MAX_SUBTITLE_EXERCISE_CHARS: Int = 19
+
+    /**
+     * Formats the expanded active-workout subtitle as `"<Exercise Name> · X/Y sets"`,
+     * stripping trailing parenthetical equipment tags like `(Machine)`, `(Cable)`, `(Dumbbell)`,
+     * or `(Smith)` before smart truncation so `"Lying Leg Curl · 5/20 sets"` always fits on one line.
+     */
+    fun formatActiveWorkoutSubtitle(
+        exerciseName: String?,
+        completedWorkingSets: Int,
+        totalWorkingSets: Int,
+        maxExerciseChars: Int = MAX_SUBTITLE_EXERCISE_CHARS
+    ): String {
+        val cleaned = exerciseName
+            ?.let { TrainingCalculators.splitTrailingEquipmentTag(it).baseName }
+            ?.trim()
+            .orEmpty()
+        val setsPart = if (totalWorkingSets > 0) {
+            val safeCompleted = completedWorkingSets.coerceIn(0, totalWorkingSets)
+            "$safeCompleted/$totalWorkingSets sets"
+        } else {
+            null
+        }
+        val truncatedExercise = truncateExerciseNameSmart(cleaned, maxExerciseChars)
+        return when {
+            truncatedExercise.isNotEmpty() && setsPart != null -> "$truncatedExercise · $setsPart"
+            truncatedExercise.isNotEmpty() -> truncatedExercise
+            setsPart != null -> "Live · $setsPart"
+            else -> "Live Workout"
+        }
+    }
+
+    internal fun truncateExerciseNameSmart(name: String, maxChars: Int): String {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty() || maxChars <= 1 || trimmed.length <= maxChars) return trimmed
+        val limit = (maxChars - 1).coerceAtLeast(1)
+        val rawSlice = trimmed.substring(0, limit)
+        val lastSpace = rawSlice.lastIndexOf(' ')
+        val cut = if (lastSpace >= (limit - 6).coerceAtLeast(1)) {
+            rawSlice.substring(0, lastSpace)
+        } else {
+            rawSlice
+        }.trimEnd(' ', '-', '·', '/', ',')
+        return if (cut.isEmpty()) "${rawSlice.trimEnd()}…" else "$cut…"
+    }
 
     /**
      * Enforces Android 16 chip precedence & length limits:
@@ -160,97 +354,29 @@ object LiveNotificationContentCalculator {
             .coerceIn(0, PROGRESS_MAX)
     }
 
-    /**
-     * Computes the exact Amber and Emerald remaining-time thresholds for any rest duration:
-     * - Standard rests (`>= 60s`): Amber at `30s`, Emerald at `10s`.
-     * - Short rests (`< 60s`): Amber at `50%` (`> 50%` stays Iris Blue), Emerald at `min(10s, total / 3)`
-     *   so even a `15s` preview rest transitions cleanly across all 3 phases (`7.5s` Amber, `5s` Emerald).
-     */
-    fun computeRestPhaseThresholdsMs(totalDurationMs: Long): RestPhaseThresholds {
-        val safeTotal = totalDurationMs.coerceAtLeast(1L)
-        val amberThresholdMs = minOf(AMBER_PHASE_THRESHOLD_MS, safeTotal / 2L)
-        val emeraldThresholdMs = minOf(EMERALD_PHASE_THRESHOLD_MS, safeTotal / 3L)
-        return RestPhaseThresholds(
-            amberThresholdMs = amberThresholdMs,
-            emeraldThresholdMs = emeraldThresholdMs
-        )
-    }
-
-    /**
-     * 3-phase dynamic rest timer state:
-     * - Paused -> [RestTimerColorPhase.PAUSED] (Muted Slate `#8E8E93`)
-     * - `> 30s` (or `> 50%` on short rests) -> [RestTimerColorPhase.BLUE] (Iris Blue `#1A8CFF`)
-     * - `<= 30s` and `> 10s` -> [RestTimerColorPhase.AMBER] (Amber `#FF9F0A`)
-     * - `<= 10s` (or final third on ultra-short rests `< 30s`) -> [RestTimerColorPhase.EMERALD] (`#30D158`)
-     */
     fun resolveRestTimerPhase(
         remainingMs: Long,
         totalDurationMs: Long,
         isPaused: Boolean
-    ): RestTimerColorPhase {
-        if (isPaused) return RestTimerColorPhase.PAUSED
-        val safeRemaining = remainingMs.coerceAtLeast(0L)
-        val thresholds = computeRestPhaseThresholdsMs(totalDurationMs)
-        return when {
-            safeRemaining <= thresholds.emeraldThresholdMs -> RestTimerColorPhase.EMERALD
-            safeRemaining <= thresholds.amberThresholdMs -> RestTimerColorPhase.AMBER
-            else -> RestTimerColorPhase.BLUE
-        }
-    }
+    ): RestTimerPhase = RestTimerPhaseCalculator.resolvePhase(remainingMs, totalDurationMs, isPaused)
 
     fun resolveRestPhaseColor(
         remainingMs: Long,
         totalDurationMs: Long,
         isPaused: Boolean
-    ): Int = when (resolveRestTimerPhase(remainingMs, totalDurationMs, isPaused)) {
-        RestTimerColorPhase.BLUE -> COLOR_REST_BLUE
-        RestTimerColorPhase.AMBER -> COLOR_REST_AMBER
-        RestTimerColorPhase.EMERALD -> COLOR_REST_EMERALD
-        RestTimerColorPhase.PAUSED -> COLOR_REST_PAUSED_SLATE
-    }
+    ): Int = RestTimerPhaseCalculator.resolveColorArgb(remainingMs, totalDurationMs, isPaused)
 
-    /**
-     * Returns the exact delay in milliseconds until the next rest timer color-phase boundary,
-     * or `null` if paused, finished, or already in the final [RestTimerColorPhase.EMERALD] phase.
-     * Used to schedule exact phase-boundary notification repushes without 1-second polling.
-     */
     fun nextRestPhaseTransitionDelayMs(
         remainingMs: Long,
         totalDurationMs: Long,
         isPaused: Boolean
-    ): Long? {
-        if (isPaused || remainingMs <= 0L) return null
-        val thresholds = computeRestPhaseThresholdsMs(totalDurationMs)
-        return when {
-            remainingMs > thresholds.amberThresholdMs ->
-                (remainingMs - thresholds.amberThresholdMs).coerceAtLeast(1L)
-            remainingMs > thresholds.emeraldThresholdMs ->
-                (remainingMs - thresholds.emeraldThresholdMs).coerceAtLeast(1L)
-            else -> null
-        }
-    }
+    ): Long? = RestTimerPhaseCalculator.nextTransitionDelayMs(remainingMs, totalDurationMs, isPaused)
 
-    /**
-     * Returns all upcoming phase-boundary repush delays (in ms from "now") for the remaining rest.
-     * Rescheduling after `-15s` / `+15s` adjustments simply recomputes this schedule from the new
-     * `(remainingMs, expandedTotalMs)`.
-     */
     fun computePhaseRepushScheduleMs(
         remainingMs: Long,
         totalDurationMs: Long,
         isPaused: Boolean
-    ): List<Long> {
-        if (isPaused || remainingMs <= 0L) return emptyList()
-        val thresholds = computeRestPhaseThresholdsMs(totalDurationMs)
-        return buildList {
-            if (remainingMs > thresholds.amberThresholdMs) {
-                add((remainingMs - thresholds.amberThresholdMs).coerceAtLeast(1L))
-            }
-            if (remainingMs > thresholds.emeraldThresholdMs) {
-                add((remainingMs - thresholds.emeraldThresholdMs).coerceAtLeast(1L))
-            }
-        }
-    }
+    ): List<Long> = RestTimerPhaseCalculator.computeRepushScheduleMs(remainingMs, totalDurationMs, isPaused)
 
     fun compute(
         settings: NotificationSettings,
@@ -270,7 +396,7 @@ object LiveNotificationContentCalculator {
         if (testPill.isActive && testPill.remainingMs > 0L) {
             val totalMs = testPill.totalDurationMs.coerceAtLeast(1L)
             val progressVal = computeHighResProgress(testPill.remainingMs, totalMs)
-            val accentColor = resolveRestPhaseColor(
+            val restPhase = RestTimerPhaseCalculator.resolvePhase(
                 remainingMs = testPill.remainingMs,
                 totalDurationMs = totalMs,
                 isPaused = false
@@ -278,7 +404,7 @@ object LiveNotificationContentCalculator {
             return LiveNotificationSpec(
                 mode = LivePillMode.TEST_PILL,
                 icon = LiveNotificationIcon.REST_STOPWATCH,
-                accentColorArgb = accentColor,
+                accentColorArgb = restPhase.colorArgb,
                 title = "Incline Chest Press 30°",
                 subText = "Rest · Preview",
                 contentText = "Next: Set 2/3 · 80 kg × 8–10",
@@ -305,6 +431,7 @@ object LiveNotificationContentCalculator {
                 showWhen = true,
                 shortCriticalText = sanitizeShortCriticalText(null, usesChronometer = true),
                 visibility = visibility,
+                restPhase = restPhase,
                 actions = listOf(
                     LiveNotificationAction.SUB_15S,
                     LiveNotificationAction.ADD_15S,
@@ -327,11 +454,12 @@ object LiveNotificationContentCalculator {
             val remMs = restTimer.remainingMs.takeIf { it > 0L }
                 ?: (restTimer.remainingSeconds.coerceAtLeast(0) * 1_000L)
             val progressVal = computeHighResProgress(remMs, totalMs)
-            val accentColor = resolveRestPhaseColor(
+            val restPhase = RestTimerPhaseCalculator.resolvePhase(
                 remainingMs = remMs,
                 totalDurationMs = totalMs,
                 isPaused = restTimer.isPaused
             )
+            val accentColor = restPhase.colorArgb
 
             val nextPos = restTimer.nextSetLabel.ifBlank { "Next Set" }
             val subText = if (restTimer.isPaused) {
@@ -406,6 +534,7 @@ object LiveNotificationContentCalculator {
                     weekNumber = activeWorkout.weekNumber,
                     dayOfWeek = activeWorkout.dayOfWeek,
                     nextExerciseId = restTimer.exerciseId ?: activeWorkout.nextExerciseId,
+                    restPhase = restPhase,
                     actions = listOf(
                         LiveNotificationAction.SUB_15S,
                         LiveNotificationAction.ADD_15S,
@@ -434,6 +563,7 @@ object LiveNotificationContentCalculator {
                     weekNumber = activeWorkout.weekNumber,
                     dayOfWeek = activeWorkout.dayOfWeek,
                     nextExerciseId = restTimer.exerciseId ?: activeWorkout.nextExerciseId,
+                    restPhase = restPhase,
                     actions = listOf(
                         LiveNotificationAction.SUB_15S,
                         LiveNotificationAction.ADD_15S,
@@ -451,11 +581,11 @@ object LiveNotificationContentCalculator {
                 .roundToInt()
                 .coerceIn(0, PROGRESS_MAX)
             val title = activeWorkout.dayTitle.ifBlank { "Active Workout" }
-            val subText = if (activeWorkout.totalWorkingSets > 0) {
-                "Live · $safeCompleted/${activeWorkout.totalWorkingSets} sets"
-            } else {
-                "Live Workout"
-            }
+            val subText = formatActiveWorkoutSubtitle(
+                exerciseName = activeWorkout.nextExerciseName,
+                completedWorkingSets = activeWorkout.completedWorkingSets,
+                totalWorkingSets = activeWorkout.totalWorkingSets
+            )
             val nextEx = activeWorkout.nextExerciseName
                 ?.let(TrainingCalculators::cleanExerciseDisplayName)
                 ?.takeIf { it.isNotBlank() }
@@ -512,6 +642,8 @@ object LiveNotificationContentCalculator {
                 dayOfWeek = activeWorkout.dayOfWeek,
                 nextExerciseId = activeWorkout.nextExerciseId,
                 defaultRestSeconds = activeWorkout.nextExerciseDefaultRestSeconds.coerceIn(15, 600),
+                completedWorkingSets = if (activeWorkout.totalWorkingSets > 0) safeCompleted else 0,
+                totalWorkingSets = activeWorkout.totalWorkingSets.coerceAtLeast(0),
                 actions = listOf(
                     LiveNotificationAction.START_REST,
                     LiveNotificationAction.OPEN

@@ -296,9 +296,9 @@ private fun widgetVisualsFor(
         checkUncheckedBgRes = checkUncheckedBgRes,
         checkTakenBgRes = checkTakenBgRes,
         primaryInk = cp(day = Color(0xFF111827), night = Color(0xFFF5F5F7)),
-        secondaryInk = cp(day = Color(0xFF6B7280), night = Color(0xFF7A8290)),
-        mutedDoneInk = cp(day = Color(0xFF9CA3AF), night = Color(0xFF7A8290)),
-        inactiveSegInk = cp(day = Color(0xFF636A75), night = Color(0xFF8E95A2)),
+        secondaryInk = cp(day = Color(0xFF5E5E63), night = Color(0xFFA1A8B4)),
+        mutedDoneInk = cp(day = Color(0xFF8E95A0), night = Color(0xFF8A92A0)),
+        inactiveSegInk = cp(day = Color(0xFF5E5E63), night = Color(0xFFA1A8B4)),
         pillNeutralInk = cp(day = Color(0xFF374151), night = Color(0xFFD5DAE3)),
         accentBlueInk = cp(day = Color(0xFF007AFF), night = Color(0xFF1A8CFF)),
         emeraldInk = cp(day = Color(0xFF15803D), night = Color(0xFF34D399)),
@@ -436,7 +436,7 @@ private fun CompactMultiWidget(
                         },
                         style = TextStyle(
                             color = if (snapshot.isWorkoutDone) visuals.emeraldInk else visuals.secondaryInk,
-                            fontSize = 11.sp,
+                            fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold
                         ),
                         maxLines = 1
@@ -479,7 +479,7 @@ private fun CompactMultiWidget(
                             },
                             style = TextStyle(
                                 color = if (snapshot.zone2DoneToday) visuals.emeraldInk else visuals.primaryInk,
-                                fontSize = 11.sp,
+                                fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Medium
                             ),
                             maxLines = 1
@@ -509,7 +509,7 @@ private fun CompactMultiWidget(
                                 text = "★",
                                 style = TextStyle(
                                     color = visuals.amberInk,
-                                    fontSize = 11.sp,
+                                    fontSize = 11.5.sp,
                                     fontWeight = FontWeight.Bold
                                 ),
                                 maxLines = 1
@@ -537,7 +537,7 @@ private fun CompactMultiWidget(
                                 text = "${nextExercise.completedSets}/${nextExercise.targetSets}",
                                 style = TextStyle(
                                     color = visuals.secondaryInk,
-                                    fontSize = 10.sp,
+                                    fontSize = 11.5.sp,
                                     fontWeight = FontWeight.Bold
                                 ),
                                 maxLines = 1
@@ -567,7 +567,7 @@ private fun CompactMultiWidget(
                         text = snapshot.suppsStatusPill,
                         style = TextStyle(
                             color = if (snapshot.isAllSuppsTaken) visuals.emeraldInk else visuals.secondaryInk,
-                            fontSize = 11.sp,
+                            fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold
                         ),
                         maxLines = 1
@@ -678,7 +678,7 @@ private fun CompactSegmentTab(
             text = label,
             style = TextStyle(
                 color = if (selected) visuals.whiteInk else visuals.inactiveSegInk,
-                fontSize = 10.5.sp,
+                fontSize = 11.5.sp,
                 fontWeight = FontWeight.Bold
             ),
             maxLines = 1
@@ -933,7 +933,7 @@ private fun WorkoutCardsArea(
                     text = "Weekly Zone 2 · ${snapshot.weeklyZone2Minutes} min",
                     style = TextStyle(
                         color = visuals.secondaryInk,
-                        fontSize = 11.sp
+                        fontSize = 11.5.sp
                     ),
                     maxLines = 1
                 )
@@ -967,7 +967,7 @@ private fun WorkoutCardsArea(
                         text = "Log",
                         style = TextStyle(
                             color = visuals.pillNeutralInk,
-                            fontSize = 11.sp,
+                            fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold
                         ),
                         maxLines = 1
@@ -1039,7 +1039,7 @@ private fun WorkoutCardsArea(
                                 text = subtitle,
                                 style = TextStyle(
                                     color = visuals.secondaryInk,
-                                    fontSize = 11.sp
+                                    fontSize = 11.5.sp
                                 ),
                                 maxLines = 1
                             )
@@ -1079,7 +1079,7 @@ private fun WorkoutCardsArea(
                                         } else {
                                             visuals.secondaryInk
                                         },
-                                        fontSize = 11.sp,
+                                        fontSize = 11.5.sp,
                                         fontWeight = FontWeight.Bold
                                     ),
                                     maxLines = 1
@@ -1126,7 +1126,7 @@ private fun SupplementCardsArea(
                     text = "Tap to customize your stack",
                     style = TextStyle(
                         color = visuals.secondaryInk,
-                        fontSize = 11.sp
+                        fontSize = 11.5.sp
                     ),
                     maxLines = 1
                 )
@@ -1211,7 +1211,7 @@ private fun SupplementCardsArea(
                                 text = metaLine,
                                 style = TextStyle(
                                     color = visuals.secondaryInk,
-                                    fontSize = 11.sp
+                                    fontSize = 11.5.sp
                                 ),
                                 maxLines = 1
                             )
@@ -1295,6 +1295,27 @@ class ToggleSupplementWidgetAction : ActionCallback {
 
 class MartinGlanceWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = MartinGlanceWidget()
+
+    override fun onReceive(context: Context, intent: Intent) {
+        val action = intent.action
+        if (action == Intent.ACTION_DATE_CHANGED ||
+            action == Intent.ACTION_TIMEZONE_CHANGED ||
+            action == Intent.ACTION_TIME_CHANGED ||
+            action == Intent.ACTION_BOOT_COMPLETED
+        ) {
+            val pendingResult = goAsync()
+            val appContext = context.applicationContext
+            CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+                try {
+                    MartinWidgetUpdater.refreshImmediate(appContext)
+                } finally {
+                    pendingResult.finish()
+                }
+            }
+            return
+        }
+        super.onReceive(context, intent)
+    }
 }
 
 object MartinWidgetUpdater {

@@ -1,10 +1,12 @@
 package com.martin.fitness.ui
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.martin.fitness.data.repository.FitnessRepository
 import com.martin.fitness.data.update.AppUpdateRelease
 import com.martin.fitness.data.update.AppUpdater
+import com.martin.fitness.data.update.AutoUpdateScheduler
 import com.martin.fitness.data.update.DownloadState
 import java.io.File
 import com.martin.fitness.domain.SupplementAdherenceCalculator
@@ -45,9 +47,11 @@ data class PendingFinishReviewRequest(
 
 @HiltViewModel
 class MainViewModel @Inject constructor(
+    private val savedStateHandle: SavedStateHandle,
     private val repository: FitnessRepository,
     private val themePreferences: ThemePreferences,
     private val appUpdater: AppUpdater,
+    private val autoUpdateScheduler: AutoUpdateScheduler,
     private val restTimerController: RestTimerController,
     private val reminderScheduler: UnfinishedWorkoutReminderScheduler,
     private val supplementReminderPreferences: SupplementReminderPreferences,
@@ -72,8 +76,8 @@ class MainViewModel @Inject constructor(
     val downloadState: StateFlow<DownloadState> = appUpdater.downloadState
     val timerState: StateFlow<RestTimerState> = restTimerController.state
 
-    private val _manualDayOverride = MutableStateFlow<Int?>(null)
-    val manualDayOverride: StateFlow<Int?> = _manualDayOverride.asStateFlow()
+    val manualDayOverride: StateFlow<Int?> =
+        savedStateHandle.getStateFlow<Int?>(KEY_MANUAL_DAY_OVERRIDE, null)
 
     private val _pendingFinishReview = MutableStateFlow<PendingFinishReviewRequest?>(null)
     val pendingFinishReview: StateFlow<PendingFinishReviewRequest?> = _pendingFinishReview.asStateFlow()
@@ -327,14 +331,14 @@ class MainViewModel @Inject constructor(
 
     fun selectDayOverride(dayOfWeek: Int) {
         val todayDow = LocalDate.now().dayOfWeek.value.coerceIn(1, 7)
-        _manualDayOverride.value = WorkoutSessionLifecycle.normalizeDayOverride(
+        savedStateHandle[KEY_MANUAL_DAY_OVERRIDE] = WorkoutSessionLifecycle.normalizeDayOverride(
             calendarDayOfWeek = todayDow,
             selectedDayOfWeek = dayOfWeek
         )
     }
 
     fun resetDayToToday() {
-        _manualDayOverride.value = null
+        savedStateHandle[KEY_MANUAL_DAY_OVERRIDE] = null
     }
 
     fun adjustTimer(deltaSeconds: Int) = restTimerController.adjust(deltaSeconds)
@@ -342,9 +346,7 @@ class MainViewModel @Inject constructor(
     fun dismissTimer() = restTimerController.dismiss()
 
     fun startUpdateDownload(release: AppUpdateRelease) {
-        viewModelScope.launch {
-            appUpdater.downloadUpdate(release)
-        }
+        autoUpdateScheduler.enqueueOneTapInstall(release)
     }
 
     fun installUpdate(release: AppUpdateRelease, apkFile: File) {
@@ -394,5 +396,9 @@ class MainViewModel @Inject constructor(
             val activeMeso = repository.observeActiveMesocycle().firstOrNull() ?: return@launch
             repository.setActiveWeek(activeMeso.id, weekNumber)
         }
+    }
+
+    companion object {
+        private const val KEY_MANUAL_DAY_OVERRIDE = "manual_day_override"
     }
 }

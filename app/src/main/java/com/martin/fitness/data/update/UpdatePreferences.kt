@@ -18,8 +18,10 @@ private val Context.updateDataStore: DataStore<Preferences> by preferencesDataSt
 data class UpdateSettings(
     val githubToken: String = "",
     val lastSilentCheckMillis: Long = 0L,
+    val autoCheckUpdatesEnabled: Boolean = true,
     val autoDownloadOnWifi: Boolean = true,
-    val silentInstallEnabled: Boolean = true
+    val silentInstallEnabled: Boolean = true,
+    val lastNotifiedVersionTag: String = ""
 )
 
 class UpdatePreferences(private val context: Context) {
@@ -27,16 +29,21 @@ class UpdatePreferences(private val context: Context) {
     private object Keys {
         val GITHUB_TOKEN = stringPreferencesKey("github_token")
         val LAST_SILENT_CHECK_MILLIS = longPreferencesKey("last_silent_check_millis")
+        val AUTO_CHECK_UPDATES_ENABLED = booleanPreferencesKey("auto_check_updates_enabled")
         val AUTO_DOWNLOAD_ON_WIFI = booleanPreferencesKey("auto_download_on_wifi")
         val SILENT_INSTALL_ENABLED = booleanPreferencesKey("silent_install_enabled")
+        val LAST_NOTIFIED_VERSION_TAG = stringPreferencesKey("last_notified_version_tag")
     }
 
     val settingsFlow: Flow<UpdateSettings> = context.updateDataStore.data.map { prefs ->
+        val legacyAutoWifi = prefs[Keys.AUTO_DOWNLOAD_ON_WIFI] ?: true
         UpdateSettings(
             githubToken = prefs[Keys.GITHUB_TOKEN].orEmpty(),
             lastSilentCheckMillis = prefs[Keys.LAST_SILENT_CHECK_MILLIS] ?: 0L,
-            autoDownloadOnWifi = prefs[Keys.AUTO_DOWNLOAD_ON_WIFI] ?: true,
-            silentInstallEnabled = prefs[Keys.SILENT_INSTALL_ENABLED] ?: true
+            autoCheckUpdatesEnabled = prefs[Keys.AUTO_CHECK_UPDATES_ENABLED] ?: legacyAutoWifi,
+            autoDownloadOnWifi = legacyAutoWifi,
+            silentInstallEnabled = prefs[Keys.SILENT_INSTALL_ENABLED] ?: true,
+            lastNotifiedVersionTag = prefs[Keys.LAST_NOTIFIED_VERSION_TAG].orEmpty()
         )
     }
 
@@ -52,15 +59,29 @@ class UpdatePreferences(private val context: Context) {
         }
     }
 
+    suspend fun setAutoCheckUpdatesEnabled(enabled: Boolean) {
+        context.updateDataStore.edit { prefs ->
+            prefs[Keys.AUTO_CHECK_UPDATES_ENABLED] = enabled
+            prefs[Keys.AUTO_DOWNLOAD_ON_WIFI] = enabled
+        }
+    }
+
     suspend fun setAutoDownloadOnWifi(enabled: Boolean) {
         context.updateDataStore.edit { prefs ->
             prefs[Keys.AUTO_DOWNLOAD_ON_WIFI] = enabled
+            prefs[Keys.AUTO_CHECK_UPDATES_ENABLED] = enabled
         }
     }
 
     suspend fun setSilentInstallEnabled(enabled: Boolean) {
         context.updateDataStore.edit { prefs ->
             prefs[Keys.SILENT_INSTALL_ENABLED] = enabled
+        }
+    }
+
+    suspend fun setLastNotifiedVersionTag(tag: String) {
+        context.updateDataStore.edit { prefs ->
+            prefs[Keys.LAST_NOTIFIED_VERSION_TAG] = tag.trim()
         }
     }
 }

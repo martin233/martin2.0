@@ -214,4 +214,40 @@ class AnchorProgressionCalculatorTest {
         assertNull(result.baseline1Rm)
         assertNull(result.peak1Rm)
     }
+
+    @Test
+    fun `uncompleted draft Set 1 rows do not plot while completed swapped anchors still plot`() {
+        val hackSquatId = 301L
+        val logs = listOf(
+            // Week 1: uncompleted draft (e.g., pre-filled via Fill Last Week) -> must NOT plot
+            AnchorSetLogPoint(
+                exerciseId = hackSquatId,
+                weekNumber = 1,
+                setNumber = 1,
+                weightKg = 140.0,
+                reps = 8,
+                isCompleted = false,
+                isWarmup = false
+            ),
+            // Week 2: completed swapped anchor under canonical exerciseId -> MUST plot
+            AnchorSetLogPoint(
+                exerciseId = hackSquatId,
+                weekNumber = 2,
+                setNumber = 1,
+                weightKg = 120.0,
+                reps = 8,
+                isCompleted = true,
+                isWarmup = false
+            )
+        )
+
+        val result = AnchorProgressionCalculator.computeWeeklyProgression(hackSquatId, logs)
+        assertEquals(1, result.weeklyEpley1Rm.size)
+        assertNull(result.weeklyEpley1Rm[1])
+        assertEquals(
+            TrainingCalculators.calculateEpley1Rm(120.0, 8),
+            result.weeklyEpley1Rm[2]!!,
+            0.001
+        )
+    }
 }

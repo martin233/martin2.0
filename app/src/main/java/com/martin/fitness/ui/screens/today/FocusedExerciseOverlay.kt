@@ -7,28 +7,36 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
@@ -37,26 +45,23 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.MoreHoriz
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Timer
@@ -65,16 +70,20 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -84,14 +93,19 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.martin.fitness.domain.Estimated1RmCalculator
-import com.martin.fitness.domain.SessionStatsCalculator
 import com.martin.fitness.domain.TrainingCalculators
 import com.martin.fitness.domain.WorkoutSessionLifecycle
 import com.martin.fitness.domain.WorkoutSessionPhase
@@ -102,9 +116,12 @@ import com.martin.fitness.ui.components.ColorOsMotionMode
 import com.martin.fitness.ui.components.CompactNumberPillField
 import com.martin.fitness.ui.components.IrisRestTimerPill
 import com.martin.fitness.ui.components.IrisSetCheckButton
+import com.martin.fitness.ui.components.LightModeFrostedGlassBrush
 import com.martin.fitness.ui.components.MartinCard
 import com.martin.fitness.ui.components.SemanticBadge
 import com.martin.fitness.ui.components.colorOsInteractiveSurface
+import com.martin.fitness.ui.components.irisDoubleGlassRim
+import com.martin.fitness.ui.components.irisTopLitRim
 import com.martin.fitness.ui.theme.LocalIsDarkTheme
 import com.martin.fitness.ui.theme.LocalSemanticColors
 import com.martin.fitness.ui.timer.RestTimerState
@@ -121,29 +138,40 @@ import dev.irisui.core.IrisTheme
 import dev.irisui.core.OverlayPortal
 import dev.irisui.effects.GlassDefaults
 import dev.irisui.effects.IrisHaptic
-import dev.irisui.effects.buttonRim
+import dev.irisui.effects.LocalBackdrop
+import dev.irisui.effects.LocalColorOSHaptics
+import dev.irisui.effects.ProgressiveBlur
+import dev.irisui.effects.ProgressiveBlurDirection
+import dev.irisui.effects.backdropSource
+import dev.irisui.effects.irisClickable
 import dev.irisui.effects.glass
-import dev.irisui.inputs.IrisProgressBar
+import dev.irisui.effects.rememberBackdrop
+import dev.irisui.effects.touchGlow
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import java.util.Locale
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun FocusedExerciseOverlay(
     splitTitle: String,
     exercises: List<TodayExerciseUiItem>,
     initialIndex: Int,
+    focusNavigationNonce: Int = 0,
     isDeloadWeek: Boolean,
     weekTargetRirHint: String = "—",
     sessionPhase: WorkoutSessionPhase,
     sessionStartedAtEpochMs: Long?,
-    timerState: RestTimerState,
+    timerStateFlow: StateFlow<RestTimerState>,
     onClose: () -> Unit,
+    @Suppress("UNUSED_PARAMETER")
     onStartWorkout: () -> Unit,
     onFinishWorkoutClick: () -> Unit,
     onOpenSessionMenu: () -> Unit,
-    onUpdateSet: (TodayExerciseUiItem, Int, Double?, Int?, Double?, Boolean, Boolean) -> Unit,
-    onUpdateWarmupSet: (TodayExerciseUiItem, Int, Double?, Int?, Boolean) -> Unit,
+    onUpdateSet: (TodayExerciseUiItem, Int, Double?, Int?, Double?, Boolean?, Boolean) -> Unit,
+    onUpdateWarmupSet: (TodayExerciseUiItem, Int, Double?, Int?, Boolean?) -> Unit,
     onAddWarmupSet: (TodayExerciseUiItem, Boolean) -> Unit,
     onDeleteWarmupSet: (TodayExerciseUiItem, Int) -> Unit,
     onApplyBackOff: (TodayExerciseUiItem) -> Unit,
@@ -184,20 +212,15 @@ fun FocusedExerciseOverlay(
         mutableStateOf(exercises.associate { it.exercise.id to it.isAllCompleted })
     }
 
-    // Live elapsed workout clock for the compact top bar
-    var nowMs by remember { mutableStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(sessionPhase, sessionStartedAtEpochMs) {
-        if (sessionPhase == WorkoutSessionPhase.ACTIVE && sessionStartedAtEpochMs != null) {
-            while (true) {
-                nowMs = System.currentTimeMillis()
-                delay(1_000L)
-            }
+    val isTimerActive by remember(timerStateFlow) {
+        timerStateFlow.map { it.isActive }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = false)
+
+    // Warm-start deep-link / widget / Today-row jump sync (re-triggers cleanly via monotonic nonce).
+    LaunchedEffect(safeInitial, focusNavigationNonce) {
+        if (focusNavigationNonce > 0 && pagerState.currentPage != safeInitial) {
+            pagerState.scrollToPage(safeInitial)
         }
-    }
-    val elapsedSeconds = if (sessionPhase == WorkoutSessionPhase.ACTIVE && sessionStartedAtEpochMs != null) {
-        ((nowMs - sessionStartedAtEpochMs).coerceAtLeast(0L) / 1000L).toInt()
-    } else {
-        0
     }
 
     // Safeguard 1: Clear IME focus on page switch & auto-scroll the top exercise strip
@@ -244,15 +267,18 @@ fun FocusedExerciseOverlay(
     }
 
     val completedExercisesCount = exercises.count { it.isAllCompleted }
-    val workoutProgressState = when {
-        completedExercisesCount >= exercises.size -> IrisProgressState.COMPLETED
-        completedExercisesCount > 0 || exercises.any { it.completedSetCount > 0 } -> IrisProgressState.IN_PROGRESS
-        else -> IrisProgressState.NOT_STARTED
-    }
+    val totalLoggedSets = exercises.sumOf { it.completedSetCount }
+    val totalPlannedSets = exercises.sumOf { it.effectiveSetCount }
+    val allPlannedSetsComplete = totalPlannedSets > 0 && totalLoggedSets >= totalPlannedSets
+    val showFinishPill = totalLoggedSets >= 1 && sessionPhase != WorkoutSessionPhase.IDLE
 
     val isImeVisible = WindowInsets.ime.getBottom(density) > 0
+    val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val currentExercise = exercises.getOrNull(pagerState.currentPage) ?: exercises.first()
     val overlayMotion = IrisTheme.motion
+    val isDark = LocalIsDarkTheme.current
+    val focusedBackdrop = rememberBackdrop()
     val enterProgress = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
         enterProgress.animateTo(1f, overlayMotion.pageSpec())
@@ -264,7 +290,7 @@ fun FocusedExerciseOverlay(
             onClose()
         }
 
-        // Safeguard 2: Opaque IrisTheme.colors.background (#000000 in AMOLED), system insets & tap consumption.
+        // Opaque IrisTheme.colors.background (#000000 in AMOLED), full-bleed edge-to-edge layout & tap consumption.
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -277,292 +303,26 @@ fun FocusedExerciseOverlay(
                     scaleY = s
                 }
                 .background(IrisTheme.colors.background)
-                .pointerInput(Unit) {
-                    // Consume any stray background taps so underlying Overview never receives them.
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null
+                ) {
+                    // Absorb stray background taps so underlying Overview never receives them.
                 }
-                .statusBarsPadding()
-                .navigationBarsPadding()
         ) {
-            Column(modifier = Modifier.fillMaxSize()) {
-                // Subtle top handle pill
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 8.dp, bottom = 4.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .width(36.dp)
-                            .height(4.dp)
-                            .clip(CircleShape)
-                            .background(IrisTheme.colors.contentTertiary)
-                    )
-                }
-
-                // Compact Top Bar: ← SplitTitle + X/Y done pill | Elapsed + Finish | ... Session Menu
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(
-                        modifier = Modifier.weight(1f, fill = false),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .colorOsInteractiveSurface(
-                                    shape = CircleShape,
-                                    backgroundColor = IrisTheme.colors.field,
-                                    contourStyle = ColorOsContourStyle.RECESSED_PILL,
-                                    motionMode = ColorOsMotionMode.NONE,
-                                    haptic = IrisHaptic.Tap,
-                                    withGlow = true,
-                                    onClick = {
-                                        focusManager.clearFocus(force = true)
-                                        onClose()
-                                    }
-                                ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                contentDescription = "Back to $splitTitle overview",
-                                tint = IrisTheme.colors.content,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-
-                        IrisProgressCounterPill(
-                            text = "$completedExercisesCount/${exercises.size} done",
-                            state = workoutProgressState,
-                            showChevron = true,
-                            completedColor = LocalSemanticColors.current.optimalGreen,
-                            onClick = {
-                                focusManager.clearFocus(force = true)
-                                showJumpSheet = true
-                            }
-                        )
-                    }
-
-                    Spacer(Modifier.width(8.dp))
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        if (sessionPhase == WorkoutSessionPhase.ACTIVE) {
-                            Text(
-                                text = WorkoutSessionLifecycle.formatLiveClock(elapsedSeconds),
-                                style = MaterialTheme.typography.labelLarge.copy(
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontFeatureSettings = "tnum"
-                                ),
-                                color = IrisTheme.colors.contentSecondary,
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .colorOsInteractiveSurface(
-                                        shape = IrisTheme.shapes.pill,
-                                        backgroundColor = IrisTheme.colors.accent,
-                                        contourStyle = ColorOsContourStyle.ACCENT_PRIMARY,
-                                        motionMode = ColorOsMotionMode.NONE,
-                                        haptic = IrisHaptic.Confirm,
-                                        withGlow = true,
-                                        onClick = onFinishWorkoutClick
-                                    )
-                                    .padding(horizontal = 14.dp, vertical = 8.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = "Finish",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = Color.White,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                            }
-                        } else if (sessionPhase == WorkoutSessionPhase.IDLE) {
-                            Box(
-                                modifier = Modifier
-                                    .colorOsInteractiveSurface(
-                                        shape = IrisTheme.shapes.pill,
-                                        backgroundColor = IrisTheme.colors.accent,
-                                        contourStyle = ColorOsContourStyle.ACCENT_PRIMARY,
-                                        motionMode = ColorOsMotionMode.NONE,
-                                        haptic = IrisHaptic.Confirm,
-                                        withGlow = true,
-                                        onClick = onStartWorkout
-                                    )
-                                    .padding(horizontal = 14.dp, vertical = 8.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = "Start",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = Color.White,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                            }
-                        }
-
-                        if (sessionPhase != WorkoutSessionPhase.IDLE) {
-                            Box(
-                                modifier = Modifier
-                                    .size(36.dp)
-                                    .colorOsInteractiveSurface(
-                                        shape = CircleShape,
-                                        backgroundColor = IrisTheme.colors.field,
-                                        contourStyle = ColorOsContourStyle.RECESSED_PILL,
-                                        motionMode = ColorOsMotionMode.NONE,
-                                        haptic = IrisHaptic.Tap,
-                                        withGlow = true,
-                                        onClick = {
-                                            focusManager.clearFocus(force = true)
-                                            onOpenSessionMenu()
-                                        }
-                                    ),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.MoreHoriz,
-                                    contentDescription = "Session options",
-                                    tint = IrisTheme.colors.content,
-                                    modifier = Modifier.size(19.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // Horizontal Exercise Switcher Pill Strip
-                LazyRow(
-                    state = chipListState,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 4.dp, bottom = 10.dp),
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    itemsIndexed(exercises, key = { _, ex -> ex.exercise.id }) { idx, ex ->
-                        val isSelected = idx == pagerState.currentPage
-                        val semantics = LocalSemanticColors.current
-                        val isDark = LocalIsDarkTheme.current
-                        val chipState = when {
-                            ex.isAllCompleted -> IrisProgressState.COMPLETED
-                            ex.completedSetCount > 0 -> IrisProgressState.IN_PROGRESS
-                            else -> IrisProgressState.NOT_STARTED
-                        }
-                        val targetBg = when {
-                            isSelected -> IrisTheme.colors.accent
-                            chipState == IrisProgressState.COMPLETED -> semantics.optimalGreenContainer
-                            chipState == IrisProgressState.IN_PROGRESS ->
-                                IrisTheme.colors.accent.copy(alpha = if (isDark) 0.20f else 0.13f)
-                            else -> IrisTheme.colors.field
-                        }
-                        val targetFg = when {
-                            isSelected -> Color.White
-                            chipState == IrisProgressState.COMPLETED -> semantics.optimalGreenOnContainer
-                            chipState == IrisProgressState.IN_PROGRESS -> IrisTheme.colors.accentText
-                            else -> IrisTheme.colors.contentSecondary
-                        }
-                        val bg by animateColorAsState(
-                            targetValue = targetBg,
-                            animationSpec = IrisTheme.motion.fade(),
-                            label = "stripChipBg"
-                        )
-                        val fg by animateColorAsState(
-                            targetValue = targetFg,
-                            animationSpec = IrisTheme.motion.fade(),
-                            label = "stripChipFg"
-                        )
-                        val chipTitle = remember(ex.displayName) {
-                            ex.displayName
-                                .replace(Regex("\\s*\\([^)]*\\)"), "")
-                                .trim()
-                                .ifEmpty { ex.displayName.trim() }
-                        }
-                        Row(
-                            modifier = Modifier
-                                .height(34.dp)
-                                .colorOsInteractiveSurface(
-                                    shape = IrisTheme.shapes.pill,
-                                    backgroundColor = bg,
-                                    contourStyle = when {
-                                        isSelected -> ColorOsContourStyle.ACCENT_PRIMARY
-                                        chipState == IrisProgressState.COMPLETED -> ColorOsContourStyle.COMPLETED_EMERALD
-                                        chipState == IrisProgressState.IN_PROGRESS -> ColorOsContourStyle.ACCENT_PRIMARY
-                                        else -> ColorOsContourStyle.RECESSED_PILL
-                                    },
-                                    motionMode = ColorOsMotionMode.HORIZONTAL_ROW_SAFE,
-                                    haptic = IrisHaptic.Selection,
-                                    withGlow = true,
-                                    onClick = {
-                                        scope.launch { pagerState.animateScrollToPage(idx) }
-                                    }
-                                )
-                                .padding(horizontal = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
-                            if (chipState == IrisProgressState.IN_PROGRESS) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(6.dp)
-                                        .clip(CircleShape)
-                                        .background(if (isSelected) Color.White else IrisTheme.colors.accent)
-                                )
-                            }
-                            Text(
-                                text = "${idx + 1} · $chipTitle",
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    fontWeight = if (isSelected || chipState == IrisProgressState.IN_PROGRESS) {
-                                        FontWeight.SemiBold
-                                    } else {
-                                        FontWeight.Medium
-                                    },
-                                    fontFeatureSettings = "tnum"
-                                ),
-                                color = fg,
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                            if (chipState == IrisProgressState.COMPLETED) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Check,
-                                    contentDescription = "Complete",
-                                    tint = fg,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                            } else if (ex.exercise.isTopSetAnchor) {
-                                Text(
-                                    text = "★",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = if (isSelected) Color.White else semantics.topSetAmber,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // Bidirectional HorizontalPager for 120Hz left/right swiping between lifts
+            // Layer 1: Full-bleed scrollable exercise content captured by focusedBackdrop so
+            // sets, warm-ups, and history visibly blur behind BOTH top and bottom floating glass chrome.
+            // 1-second timer/clock leaf composables sit strictly OUTSIDE this backdropSource.
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .backdropSource(focusedBackdrop)
+                    .background(IrisTheme.colors.background)
+            ) {
                 HorizontalPager(
                     state = pagerState,
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth(),
+                    key = { page -> exercises[page].exercise.id },
+                    modifier = Modifier.fillMaxSize(),
                     beyondViewportPageCount = 1
                 ) { pageIndex ->
                     val item = exercises[pageIndex]
@@ -570,7 +330,8 @@ fun FocusedExerciseOverlay(
                         item = item,
                         isDeloadWeek = isDeloadWeek,
                         weekTargetRirHint = weekTargetRirHint,
-                        hasExtraFloatingBottom = nextRemainingPromptIdx != null || timerState.isActive,
+                        topContentPadding = statusTop + 120.dp,
+                        bottomContentPadding = navBottom + (if (nextRemainingPromptIdx != null || isTimerActive) 164.dp else 112.dp),
                         onUpdateSet = { setNum, w, r, rir, done, startTimer ->
                             onUpdateSet(item, setNum, w, r, rir, done, startTimer)
                         },
@@ -598,52 +359,443 @@ fun FocusedExerciseOverlay(
                 }
             }
 
-            // Floating Bottom Stack: optional "Next remaining" smart pill + Rest Timer Control
-            if (!isImeVisible) {
-                val nextIdx = nextRemainingPromptIdx
-                val nextItem = nextIdx?.let { exercises.getOrNull(it) }?.takeIf { !it.isAllCompleted }
+            // Layer 2: Scoped LocalBackdrop chrome — blurs strictly Focused Mode's own scrolling content.
+            CompositionLocalProvider(LocalBackdrop provides focusedBackdrop) {
+                // Top-edge ProgressiveBlur so scrolled sets dissolve softly behind status bar & top chrome
+                ProgressiveBlur(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .height(statusTop + 124.dp),
+                    maxBlur = 18.dp,
+                    tintAlpha = 0.90f,
+                    direction = ProgressiveBlurDirection.Top
+                )
+
+                // Floating Top Bar + Exercise Switcher Pill Strip
                 Column(
                     modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .statusBarsPadding()
                 ) {
-                    AnimatedVisibility(
-                        visible = nextItem != null,
-                        enter = expandVertically() + fadeIn(),
-                        exit = shrinkVertically() + fadeOut()
+                    // Subtle top handle pill
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 8.dp, bottom = 4.dp),
+                        contentAlignment = Alignment.Center
                     ) {
-                        if (nextItem != null) {
-                            val cleanName = remember(nextItem.displayName) {
-                                nextItem.displayName
-                                    .replace(Regex("\\s*\\([^)]*\\)"), "")
-                                    .trim()
-                            }
-                            IrisFloatingNextPill(
-                                prefix = "Next remaining:",
-                                targetLabel = cleanName,
-                                onClick = {
-                                    nextRemainingPromptIdx = null
-                                    scope.launch { pagerState.animateScrollToPage(nextIdx!!) }
-                                },
-                                onDismiss = { nextRemainingPromptIdx = null }
+                        Box(
+                            modifier = Modifier
+                                .width(36.dp)
+                                .height(4.dp)
+                                .clip(CircleShape)
+                                .background(IrisTheme.colors.contentTertiary)
+                        )
+                    }
+
+                    // Adaptive ColorOS 17 Luminous Glass Top Bar:
+                    // Left: 40.dp live-blur glass minimize chevron (⌄)
+                    // Center: Merged live-blur double-rim status pill ([timer] 02:58 · 0/7 done ›)
+                    // Right: Adaptive Emerald glass Finish pill (at >= 1 set) + 40.dp live-blur glass (...)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        // Left: 40.dp Live Glass Minimize Circle (⌄)
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .glass(CircleShape, GlassDefaults.toolbarButton())
+                                .clip(CircleShape)
+                                .touchGlow(strength = 0.16f, radius = 84.dp)
+                                .irisDoubleGlassRim(CircleShape, isDark = isDark)
+                                .irisClickable(
+                                    onClick = {
+                                        focusManager.clearFocus(force = true)
+                                        onClose()
+                                    },
+                                    haptic = IrisHaptic.Tap
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.KeyboardArrowDown,
+                                contentDescription = "Minimize $splitTitle workout",
+                                tint = IrisTheme.colors.content,
+                                modifier = Modifier.size(22.dp)
                             )
+                        }
+
+                        // Center: Merged Live Glass Status Pill
+                        val pillShape = IrisTheme.shapes.pill
+                        val progressSuffix = if (showFinishPill) {
+                            "$completedExercisesCount/${exercises.size}"
+                        } else {
+                            "$completedExercisesCount/${exercises.size} done"
+                        }
+                        val statusAccent = if (allPlannedSetsComplete || sessionPhase == WorkoutSessionPhase.COMPLETED) {
+                            Color(0xFF30D158)
+                        } else {
+                            Color(0xFF1A8CFF)
+                        }
+
+                        Box(
+                            modifier = Modifier.weight(1f),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .height(40.dp)
+                                    .glass(pillShape, GlassDefaults.bottomBar())
+                                    .clip(pillShape)
+                                    .touchGlow(strength = 0.16f, radius = 84.dp)
+                                    .irisDoubleGlassRim(pillShape, isDark = isDark)
+                                    .irisClickable(
+                                        onClick = {
+                                            focusManager.clearFocus(force = true)
+                                            showJumpSheet = true
+                                        },
+                                        haptic = IrisHaptic.Tap
+                                    )
+                                    .padding(horizontal = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                if (sessionPhase == WorkoutSessionPhase.ACTIVE) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Timer,
+                                        contentDescription = null,
+                                        tint = statusAccent,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                } else {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(7.dp)
+                                            .clip(CircleShape)
+                                            .background(statusAccent)
+                                    )
+                                }
+                                FocusedLiveStatusText(
+                                    sessionPhase = sessionPhase,
+                                    startedAtEpochMs = sessionStartedAtEpochMs,
+                                    progressSuffix = progressSuffix
+                                )
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                    contentDescription = "Open exercise list",
+                                    tint = IrisTheme.colors.contentSecondary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+
+                        // Right: Adaptive Emerald Glass Finish Pill (>= 1 set) + 40.dp Live Glass (...)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            val emeraldBase = Color(0xFF30D158)
+                            val finishBg by animateColorAsState(
+                                targetValue = when {
+                                    allPlannedSetsComplete -> if (isDark) emeraldBase else Color(0xFF16A34A)
+                                    else -> emeraldBase.copy(alpha = if (isDark) 0.22f else 0.16f)
+                                },
+                                animationSpec = IrisTheme.motion.fade(),
+                                label = "finishPillBg"
+                            )
+                            val finishTextColor by animateColorAsState(
+                                targetValue = when {
+                                    allPlannedSetsComplete -> Color.White
+                                    else -> if (isDark) emeraldBase else Color(0xFF15803D)
+                                },
+                                animationSpec = IrisTheme.motion.fade(),
+                                label = "finishPillFg"
+                            )
+
+                            AnimatedVisibility(
+                                visible = showFinishPill,
+                                enter = fadeIn(animationSpec = IrisTheme.motion.fade()) +
+                                    expandHorizontally(expandFrom = Alignment.End),
+                                exit = fadeOut(animationSpec = IrisTheme.motion.fade()) +
+                                    shrinkHorizontally(shrinkTowards = Alignment.End)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .height(40.dp)
+                                        .then(
+                                            if (allPlannedSetsComplete) {
+                                                Modifier
+                                            } else {
+                                                Modifier.glass(pillShape, GlassDefaults.toolbarButton())
+                                            }
+                                        )
+                                        .clip(pillShape)
+                                        .background(finishBg)
+                                        .irisTopLitRim(
+                                            shape = pillShape,
+                                            isDark = isDark,
+                                            strokeWidth = 1.dp,
+                                            topColor = if (allPlannedSetsComplete) {
+                                                Color.White.copy(alpha = 0.30f)
+                                            } else {
+                                                emeraldBase.copy(alpha = if (isDark) 0.56f else 0.45f)
+                                            },
+                                            bottomColor = if (allPlannedSetsComplete) {
+                                                Color.White.copy(alpha = 0.06f)
+                                            } else {
+                                                emeraldBase.copy(alpha = if (isDark) 0.22f else 0.18f)
+                                            }
+                                        )
+                                        .touchGlow(strength = 0.18f, radius = 72.dp)
+                                        .irisClickable(
+                                            onClick = onFinishWorkoutClick,
+                                            haptic = IrisHaptic.Confirm
+                                        )
+                                        .padding(horizontal = 13.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "Finish",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = finishTextColor,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
+                            }
+
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .glass(CircleShape, GlassDefaults.toolbarButton())
+                                    .clip(CircleShape)
+                                    .touchGlow(strength = 0.16f, radius = 84.dp)
+                                    .irisDoubleGlassRim(CircleShape, isDark = isDark)
+                                    .irisClickable(
+                                        onClick = {
+                                            focusManager.clearFocus(force = true)
+                                            onOpenSessionMenu()
+                                        },
+                                        haptic = IrisHaptic.Tap
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.MoreHoriz,
+                                    contentDescription = "Session options",
+                                    tint = IrisTheme.colors.content,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
                         }
                     }
 
-                    FocusedFloatingRestControl(
-                        timer = timerState,
-                        currentExercise = currentExercise,
-                        onStartRestTimer = { seconds -> onStartManualRestTimer(currentExercise, seconds) },
-                        onOpenRestPresets = {
-                            focusManager.clearFocus(force = true)
-                            showRestPresetsSheet = true
-                        },
-                        onAdjustTimer = onAdjustTimer,
-                        onTogglePause = onToggleTimerPause,
-                        onDismissTimer = onDismissTimer
+                    // Horizontal Exercise Switcher Pill Strip
+                    val activeChipGradient = remember {
+                        Brush.verticalGradient(listOf(Color(0xFF269BFF), Color(0xFF1478E8)))
+                    }
+                    val inactiveChipGlassBg = if (isDark) {
+                        Color(0xFF1C1C1E).copy(alpha = 0.62f)
+                    } else {
+                        Color.White.copy(alpha = 0.46f)
+                    }
+                    LazyRow(
+                        state = chipListState,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp, bottom = 10.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        itemsIndexed(
+                            items = exercises,
+                            key = { _, ex -> ex.exercise.id },
+                            contentType = { _, _ -> "exercise_chip" }
+                        ) { idx, ex ->
+                            val isSelected = idx == pagerState.currentPage
+                            val semantics = LocalSemanticColors.current
+                            val chipState = when {
+                                ex.isAllCompleted -> IrisProgressState.COMPLETED
+                                ex.completedSetCount > 0 -> IrisProgressState.IN_PROGRESS
+                                else -> IrisProgressState.NOT_STARTED
+                            }
+                            val targetBg = when {
+                                isSelected -> Color.Transparent
+                                chipState == IrisProgressState.COMPLETED -> semantics.optimalGreenContainer
+                                chipState == IrisProgressState.IN_PROGRESS ->
+                                    IrisTheme.colors.accent.copy(alpha = if (isDark) 0.22f else 0.14f)
+                                else -> inactiveChipGlassBg
+                            }
+                            val targetFg = when {
+                                isSelected -> Color.White
+                                chipState == IrisProgressState.COMPLETED -> semantics.optimalGreenOnContainer
+                                chipState == IrisProgressState.IN_PROGRESS -> IrisTheme.colors.accentText
+                                else -> IrisTheme.colors.contentSecondary
+                            }
+                            val bg by animateColorAsState(
+                                targetValue = targetBg,
+                                animationSpec = IrisTheme.motion.fade(),
+                                label = "stripChipBg"
+                            )
+                            val fg by animateColorAsState(
+                                targetValue = targetFg,
+                                animationSpec = IrisTheme.motion.fade(),
+                                label = "stripChipFg"
+                            )
+                            val chipTitle = remember(ex.displayName) {
+                                ex.displayName
+                                    .replace(Regex("\\s*\\([^)]*\\)"), "")
+                                    .trim()
+                                    .ifEmpty { ex.displayName.trim() }
+                            }
+                            val chipShape = IrisTheme.shapes.pill
+                            Row(
+                                modifier = Modifier
+                                    .height(36.dp)
+                                    .then(
+                                        if (isSelected) {
+                                            Modifier
+                                                .clip(chipShape)
+                                                .background(activeChipGradient)
+                                                .irisTopLitRim(
+                                                    shape = chipShape,
+                                                    isDark = true,
+                                                    strokeWidth = 1.dp,
+                                                    topColor = Color.White.copy(alpha = 0.38f),
+                                                    bottomColor = Color.White.copy(alpha = 0.06f)
+                                                )
+                                                .touchGlow(strength = 0.18f, radius = 76.dp)
+                                                .irisClickable(
+                                                    onClick = { scope.launch { pagerState.animateScrollToPage(idx) } },
+                                                    haptic = IrisHaptic.Selection
+                                                )
+                                        } else {
+                                            Modifier.colorOsInteractiveSurface(
+                                                shape = chipShape,
+                                                backgroundColor = bg,
+                                                contourStyle = when (chipState) {
+                                                    IrisProgressState.COMPLETED -> ColorOsContourStyle.COMPLETED_EMERALD
+                                                    IrisProgressState.IN_PROGRESS -> ColorOsContourStyle.ACCENT_PRIMARY
+                                                    IrisProgressState.NOT_STARTED -> ColorOsContourStyle.GLASS_SPECULAR
+                                                },
+                                                motionMode = ColorOsMotionMode.HORIZONTAL_ROW_SAFE,
+                                                haptic = IrisHaptic.Selection,
+                                                withGlow = true,
+                                                onClick = {
+                                                    scope.launch { pagerState.animateScrollToPage(idx) }
+                                                }
+                                            )
+                                        }
+                                    )
+                                    .padding(horizontal = 13.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                if (chipState == IrisProgressState.IN_PROGRESS) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(6.dp)
+                                            .clip(CircleShape)
+                                            .background(if (isSelected) Color.White else IrisTheme.colors.accent)
+                                    )
+                                }
+                                Text(
+                                    text = "${idx + 1} · $chipTitle",
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontWeight = if (isSelected || chipState == IrisProgressState.IN_PROGRESS) {
+                                            FontWeight.SemiBold
+                                        } else {
+                                            FontWeight.Medium
+                                        },
+                                        fontFeatureSettings = "tnum"
+                                    ),
+                                    color = fg,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                                if (chipState == IrisProgressState.COMPLETED) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Check,
+                                        contentDescription = "Complete",
+                                        tint = fg,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                } else if (ex.exercise.isTopSetAnchor) {
+                                    Text(
+                                        text = "★",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (isSelected) Color(0xFFFFD60A) else semantics.topSetAmber,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Bottom-edge ProgressiveBlur + Floating Stack ("Next Up" + Rest Timer Control)
+                if (!isImeVisible) {
+                    ProgressiveBlur(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .height(navBottom + 88.dp),
+                        maxBlur = 16.dp,
+                        tintAlpha = 0.86f,
+                        direction = ProgressiveBlurDirection.Bottom
                     )
+                    val nextIdx = nextRemainingPromptIdx
+                    val nextItem = nextIdx?.let { exercises.getOrNull(it) }?.takeIf { !it.isAllCompleted }
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .navigationBarsPadding()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        AnimatedVisibility(
+                            visible = nextItem != null,
+                            enter = expandVertically() + fadeIn(),
+                            exit = shrinkVertically() + fadeOut()
+                        ) {
+                            if (nextItem != null) {
+                                val nextTitle = remember(nextItem.displayName) {
+                                    TrainingCalculators.cleanExerciseDisplayName(nextItem.displayName)
+                                }
+                                IrisFloatingNextPill(
+                                    prefix = "NEXT UP",
+                                    targetLabel = nextTitle,
+                                    onClick = {
+                                        nextRemainingPromptIdx = null
+                                        scope.launch { pagerState.animateScrollToPage(nextIdx!!) }
+                                    },
+                                    onDismiss = { nextRemainingPromptIdx = null }
+                                )
+                            }
+                        }
+
+                        FocusedFloatingRestControl(
+                            timerStateFlow = timerStateFlow,
+                            currentExercise = currentExercise,
+                            onStartRestTimer = { seconds -> onStartManualRestTimer(currentExercise, seconds) },
+                            onOpenRestPresets = {
+                                focusManager.clearFocus(force = true)
+                                showRestPresetsSheet = true
+                            },
+                            onAdjustTimer = onAdjustTimer,
+                            onTogglePause = onToggleTimerPause,
+                            onDismissTimer = onDismissTimer
+                        )
+                    }
                 }
             }
         }
@@ -723,14 +875,16 @@ fun FocusedExerciseOverlay(
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FocusedExercisePage(
     item: TodayExerciseUiItem,
     isDeloadWeek: Boolean,
     weekTargetRirHint: String,
-    hasExtraFloatingBottom: Boolean,
-    onUpdateSet: (Int, Double?, Int?, Double?, Boolean, Boolean) -> Unit,
-    onUpdateWarmupSet: (Int, Double?, Int?, Boolean) -> Unit,
+    topContentPadding: Dp,
+    bottomContentPadding: Dp,
+    onUpdateSet: (Int, Double?, Int?, Double?, Boolean?, Boolean) -> Unit,
+    onUpdateWarmupSet: (Int, Double?, Int?, Boolean?) -> Unit,
     onAddWarmupSet: (Boolean) -> Unit,
     onDeleteWarmupSet: (Int) -> Unit,
     onApplyBackOff: () -> Unit,
@@ -752,7 +906,7 @@ private fun FocusedExercisePage(
 
     // Default active set = first incomplete set (or Set 1 if all are complete)
     val firstIncompleteSetNum = item.sets.firstOrNull { !it.isCompleted }?.setNumber
-    var activeSetNumber by remember(exercise.id) {
+    var activeSetNumber by rememberSaveable(exercise.id) {
         mutableIntStateOf(firstIncompleteSetNum ?: (item.sets.firstOrNull()?.setNumber ?: 1))
     }
     var focusedField by remember(exercise.id) { mutableStateOf(FocusedSetField.WEIGHT) }
@@ -783,7 +937,7 @@ private fun FocusedExercisePage(
             .imePadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp)
-            .padding(bottom = if (hasExtraFloatingBottom) 144.dp else 104.dp),
+            .padding(top = topContentPadding, bottom = bottomContentPadding),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         // 1. Focused Exercise Header
@@ -794,46 +948,107 @@ private fun FocusedExercisePage(
                 verticalAlignment = Alignment.Top
             ) {
                 Column(modifier = Modifier.weight(1f)) {
+                    val splitTitle = remember(item.displayName) {
+                        TrainingCalculators.splitTrailingEquipmentTag(item.displayName)
+                    }
+                    val primaryInk = IrisTheme.colors.content
+                    val styledTitle = remember(splitTitle, primaryInk) {
+                        buildAnnotatedString {
+                            append(splitTitle.baseName)
+                            if (splitTitle.equipmentSuffix != null) {
+                                append(" ")
+                                withStyle(
+                                    SpanStyle(
+                                        fontSize = 15.5.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        letterSpacing = 0.sp,
+                                        color = primaryInk.copy(alpha = 0.55f)
+                                    )
+                                ) {
+                                    append(splitTitle.equipmentSuffix)
+                                }
+                            }
+                        }
+                    }
                     Text(
-                        text = item.displayName,
+                        text = styledTitle,
                         style = MaterialTheme.typography.headlineSmall.copy(
                             fontSize = 21.sp,
                             lineHeight = 26.sp,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = (-0.4).sp
                         ),
-                        color = IrisTheme.colors.content
+                        color = primaryInk
                     )
                     Spacer(Modifier.height(3.dp))
-                    Text(
-                        text = buildString {
-                            append("${exercise.muscleGroup.displayName} · $repSchemeText · $restLabel")
+                    val specTail = remember(repSchemeText, restLabel, exercise.tempoOrNote) {
+                        buildString {
+                            append(" · $repSchemeText · $restLabel")
                             if (exercise.tempoOrNote?.contains("pause", ignoreCase = true) == true) {
                                 append(" · 2s pause")
                             }
-                        },
+                        }
+                    }
+                    val styledPrescription = remember(exercise.muscleGroup.displayName, specTail, primaryInk) {
+                        buildAnnotatedString {
+                            withStyle(
+                                SpanStyle(
+                                    color = primaryInk.copy(alpha = 0.85f),
+                                    fontWeight = FontWeight.Medium
+                                )
+                            ) {
+                                append(exercise.muscleGroup.displayName)
+                            }
+                            withStyle(
+                                SpanStyle(
+                                    color = primaryInk.copy(alpha = 0.58f),
+                                    fontWeight = FontWeight.Normal,
+                                    fontFeatureSettings = "tnum"
+                                )
+                            ) {
+                                append(specTail)
+                            }
+                        }
+                    }
+                    Text(
+                        text = styledPrescription,
                         style = MaterialTheme.typography.bodySmall,
-                        color = IrisTheme.colors.contentSecondary,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
 
-                // Compact circular ⓘ (1-tap How-To) + ... (exercise actions) buttons
+                // Compact circular ⓘ (1-tap How-To) + ... (exercise actions) frosted glass buttons
+                val darkHeaderCircleBg = Color(0xFF1C1C1E).copy(alpha = 0.90f)
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(38.dp)
-                            .colorOsInteractiveSurface(
-                                shape = CircleShape,
-                                backgroundColor = IrisTheme.colors.field,
-                                contourStyle = ColorOsContourStyle.RECESSED_PILL,
-                                motionMode = ColorOsMotionMode.VERTICAL_LIST_SAFE,
-                                haptic = IrisHaptic.Tap,
-                                withGlow = true,
-                                onClick = onOpenExerciseDetail
+                            .size(40.dp)
+                            .then(
+                                if (isDark) {
+                                    Modifier.colorOsInteractiveSurface(
+                                        shape = CircleShape,
+                                        backgroundColor = darkHeaderCircleBg,
+                                        contourStyle = ColorOsContourStyle.GLASS_SPECULAR,
+                                        motionMode = ColorOsMotionMode.VERTICAL_LIST_SAFE,
+                                        haptic = IrisHaptic.Tap,
+                                        withGlow = true,
+                                        onClick = onOpenExerciseDetail
+                                    )
+                                } else {
+                                    Modifier
+                                        .clip(CircleShape)
+                                        .background(LightModeFrostedGlassBrush)
+                                        .touchGlow(strength = 0.16f, radius = 84.dp)
+                                        .irisDoubleGlassRim(CircleShape, isDark = false)
+                                        .irisClickable(
+                                            onClick = onOpenExerciseDetail,
+                                            haptic = IrisHaptic.Tap
+                                        )
+                                }
                             ),
                         contentAlignment = Alignment.Center
                     ) {
@@ -847,15 +1062,29 @@ private fun FocusedExercisePage(
 
                     Box(
                         modifier = Modifier
-                            .size(38.dp)
-                            .colorOsInteractiveSurface(
-                                shape = CircleShape,
-                                backgroundColor = IrisTheme.colors.field,
-                                contourStyle = ColorOsContourStyle.RECESSED_PILL,
-                                motionMode = ColorOsMotionMode.VERTICAL_LIST_SAFE,
-                                haptic = IrisHaptic.Tap,
-                                withGlow = true,
-                                onClick = { onOpenExerciseMenu(currentWeightForPlates) }
+                            .size(40.dp)
+                            .then(
+                                if (isDark) {
+                                    Modifier.colorOsInteractiveSurface(
+                                        shape = CircleShape,
+                                        backgroundColor = darkHeaderCircleBg,
+                                        contourStyle = ColorOsContourStyle.GLASS_SPECULAR,
+                                        motionMode = ColorOsMotionMode.VERTICAL_LIST_SAFE,
+                                        haptic = IrisHaptic.Tap,
+                                        withGlow = true,
+                                        onClick = { onOpenExerciseMenu(currentWeightForPlates) }
+                                    )
+                                } else {
+                                    Modifier
+                                        .clip(CircleShape)
+                                        .background(LightModeFrostedGlassBrush)
+                                        .touchGlow(strength = 0.16f, radius = 84.dp)
+                                        .irisDoubleGlassRim(CircleShape, isDark = false)
+                                        .irisClickable(
+                                            onClick = { onOpenExerciseMenu(currentWeightForPlates) },
+                                            haptic = IrisHaptic.Tap
+                                        )
+                                }
                             ),
                         contentAlignment = Alignment.Center
                     ) {
@@ -869,22 +1098,29 @@ private fun FocusedExercisePage(
                 }
             }
 
-            // Status / Warm-up / Machine Note Chips Row
-            Row(
+            // Status / Warm-up / Machine Note Frosted Glass Pills Row (wraps cleanly on 360dp / large fontScale)
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                itemVerticalAlignment = Alignment.CenterVertically
             ) {
-                // Interactive Warm-up Toggle Pill
+                // Interactive Warm-up Frosted Glass Pill (subtle Iris Blue rim)
+                val warmupPillShape = IrisTheme.shapes.pill
+                val irisBlue = Color(0xFF1A8CFF)
                 Row(
                     modifier = Modifier
-                        .colorOsInteractiveSurface(
-                            shape = IrisTheme.shapes.pill,
-                            backgroundColor = IrisTheme.colors.field,
-                            contourStyle = ColorOsContourStyle.RECESSED_PILL,
-                            motionMode = ColorOsMotionMode.VERTICAL_LIST_SAFE,
-                            haptic = IrisHaptic.Tap,
-                            withGlow = true,
+                        .clip(warmupPillShape)
+                        .background(irisBlue.copy(alpha = if (isDark) 0.13f else 0.08f))
+                        .irisTopLitRim(
+                            shape = warmupPillShape,
+                            isDark = isDark,
+                            strokeWidth = 1.dp,
+                            topColor = irisBlue.copy(alpha = if (isDark) 0.42f else 0.32f),
+                            bottomColor = irisBlue.copy(alpha = if (isDark) 0.14f else 0.12f)
+                        )
+                        .touchGlow(strength = 0.14f, radius = 64.dp)
+                        .irisClickable(
                             onClick = {
                                 if (item.warmupSets.isEmpty()) {
                                     warmupsExpanded = true
@@ -892,7 +1128,8 @@ private fun FocusedExercisePage(
                                 } else {
                                     warmupsExpanded = !warmupsExpanded
                                 }
-                            }
+                            },
+                            haptic = IrisHaptic.Tap
                         )
                         .padding(horizontal = 10.dp, vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -901,7 +1138,7 @@ private fun FocusedExercisePage(
                     Icon(
                         imageVector = Icons.Rounded.Add,
                         contentDescription = null,
-                        tint = IrisTheme.colors.contentSecondary,
+                        tint = IrisTheme.colors.accentText,
                         modifier = Modifier.size(13.dp)
                     )
                     Text(
@@ -911,8 +1148,8 @@ private fun FocusedExercisePage(
                             else -> "${item.warmupSets.size} warm-up sets"
                         },
                         style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Medium,
-                        color = IrisTheme.colors.contentSecondary,
+                        fontWeight = FontWeight.SemiBold,
+                        color = IrisTheme.colors.accentText,
                         maxLines = 1,
                         softWrap = false
                     )
@@ -921,14 +1158,18 @@ private fun FocusedExercisePage(
                 if (warmupsExpanded && item.warmupSets.isNotEmpty()) {
                     Box(
                         modifier = Modifier
-                            .colorOsInteractiveSurface(
-                                shape = IrisTheme.shapes.pill,
-                                backgroundColor = IrisTheme.colors.accent.copy(alpha = 0.14f),
-                                contourStyle = ColorOsContourStyle.ACCENT_PRIMARY,
-                                motionMode = ColorOsMotionMode.VERTICAL_LIST_SAFE,
-                                haptic = IrisHaptic.Tap,
-                                withGlow = true,
-                                onClick = { onAddWarmupSet(false) }
+                            .clip(warmupPillShape)
+                            .background(irisBlue.copy(alpha = if (isDark) 0.18f else 0.11f))
+                            .irisTopLitRim(
+                                shape = warmupPillShape,
+                                isDark = isDark,
+                                strokeWidth = 1.dp,
+                                topColor = irisBlue.copy(alpha = if (isDark) 0.48f else 0.36f),
+                                bottomColor = irisBlue.copy(alpha = if (isDark) 0.16f else 0.12f)
+                            )
+                            .irisClickable(
+                                onClick = { onAddWarmupSet(false) },
+                                haptic = IrisHaptic.Tap
                             )
                             .padding(horizontal = 9.dp, vertical = 5.dp)
                     ) {
@@ -936,7 +1177,7 @@ private fun FocusedExercisePage(
                             text = "+ Add W",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,
-                            color = IrisTheme.colors.accent,
+                            color = IrisTheme.colors.accentText,
                             maxLines = 1,
                             softWrap = false
                         )
@@ -944,11 +1185,30 @@ private fun FocusedExercisePage(
                 }
 
                 if (exercise.isTopSetAnchor) {
-                    SemanticBadge(
-                        text = "★ TOP",
-                        containerColor = semantics.topSetAmberContainer,
-                        contentColor = semantics.topSetAmberOnContainer
-                    )
+                    val topSetAmber = Color(0xFFFF9F0A)
+                    Box(
+                        modifier = Modifier
+                            .clip(warmupPillShape)
+                            .background(topSetAmber.copy(alpha = if (isDark) 0.15f else 0.11f))
+                            .irisTopLitRim(
+                                shape = warmupPillShape,
+                                isDark = isDark,
+                                strokeWidth = 1.dp,
+                                topColor = topSetAmber.copy(alpha = if (isDark) 0.46f else 0.36f),
+                                bottomColor = topSetAmber.copy(alpha = if (isDark) 0.16f else 0.14f)
+                            )
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "★ TOP SET",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = semantics.topSetAmberOnContainer,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
                 }
                 if (item.activeSwap != null) {
                     SemanticBadge(
@@ -987,12 +1247,18 @@ private fun FocusedExercisePage(
                     )
                 }
             }
-        }
 
-        // Expandable Warm-Up Rows (smooth animateContentSize)
-        Column(modifier = Modifier.fillMaxWidth().animateContentSize()) {
-            if (warmupsExpanded && item.warmupSets.isNotEmpty()) {
-                MartinCard(contentPadding = PaddingValues(12.dp)) {
+            // Expandable Warm-Up Rows kept inside the header group so collapsing adds zero phantom spacing
+            AnimatedVisibility(
+                visible = warmupsExpanded && item.warmupSets.isNotEmpty(),
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut()
+            ) {
+                MartinCard(
+                    irisGlassRim = true,
+                    contentPadding = PaddingValues(12.dp),
+                    modifier = Modifier.padding(top = 8.dp)
+                ) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         item.warmupSets.forEach { wRow ->
                             FocusedWarmupRow(
@@ -1009,29 +1275,47 @@ private fun FocusedExercisePage(
             }
         }
 
-        // Back-Off Target Callout Card (preserving non-breaking space & translucent amber Fill Sets pill)
+        // Back-Off Target Callout Banner (amber/bronze glass wash + #FF9F0A hairline rim + bordered glass Fill Sets pill)
         if (exercise.isTopSetAnchor && item.suggestedBackOffKg != null) {
+            val backOffShape = RoundedCornerShape(18.dp)
+            val amberAccent = Color(0xFFFF9F0A)
+            val backOffBrush = remember(isDark) {
+                Brush.verticalGradient(
+                    listOf(
+                        amberAccent.copy(alpha = if (isDark) 0.20f else 0.14f),
+                        Color(0xFFB45309).copy(alpha = if (isDark) 0.11f else 0.08f)
+                    )
+                )
+            }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(semantics.topSetAmberContainer)
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                    .clip(backOffShape)
+                    .background(backOffBrush)
+                    .irisTopLitRim(
+                        shape = backOffShape,
+                        isDark = isDark,
+                        strokeWidth = 1.dp,
+                        topColor = amberAccent.copy(alpha = 0.34f),
+                        bottomColor = amberAccent.copy(alpha = 0.22f)
+                    )
+                    .padding(horizontal = 14.dp, vertical = 11.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "Back-Off Target: ${TrainingCalculators.formatWeight(item.suggestedBackOffKg)}\u00A0kg",
-                        style = MaterialTheme.typography.labelLarge,
+                        style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
                         fontWeight = FontWeight.SemiBold,
                         color = semantics.topSetAmberOnContainer,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
+                    val backOffStepKg = exercise.weightStepKg.takeIf { it > 0.0 } ?: 2.5
                     Text(
-                        text = "Nearest 2.5 kg · Sets 2–${item.effectiveSetCount}",
-                        style = MaterialTheme.typography.labelSmall,
+                        text = "Nearest ${TrainingCalculators.formatWeight(backOffStepKg)} kg · Sets 2–${item.effectiveSetCount}",
+                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                         color = semantics.topSetAmberOnContainer.copy(alpha = 0.85f),
                         maxLines = 1,
                         softWrap = false,
@@ -1039,16 +1323,27 @@ private fun FocusedExercisePage(
                     )
                 }
                 Spacer(Modifier.width(10.dp))
+                val backOffFocusManager = LocalFocusManager.current
                 Box(
                     modifier = Modifier
                         .clip(CircleShape)
-                        .background(semantics.topSetAmber.copy(alpha = if (isDark) 0.22f else 0.16f))
-                        .buttonRim(CircleShape, strength = 0.22f)
-                        .clickable {
-                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                            onApplyBackOff()
-                        }
-                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                        .background(amberAccent.copy(alpha = if (isDark) 0.24f else 0.16f))
+                        .irisTopLitRim(
+                            shape = CircleShape,
+                            isDark = isDark,
+                            strokeWidth = 1.dp,
+                            topColor = amberAccent.copy(alpha = if (isDark) 0.56f else 0.44f),
+                            bottomColor = amberAccent.copy(alpha = if (isDark) 0.22f else 0.18f)
+                        )
+                        .touchGlow(strength = 0.16f, radius = 64.dp)
+                        .irisClickable(
+                            onClick = {
+                                backOffFocusManager.clearFocus(force = true)
+                                onApplyBackOff()
+                            },
+                            haptic = IrisHaptic.Confirm
+                        )
+                        .padding(horizontal = 13.dp, vertical = 7.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
@@ -1064,61 +1359,69 @@ private fun FocusedExercisePage(
         }
 
         // 2. Focused Set Table (# | KG | REPS | RIR | 1RM | ✓)
-        MartinCard(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 14.dp)) {
-            // Table Column Header (matched 8.dp horizontal padding & centered 1RM alignment)
+        MartinCard(
+            irisGlassRim = true,
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 14.dp)
+        ) {
+            // Table Column Header (exact shared horizontal inset & rail specs across all row states)
+            val tableHeaderStyle = MaterialTheme.typography.labelSmall.copy(
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 0.6.sp
+            )
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 2.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    .padding(horizontal = SET_ROW_HORIZONTAL_INSET, vertical = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(SET_COL_SPACING),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     text = "#",
-                    style = MaterialTheme.typography.labelSmall,
+                    style = tableHeaderStyle,
                     color = IrisTheme.colors.contentTertiary,
                     textAlign = TextAlign.Center,
                     maxLines = 1,
                     softWrap = false,
-                    modifier = Modifier.width(22.dp)
+                    modifier = Modifier.width(COL_NUM_WIDTH)
                 )
                 Text(
                     text = "KG",
-                    style = MaterialTheme.typography.labelSmall,
+                    style = tableHeaderStyle,
                     color = IrisTheme.colors.contentTertiary,
                     textAlign = TextAlign.Center,
                     maxLines = 1,
                     softWrap = false,
-                    modifier = Modifier.weight(1.18f)
+                    modifier = Modifier.weight(COL_KG_WEIGHT)
                 )
                 Text(
                     text = "REPS",
-                    style = MaterialTheme.typography.labelSmall,
+                    style = tableHeaderStyle,
                     color = IrisTheme.colors.contentTertiary,
                     textAlign = TextAlign.Center,
                     maxLines = 1,
                     softWrap = false,
-                    modifier = Modifier.weight(1.12f)
+                    modifier = Modifier.weight(COL_REPS_WEIGHT)
                 )
                 Text(
                     text = "RIR",
-                    style = MaterialTheme.typography.labelSmall,
+                    style = tableHeaderStyle,
                     color = IrisTheme.colors.contentTertiary,
                     textAlign = TextAlign.Center,
                     maxLines = 1,
                     softWrap = false,
-                    modifier = Modifier.weight(0.68f)
+                    modifier = Modifier.weight(COL_RIR_WEIGHT)
                 )
                 Text(
                     text = "1RM",
-                    style = MaterialTheme.typography.labelSmall,
+                    style = tableHeaderStyle,
                     color = IrisTheme.colors.contentTertiary,
                     textAlign = TextAlign.Center,
                     maxLines = 1,
                     softWrap = false,
-                    modifier = Modifier.width(44.dp)
+                    modifier = Modifier.width(COL_1RM_WIDTH)
                 )
-                Spacer(Modifier.width(44.dp))
+                Spacer(Modifier.width(COL_CHECK_WIDTH))
             }
 
             Spacer(Modifier.height(6.dp))
@@ -1137,7 +1440,7 @@ private fun FocusedExercisePage(
                             focusedField = focusedField,
                             onFocusField = { focusedField = it },
                             onUpdate = { w, r, rir, done, startTimer ->
-                                val newlyCompleted = done && !row.isCompleted
+                                val newlyCompleted = done == true && !row.isCompleted
                                 onUpdateSet(row.setNumber, w, r, rir, done, startTimer)
                                 if (newlyCompleted) {
                                     keyboardController?.hide()
@@ -1187,6 +1490,18 @@ private fun FocusedExercisePage(
 
 private enum class FocusedSetField { WEIGHT, REPS, RIR }
 
+// Shared vertical rail geometry ensuring strict 1:1 column alignment across table header,
+// expanded active pill, completed set rows, and pending set rows.
+private val SET_ROW_HORIZONTAL_INSET = 8.dp
+private val SET_COL_SPACING = 6.dp
+private val COL_NUM_WIDTH = 22.dp
+private const val COL_KG_WEIGHT = 1.18f
+private const val COL_REPS_WEIGHT = 1.12f
+private const val COL_RIR_WEIGHT = 0.70f
+private val COL_1RM_WIDTH = 44.dp
+private val COL_CHECK_WIDTH = 40.dp
+private val SET_CHECK_SHAPE = RoundedCornerShape(12.dp)
+
 @Composable
 private fun FocusedActiveSetPill(
     row: TodaySetUiRow,
@@ -1194,23 +1509,58 @@ private fun FocusedActiveSetPill(
     weekTargetRirHint: String,
     focusedField: FocusedSetField,
     onFocusField: (FocusedSetField) -> Unit,
-    onUpdate: (Double?, Int?, Double?, Boolean, Boolean) -> Unit,
+    onUpdate: (Double?, Int?, Double?, Boolean?, Boolean) -> Unit,
     onCycleWeightStep: () -> Unit,
     onOpenPlateCalculator: (Double?) -> Unit
 ) {
     val isDark = LocalIsDarkTheme.current
     val semantics = LocalSemanticColors.current
-    val haptics = LocalHapticFeedback.current
+    val irisHaptics = LocalColorOSHaptics.current
+    val focusManager = LocalFocusManager.current
     val accent = IrisTheme.colors.accent
 
-    var weightText by remember(row.setNumber, row.weightKg) {
+    // Keyed strictly by row.setNumber so Room echoes never clobber mid-keystroke text (e.g. "82.").
+    var weightText by remember(row.setNumber) {
         mutableStateOf(row.weightKg?.let { TrainingCalculators.formatWeight(it) } ?: "")
     }
-    var repsText by remember(row.setNumber, row.reps) {
+    var repsText by remember(row.setNumber) {
         mutableStateOf(row.reps?.toString() ?: "")
     }
-    var rirText by remember(row.setNumber, row.rir) {
+    var rirText by remember(row.setNumber) {
         mutableStateOf(row.rir?.let { TrainingCalculators.formatWeight(it) } ?: "")
+    }
+    var weightHasFocus by remember(row.setNumber) { mutableStateOf(false) }
+    var repsHasFocus by remember(row.setNumber) { mutableStateOf(false) }
+    var rirHasFocus by remember(row.setNumber) { mutableStateOf(false) }
+    // Suppresses redundant trailing focus-loss flush triggered synchronously by clearFocus() on check-off.
+    var suppressNextFocusFlush by remember(row.setNumber) { mutableStateOf(false) }
+
+    LaunchedEffect(row.setNumber, row.weightKg, weightHasFocus) {
+        if (!weightHasFocus) {
+            val formatted = row.weightKg?.let { TrainingCalculators.formatWeight(it) } ?: ""
+            if (weightText != formatted) weightText = formatted
+        }
+    }
+    LaunchedEffect(row.setNumber, row.reps, repsHasFocus) {
+        if (!repsHasFocus) {
+            val formatted = row.reps?.toString() ?: ""
+            if (repsText != formatted) repsText = formatted
+        }
+    }
+    LaunchedEffect(row.setNumber, row.rir, rirHasFocus) {
+        if (!rirHasFocus) {
+            val formatted = row.rir?.let { TrainingCalculators.formatWeight(it) } ?: ""
+            if (rirText != formatted) rirText = formatted
+        }
+    }
+
+    // Field-only write (isCompleted = null): preserves persisted completion in DB and never reverts a checked set.
+    val flushDraftFields: () -> Unit = {
+        if (suppressNextFocusFlush) {
+            suppressNextFocusFlush = false
+        } else {
+            onUpdate(weightText.toDoubleOrNull(), repsText.toIntOrNull(), rirText.toDoubleOrNull(), null, false)
+        }
     }
 
     val weightPlaceholder = row.ghostWeightKg?.let { TrainingCalculators.formatWeight(it) } ?: "kg"
@@ -1223,43 +1573,46 @@ private fun FocusedActiveSetPill(
     val stepLabel = TrainingCalculators.formatWeight(weightStepKg)
 
     val stepWeightBy: (Double) -> Unit = { delta ->
-        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         val current = weightText.toDoubleOrNull() ?: row.ghostWeightKg ?: 0.0
         val updated = (current + delta).coerceAtLeast(0.0)
         val formatted = TrainingCalculators.formatWeight(updated)
         weightText = formatted
-        onUpdate(updated, repsText.toIntOrNull(), rirText.toDoubleOrNull(), row.isCompleted, false)
+        onUpdate(updated, repsText.toIntOrNull(), rirText.toDoubleOrNull(), null, false)
     }
 
     val stepRepsBy: (Int) -> Unit = { delta ->
-        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         val current = repsText.toIntOrNull() ?: row.ghostReps ?: 0
         val updated = (current + delta).coerceAtLeast(0)
         repsText = updated.toString()
-        onUpdate(weightText.toDoubleOrNull(), updated, rirText.toDoubleOrNull(), row.isCompleted, false)
+        onUpdate(weightText.toDoubleOrNull(), updated, rirText.toDoubleOrNull(), null, false)
     }
 
     val applyQuickRir: (Int) -> Unit = { value ->
-        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         rirText = value.toString()
-        onUpdate(weightText.toDoubleOrNull(), repsText.toIntOrNull(), value.toDouble(), row.isCompleted, false)
+        onUpdate(weightText.toDoubleOrNull(), repsText.toIntOrNull(), value.toDouble(), null, false)
     }
 
-    val onToggleCompleted: (Boolean) -> Unit = { checked ->
-        haptics.performHapticFeedback(
-            if (checked) HapticFeedbackType.LongPress else HapticFeedbackType.TextHandleMove
-        )
+    val onToggleCompleted: (Boolean) -> Unit = toggle@{ checked ->
+        val parsedWeight = weightText.toDoubleOrNull()
+        val parsedReps = repsText.toIntOrNull()
+        val parsedRir = rirText.toDoubleOrNull()
         val committedWeight = if (checked) {
-            weightText.toDoubleOrNull() ?: row.ghostWeightKg
+            parsedWeight ?: row.ghostWeightKg
         } else {
-            weightText.toDoubleOrNull()
+            parsedWeight
         }
         val committedReps = if (checked) {
-            repsText.toIntOrNull() ?: row.ghostReps
+            parsedReps ?: row.ghostReps
         } else {
-            repsText.toIntOrNull()
+            parsedReps
         }
         if (checked) {
+            val invalidReps = committedReps == null || committedReps <= 0
+            val invalidWeight = committedWeight != null && committedWeight < 0.0
+            if (invalidReps || invalidWeight) {
+                irisHaptics.perform(IrisHaptic.Reject)
+                return@toggle
+            }
             if (weightText.isEmpty() && committedWeight != null) {
                 weightText = TrainingCalculators.formatWeight(committedWeight)
             }
@@ -1267,8 +1620,10 @@ private fun FocusedActiveSetPill(
                 repsText = committedReps.toString()
             }
         }
+        // Single atomic commit: suppress the synchronous blur flush fired by clearFocus()/advance
+        suppressNextFocusFlush = weightHasFocus || repsHasFocus || rirHasFocus
         // Safeguard 3: only trigger rest timer when transitioning unchecked -> checked
-        onUpdate(committedWeight, committedReps, rirText.toDoubleOrNull(), checked, checked && !row.isCompleted)
+        onUpdate(committedWeight, committedReps, parsedRir, checked, checked && !row.isCompleted)
     }
 
     val activeShape = RoundedCornerShape(18.dp)
@@ -1279,20 +1634,26 @@ private fun FocusedActiveSetPill(
             .fillMaxWidth()
             .clip(activeShape)
             .background(activeBg)
-            .buttonRim(activeShape, strength = if (isDark) 0.24f else 0.18f)
-            .padding(horizontal = 8.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+            .irisTopLitRim(
+                shape = activeShape,
+                isDark = isDark,
+                strokeWidth = 1.dp,
+                topColor = accent.copy(alpha = if (isDark) 0.34f else 0.24f),
+                bottomColor = accent.copy(alpha = if (isDark) 0.10f else 0.08f)
+            )
+            .padding(horizontal = SET_ROW_HORIZONTAL_INSET, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(9.dp)
     ) {
-        // Active Set Row: # | KG | REPS | RIR | 1RM | ✓
+        // Active Set Row: # | KG | REPS | RIR | 1RM | ✓ (strictly locked to shared column rails)
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(SET_COL_SPACING),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
-                    .width(22.dp)
-                    .height(22.dp)
+                    .width(COL_NUM_WIDTH)
+                    .height(COL_NUM_WIDTH)
                     .clip(CircleShape)
                     .background(if (row.isTopSet) semantics.topSetAmber else accent),
                 contentAlignment = Alignment.Center
@@ -1314,14 +1675,27 @@ private fun FocusedActiveSetPill(
                 onValueChange = { raw ->
                     val clean = raw.filter { it.isDigit() || it == '.' }
                     weightText = clean
-                    onUpdate(clean.toDoubleOrNull(), repsText.toIntOrNull(), rirText.toDoubleOrNull(), row.isCompleted, false)
+                    onUpdate(clean.toDoubleOrNull(), repsText.toIntOrNull(), rirText.toDoubleOrNull(), null, false)
                 },
                 placeholder = weightPlaceholder,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                onFocusChange = { if (it) onFocusField(FocusedSetField.WEIGHT) },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = {
+                    flushDraftFields()
+                    focusManager.clearFocus()
+                }),
+                onFocusChange = { focused ->
+                    weightHasFocus = focused
+                    if (focused) {
+                        suppressNextFocusFlush = false
+                        onFocusField(FocusedSetField.WEIGHT)
+                    } else {
+                        flushDraftFields()
+                    }
+                },
                 highlighted = focusedField == FocusedSetField.WEIGHT,
+                inlineSuffix = "kg",
                 horizontalPadding = 5.dp,
-                modifier = Modifier.weight(1.18f)
+                modifier = Modifier.weight(COL_KG_WEIGHT)
             )
 
             CompactNumberPillField(
@@ -1329,15 +1703,27 @@ private fun FocusedActiveSetPill(
                 onValueChange = { raw ->
                     val clean = raw.filter { it.isDigit() }
                     repsText = clean
-                    onUpdate(weightText.toDoubleOrNull(), clean.toIntOrNull(), rirText.toDoubleOrNull(), row.isCompleted, false)
+                    onUpdate(weightText.toDoubleOrNull(), clean.toIntOrNull(), rirText.toDoubleOrNull(), null, false)
                 },
                 placeholder = repsPlaceholder,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                onFocusChange = { if (it) onFocusField(FocusedSetField.REPS) },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = {
+                    flushDraftFields()
+                    focusManager.clearFocus()
+                }),
+                onFocusChange = { focused ->
+                    repsHasFocus = focused
+                    if (focused) {
+                        suppressNextFocusFlush = false
+                        onFocusField(FocusedSetField.REPS)
+                    } else {
+                        flushDraftFields()
+                    }
+                },
                 highlighted = focusedField == FocusedSetField.REPS,
                 horizontalPadding = 4.dp,
                 placeholderFontSize = 14.sp,
-                modifier = Modifier.weight(1.12f)
+                modifier = Modifier.weight(COL_REPS_WEIGHT)
             )
 
             CompactNumberPillField(
@@ -1345,15 +1731,27 @@ private fun FocusedActiveSetPill(
                 onValueChange = { raw ->
                     val clean = raw.filter { it.isDigit() || it == '.' }
                     rirText = clean
-                    onUpdate(weightText.toDoubleOrNull(), repsText.toIntOrNull(), clean.toDoubleOrNull(), row.isCompleted, false)
+                    onUpdate(weightText.toDoubleOrNull(), repsText.toIntOrNull(), clean.toDoubleOrNull(), null, false)
                 },
                 placeholder = weekTargetRirHint,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                onFocusChange = { if (it) onFocusField(FocusedSetField.RIR) },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = {
+                    flushDraftFields()
+                    focusManager.clearFocus()
+                }),
+                onFocusChange = { focused ->
+                    rirHasFocus = focused
+                    if (focused) {
+                        suppressNextFocusFlush = false
+                        onFocusField(FocusedSetField.RIR)
+                    } else {
+                        flushDraftFields()
+                    }
+                },
                 highlighted = focusedField == FocusedSetField.RIR,
-                horizontalPadding = 4.dp,
+                horizontalPadding = 2.dp,
                 placeholderFontSize = 14.sp,
-                modifier = Modifier.weight(0.68f)
+                modifier = Modifier.weight(COL_RIR_WEIGHT)
             )
 
             IrisRollingText(
@@ -1363,24 +1761,28 @@ private fun FocusedActiveSetPill(
                 ),
                 color = if (isGhost1Rm) IrisTheme.colors.contentTertiary else IrisTheme.colors.content,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.width(44.dp)
+                modifier = Modifier.width(COL_1RM_WIDTH)
             )
 
-            IrisSetCheckButton(
-                checked = row.isCompleted,
-                onCheckedChange = onToggleCompleted
-            )
+            Box(
+                modifier = Modifier.width(COL_CHECK_WIDTH),
+                contentAlignment = Alignment.Center
+            ) {
+                IrisSetCheckButton(
+                    checked = row.isCompleted,
+                    onCheckedChange = onToggleCompleted,
+                    emphasizedActive = true,
+                    buttonSize = 38.dp,
+                    shape = SET_CHECK_SHAPE
+                )
+            }
         }
 
-        // Contextual Quick-Stepper / 0..4 RIR Bar
+        // Contextual Quick-Stepper / 0..4 RIR Frosted Pill Bar
         if (focusedField == FocusedSetField.RIR) {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(IrisTheme.shapes.small)
-                    .background(IrisTheme.colors.field)
-                    .padding(horizontal = 6.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
@@ -1402,22 +1804,15 @@ private fun FocusedActiveSetPill(
             }
         } else {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(IrisTheme.shapes.small)
-                    .background(IrisTheme.colors.field)
-                    .padding(horizontal = 4.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 FocusedStepChip(
                     label = "±$stepLabel",
                     selected = true,
-                    onClick = {
-                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onCycleWeightStep()
-                    },
-                    modifier = Modifier.weight(0.9f)
+                    onClick = onCycleWeightStep,
+                    modifier = Modifier.weight(0.95f)
                 )
                 FocusedStepChip(
                     label = "−$stepLabel",
@@ -1432,20 +1827,20 @@ private fun FocusedActiveSetPill(
                 FocusedStepChip(
                     label = "−1r",
                     onClick = { stepRepsBy(-1) },
-                    modifier = Modifier.weight(0.8f)
+                    modifier = Modifier.weight(0.82f)
                 )
                 FocusedStepChip(
                     label = "+1r",
                     onClick = { stepRepsBy(1) },
-                    modifier = Modifier.weight(0.8f)
+                    modifier = Modifier.weight(0.82f)
                 )
                 Box(
                     modifier = Modifier
-                        .size(30.dp)
+                        .size(32.dp)
                         .colorOsInteractiveSurface(
-                            shape = RoundedCornerShape(10.dp),
-                            backgroundColor = accent.copy(alpha = 0.16f),
-                            contourStyle = ColorOsContourStyle.ACCENT_PRIMARY,
+                            shape = CircleShape,
+                            backgroundColor = accent.copy(alpha = if (isDark) 0.22f else 0.14f),
+                            contourStyle = ColorOsContourStyle.GLASS_SPECULAR,
                             motionMode = ColorOsMotionMode.VERTICAL_LIST_SAFE,
                             haptic = IrisHaptic.Tap,
                             withGlow = true,
@@ -1458,7 +1853,7 @@ private fun FocusedActiveSetPill(
                     Icon(
                         imageVector = Icons.Rounded.FitnessCenter,
                         contentDescription = "Plate Calculator",
-                        tint = accent,
+                        tint = IrisTheme.colors.accentText,
                         modifier = Modifier.size(15.dp)
                     )
                 }
@@ -1474,19 +1869,26 @@ private fun FocusedStepChip(
     modifier: Modifier = Modifier,
     selected: Boolean = false
 ) {
+    val isDark = LocalIsDarkTheme.current
     val accent = IrisTheme.colors.accent
+    val pillBg = when {
+        selected -> accent.copy(alpha = if (isDark) 0.22f else 0.14f)
+        isDark -> Color(0xFF1C1C1E).copy(alpha = 0.92f)
+        else -> IrisTheme.colors.surface.copy(alpha = 0.92f)
+    }
     Box(
         modifier = modifier
-            .height(30.dp)
+            .height(34.dp)
             .colorOsInteractiveSurface(
-                shape = RoundedCornerShape(10.dp),
-                backgroundColor = if (selected) accent.copy(alpha = 0.18f) else Color.Transparent,
-                contourStyle = if (selected) ColorOsContourStyle.ACCENT_PRIMARY else ColorOsContourStyle.RECESSED_PILL,
+                shape = CircleShape,
+                backgroundColor = pillBg,
+                contourStyle = ColorOsContourStyle.GLASS_SPECULAR,
                 motionMode = ColorOsMotionMode.VERTICAL_LIST_SAFE,
                 haptic = IrisHaptic.Tick,
                 withGlow = true,
                 onClick = onClick
-            ),
+            )
+            .padding(horizontal = 3.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
@@ -1495,9 +1897,10 @@ private fun FocusedStepChip(
                 fontWeight = FontWeight.SemiBold,
                 fontFeatureSettings = "tnum"
             ),
-            color = if (selected) accent else IrisTheme.colors.content,
+            color = if (selected) IrisTheme.colors.accentText else IrisTheme.colors.content,
             maxLines = 1,
-            softWrap = false
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
@@ -1515,8 +1918,8 @@ private fun FocusedCompletedSetRow(
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 7.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+            .padding(horizontal = SET_ROW_HORIZONTAL_INSET, vertical = 7.dp),
+        horizontalArrangement = Arrangement.spacedBy(SET_COL_SPACING),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
@@ -1529,7 +1932,7 @@ private fun FocusedCompletedSetRow(
             textAlign = TextAlign.Center,
             maxLines = 1,
             softWrap = false,
-            modifier = Modifier.width(22.dp)
+            modifier = Modifier.width(COL_NUM_WIDTH)
         )
         Text(
             text = row.weightKg?.let { TrainingCalculators.formatWeight(it) } ?: "—",
@@ -1541,7 +1944,7 @@ private fun FocusedCompletedSetRow(
             textAlign = TextAlign.Center,
             maxLines = 1,
             softWrap = false,
-            modifier = Modifier.weight(1.18f)
+            modifier = Modifier.weight(COL_KG_WEIGHT)
         )
         Text(
             text = row.reps?.toString() ?: "—",
@@ -1553,7 +1956,7 @@ private fun FocusedCompletedSetRow(
             textAlign = TextAlign.Center,
             maxLines = 1,
             softWrap = false,
-            modifier = Modifier.weight(1.12f)
+            modifier = Modifier.weight(COL_REPS_WEIGHT)
         )
         Text(
             text = row.rir?.let { TrainingCalculators.formatWeight(it) } ?: "—",
@@ -1562,7 +1965,7 @@ private fun FocusedCompletedSetRow(
             textAlign = TextAlign.Center,
             maxLines = 1,
             softWrap = false,
-            modifier = Modifier.weight(0.68f)
+            modifier = Modifier.weight(COL_RIR_WEIGHT)
         )
         Text(
             text = e1Rm,
@@ -1574,17 +1977,16 @@ private fun FocusedCompletedSetRow(
             textAlign = TextAlign.Center,
             maxLines = 1,
             softWrap = false,
-            modifier = Modifier.width(44.dp)
+            modifier = Modifier.width(COL_1RM_WIDTH)
         )
         Box(
-            modifier = Modifier.width(44.dp),
+            modifier = Modifier.width(COL_CHECK_WIDTH),
             contentAlignment = Alignment.Center
         ) {
-            // Standardized squircle check matching IrisSetCheckButton (no circle <-> rounded-square jump)
             Box(
                 modifier = Modifier
-                    .size(30.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .size(34.dp)
+                    .clip(SET_CHECK_SHAPE)
                     .background(semantics.optimalGreen),
                 contentAlignment = Alignment.Center
             ) {
@@ -1592,7 +1994,7 @@ private fun FocusedCompletedSetRow(
                     imageVector = Icons.Rounded.Check,
                     contentDescription = "Completed",
                     tint = Color.White,
-                    modifier = Modifier.size(16.dp)
+                    modifier = Modifier.size(17.dp)
                 )
             }
         }
@@ -1604,6 +2006,7 @@ private fun FocusedUpcomingSetRow(
     row: TodaySetUiRow,
     onClick: () -> Unit
 ) {
+    val isDark = LocalIsDarkTheme.current
     val displayWeight = row.weightKg ?: row.ghostWeightKg
     val displayReps = row.reps ?: row.ghostReps
     val e1Rm = Estimated1RmCalculator.format(displayWeight, displayReps)
@@ -1613,8 +2016,8 @@ private fun FocusedUpcomingSetRow(
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 7.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+            .padding(horizontal = SET_ROW_HORIZONTAL_INSET, vertical = 7.dp),
+        horizontalArrangement = Arrangement.spacedBy(SET_COL_SPACING),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
@@ -1624,7 +2027,7 @@ private fun FocusedUpcomingSetRow(
             textAlign = TextAlign.Center,
             maxLines = 1,
             softWrap = false,
-            modifier = Modifier.width(22.dp)
+            modifier = Modifier.width(COL_NUM_WIDTH)
         )
         Text(
             text = displayWeight?.let { TrainingCalculators.formatWeight(it) } ?: "—",
@@ -1633,7 +2036,7 @@ private fun FocusedUpcomingSetRow(
             textAlign = TextAlign.Center,
             maxLines = 1,
             softWrap = false,
-            modifier = Modifier.weight(1.18f)
+            modifier = Modifier.weight(COL_KG_WEIGHT)
         )
         Text(
             text = displayReps?.toString() ?: row.targetRepRange,
@@ -1642,7 +2045,7 @@ private fun FocusedUpcomingSetRow(
             textAlign = TextAlign.Center,
             maxLines = 1,
             softWrap = false,
-            modifier = Modifier.weight(1.12f)
+            modifier = Modifier.weight(COL_REPS_WEIGHT)
         )
         Text(
             text = row.rir?.let { TrainingCalculators.formatWeight(it) } ?: "—",
@@ -1651,7 +2054,7 @@ private fun FocusedUpcomingSetRow(
             textAlign = TextAlign.Center,
             maxLines = 1,
             softWrap = false,
-            modifier = Modifier.weight(0.68f)
+            modifier = Modifier.weight(COL_RIR_WEIGHT)
         )
         Text(
             text = e1Rm,
@@ -1660,24 +2063,25 @@ private fun FocusedUpcomingSetRow(
             textAlign = TextAlign.Center,
             maxLines = 1,
             softWrap = false,
-            modifier = Modifier.width(44.dp)
+            modifier = Modifier.width(COL_1RM_WIDTH)
         )
         Box(
-            modifier = Modifier.width(44.dp),
+            modifier = Modifier.width(COL_CHECK_WIDTH),
             contentAlignment = Alignment.Center
         ) {
             Box(
                 modifier = Modifier
-                    .size(28.dp)
-                    .clip(CircleShape)
-                    .background(IrisTheme.colors.field),
+                    .size(34.dp)
+                    .clip(SET_CHECK_SHAPE)
+                    .background(IrisTheme.colors.field)
+                    .irisTopLitRim(shape = SET_CHECK_SHAPE, isDark = isDark),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Check,
                     contentDescription = "Tap to focus set",
                     tint = IrisTheme.colors.contentTertiary,
-                    modifier = Modifier.size(14.dp)
+                    modifier = Modifier.size(16.dp)
                 )
             }
         }
@@ -1687,15 +2091,40 @@ private fun FocusedUpcomingSetRow(
 @Composable
 private fun FocusedWarmupRow(
     row: TodayWarmupUiRow,
-    onUpdate: (Double?, Int?, Boolean) -> Unit,
+    onUpdate: (Double?, Int?, Boolean?) -> Unit,
     onDelete: () -> Unit
 ) {
-    val haptics = LocalHapticFeedback.current
-    var weightText by remember(row.setNumber, row.weightKg) {
+    val irisHaptics = LocalColorOSHaptics.current
+    val focusManager = LocalFocusManager.current
+    var weightText by remember(row.setNumber) {
         mutableStateOf(row.weightKg?.let { TrainingCalculators.formatWeight(it) } ?: "")
     }
-    var repsText by remember(row.setNumber, row.reps) {
+    var repsText by remember(row.setNumber) {
         mutableStateOf(row.reps?.toString() ?: "")
+    }
+    var weightHasFocus by remember(row.setNumber) { mutableStateOf(false) }
+    var repsHasFocus by remember(row.setNumber) { mutableStateOf(false) }
+    var suppressNextFocusFlush by remember(row.setNumber) { mutableStateOf(false) }
+
+    LaunchedEffect(row.setNumber, row.weightKg, weightHasFocus) {
+        if (!weightHasFocus) {
+            val formatted = row.weightKg?.let { TrainingCalculators.formatWeight(it) } ?: ""
+            if (weightText != formatted) weightText = formatted
+        }
+    }
+    LaunchedEffect(row.setNumber, row.reps, repsHasFocus) {
+        if (!repsHasFocus) {
+            val formatted = row.reps?.toString() ?: ""
+            if (repsText != formatted) repsText = formatted
+        }
+    }
+
+    val flushWarmupDraft: () -> Unit = {
+        if (suppressNextFocusFlush) {
+            suppressNextFocusFlush = false
+        } else {
+            onUpdate(weightText.toDoubleOrNull(), repsText.toIntOrNull(), null)
+        }
     }
     val weightPh = row.ghostWeightKg?.let { TrainingCalculators.formatWeight(it) } ?: "kg"
     val repsPh = row.ghostReps.toString()
@@ -1729,11 +2158,22 @@ private fun FocusedWarmupRow(
             onValueChange = { raw ->
                 val clean = raw.filter { it.isDigit() || it == '.' }
                 weightText = clean
-                onUpdate(clean.toDoubleOrNull(), repsText.toIntOrNull(), row.isCompleted)
+                onUpdate(clean.toDoubleOrNull(), repsText.toIntOrNull(), null)
             },
             placeholder = weightPh,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-            onFocusChange = {},
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = {
+                flushWarmupDraft()
+                focusManager.clearFocus()
+            }),
+            onFocusChange = { focused ->
+                weightHasFocus = focused
+                if (focused) {
+                    suppressNextFocusFlush = false
+                } else {
+                    flushWarmupDraft()
+                }
+            },
             modifier = Modifier.weight(1.1f)
         )
         CompactNumberPillField(
@@ -1741,42 +2181,67 @@ private fun FocusedWarmupRow(
             onValueChange = { raw ->
                 val clean = raw.filter { it.isDigit() }
                 repsText = clean
-                onUpdate(weightText.toDoubleOrNull(), clean.toIntOrNull(), row.isCompleted)
+                onUpdate(weightText.toDoubleOrNull(), clean.toIntOrNull(), null)
             },
             placeholder = repsPh,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            onFocusChange = {},
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = {
+                flushWarmupDraft()
+                focusManager.clearFocus()
+            }),
+            onFocusChange = { focused ->
+                repsHasFocus = focused
+                if (focused) {
+                    suppressNextFocusFlush = false
+                } else {
+                    flushWarmupDraft()
+                }
+            },
             modifier = Modifier.weight(0.9f)
         )
         IrisSetCheckButton(
             checked = row.isCompleted,
-            onCheckedChange = { checked ->
-                haptics.performHapticFeedback(
-                    if (checked) HapticFeedbackType.LongPress else HapticFeedbackType.TextHandleMove
-                )
-                val cw = if (checked) weightText.toDoubleOrNull() ?: row.ghostWeightKg else weightText.toDoubleOrNull()
-                val cr = if (checked) repsText.toIntOrNull() ?: row.ghostReps else repsText.toIntOrNull()
+            onCheckedChange = toggle@{ checked ->
+                val parsedW = weightText.toDoubleOrNull()
+                val parsedR = repsText.toIntOrNull()
+                val cw = if (checked) parsedW ?: row.ghostWeightKg else parsedW
+                val cr = if (checked) parsedR ?: row.ghostReps else parsedR
                 if (checked) {
+                    if (cr == null || cr <= 0 || (cw != null && cw < 0.0)) {
+                        irisHaptics.perform(IrisHaptic.Reject)
+                        return@toggle
+                    }
                     if (weightText.isEmpty() && cw != null) weightText = TrainingCalculators.formatWeight(cw)
-                    if (repsText.isEmpty() && cr != null) repsText = cr.toString()
+                    if (repsText.isEmpty()) repsText = cr.toString()
                 }
+                suppressNextFocusFlush = weightHasFocus || repsHasFocus
                 onUpdate(cw, cr, checked)
+                if (checked) {
+                    focusManager.clearFocus()
+                }
             }
         )
         Box(
             modifier = Modifier
-                .size(28.dp)
+                .size(40.dp)
                 .clip(CircleShape)
-                .background(IrisTheme.colors.field)
-                .clickable(onClick = onDelete),
+                .irisClickable(onClick = onDelete, haptic = IrisHaptic.Tap),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = Icons.Rounded.Close,
-                contentDescription = "Remove warm-up",
-                tint = IrisTheme.colors.contentSecondary,
-                modifier = Modifier.size(14.dp)
-            )
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(CircleShape)
+                    .background(IrisTheme.colors.field),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Close,
+                    contentDescription = "Remove warm-up",
+                    tint = IrisTheme.colors.contentSecondary,
+                    modifier = Modifier.size(14.dp)
+                )
+            }
         }
     }
 }
@@ -1787,6 +2252,7 @@ private fun FocusedLastSessionCard(
     onOpenFullHistory: () -> Unit
 ) {
     MartinCard(
+        irisGlassRim = true,
         contentPadding = PaddingValues(16.dp),
         onClick = onOpenFullHistory
     ) {
@@ -1855,16 +2321,21 @@ private fun FocusedLastSessionCard(
         Spacer(Modifier.height(8.dp))
 
         // Column header: # | KG | REPS | RIR | 1RM
+        val historyHeaderStyle = MaterialTheme.typography.labelSmall.copy(
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 0.6.sp
+        )
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("#", style = MaterialTheme.typography.labelSmall, color = IrisTheme.colors.contentTertiary, textAlign = TextAlign.Center, modifier = Modifier.width(24.dp))
-            Text("KG", style = MaterialTheme.typography.labelSmall, color = IrisTheme.colors.contentTertiary, textAlign = TextAlign.Center, modifier = Modifier.weight(1.1f))
-            Text("REPS", style = MaterialTheme.typography.labelSmall, color = IrisTheme.colors.contentTertiary, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
-            Text("RIR", style = MaterialTheme.typography.labelSmall, color = IrisTheme.colors.contentTertiary, textAlign = TextAlign.Center, modifier = Modifier.weight(0.8f))
-            Text("1RM", style = MaterialTheme.typography.labelSmall, color = IrisTheme.colors.contentTertiary, textAlign = TextAlign.End, modifier = Modifier.width(48.dp))
+            Text("#", style = historyHeaderStyle, color = IrisTheme.colors.contentTertiary, textAlign = TextAlign.Center, modifier = Modifier.width(24.dp))
+            Text("KG", style = historyHeaderStyle, color = IrisTheme.colors.contentTertiary, textAlign = TextAlign.Center, modifier = Modifier.weight(1.1f))
+            Text("REPS", style = historyHeaderStyle, color = IrisTheme.colors.contentTertiary, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+            Text("RIR", style = historyHeaderStyle, color = IrisTheme.colors.contentTertiary, textAlign = TextAlign.Center, modifier = Modifier.weight(0.8f))
+            Text("1RM", style = historyHeaderStyle, color = IrisTheme.colors.contentTertiary, textAlign = TextAlign.End, modifier = Modifier.width(48.dp))
         }
 
         Spacer(Modifier.height(6.dp))
@@ -1919,8 +2390,50 @@ private fun FocusedLastSessionCard(
 }
 
 @Composable
+private fun FocusedLiveStatusText(
+    sessionPhase: WorkoutSessionPhase,
+    startedAtEpochMs: Long?,
+    progressSuffix: String
+) {
+    var nowMs by remember(sessionPhase, startedAtEpochMs) {
+        mutableLongStateOf(System.currentTimeMillis())
+    }
+    LaunchedEffect(sessionPhase, startedAtEpochMs) {
+        if (sessionPhase == WorkoutSessionPhase.ACTIVE && startedAtEpochMs != null) {
+            while (true) {
+                nowMs = System.currentTimeMillis()
+                delay(1_000L)
+            }
+        }
+    }
+    val statusLabel = when (sessionPhase) {
+        WorkoutSessionPhase.ACTIVE -> {
+            val elapsedSec = if (startedAtEpochMs != null) {
+                ((nowMs - startedAtEpochMs).coerceAtLeast(0L) / 1_000L).toInt()
+            } else {
+                0
+            }
+            "${WorkoutSessionLifecycle.formatLiveClock(elapsedSec)} · $progressSuffix"
+        }
+        WorkoutSessionPhase.IDLE -> "00:00 · $progressSuffix"
+        WorkoutSessionPhase.COMPLETED -> progressSuffix
+    }
+    Text(
+        text = statusLabel,
+        style = MaterialTheme.typography.labelLarge.copy(
+            fontWeight = FontWeight.SemiBold,
+            fontFeatureSettings = "tnum"
+        ),
+        color = IrisTheme.colors.content,
+        maxLines = 1,
+        softWrap = false,
+        overflow = TextOverflow.Ellipsis
+    )
+}
+
+@Composable
 private fun FocusedFloatingRestControl(
-    timer: RestTimerState,
+    timerStateFlow: StateFlow<RestTimerState>,
     currentExercise: TodayExerciseUiItem,
     onStartRestTimer: (Int?) -> Unit,
     onOpenRestPresets: () -> Unit,
@@ -1929,6 +2442,7 @@ private fun FocusedFloatingRestControl(
     onDismissTimer: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val timer by timerStateFlow.collectAsStateWithLifecycle()
     val colors = IrisTheme.colors
     val pillShape = IrisTheme.shapes.pill
 
@@ -1942,7 +2456,7 @@ private fun FocusedFloatingRestControl(
             )
             .glass(pillShape, GlassDefaults.bottomBar())
             .clip(pillShape)
-            .buttonRim(pillShape, strength = 0.24f)
+            .irisDoubleGlassRim(pillShape, isDark = colors.isDark)
     ) {
         if (!timer.isActive) {
             // Idle: compact frosted squircle/pill with 1-tap default rest + quick preset menu
@@ -1976,7 +2490,7 @@ private fun FocusedFloatingRestControl(
                         size = 18.dp
                     )
                     IrisText(
-                        text = "${currentExercise.exercise.restSeconds}s",
+                        text = "${currentExercise.exercise.restSeconds.coerceAtLeast(15)}s",
                         style = IrisTheme.typography.label.copy(
                             fontWeight = FontWeight.SemiBold,
                             fontFeatureSettings = "tnum"

@@ -14,9 +14,14 @@ import kotlinx.coroutines.flow.first
 interface AutoUpdateWorkerEntryPoint {
     fun appUpdater(): AppUpdater
     fun updatePreferences(): UpdatePreferences
+    fun updateNotificationHelper(): AutoUpdateNotificationHelper
 }
 
-class AutoUpdateCheckWorker(
+/**
+ * Periodic `WorkManager` job (12h, `NetworkType.CONNECTED`) checking GitHub Releases for newer
+ * versions and notifying the user once per new release tag (`lastNotifiedVersionTag`).
+ */
+class UpdateCheckWorker(
     appContext: Context,
     params: WorkerParameters
 ) : CoroutineWorker(appContext, params) {
@@ -27,11 +32,11 @@ class AutoUpdateCheckWorker(
             AutoUpdateWorkerEntryPoint::class.java
         )
         val settings = entryPoint.updatePreferences().settingsFlow.first()
-        if (!settings.autoDownloadOnWifi) {
+        if (!settings.autoCheckUpdatesEnabled) {
             return Result.success()
         }
 
-        val succeeded = entryPoint.appUpdater().runBackgroundAutoUpdate()
+        val succeeded = entryPoint.appUpdater().runBackgroundReleaseCheck()
         return if (succeeded) Result.success() else Result.retry()
     }
 }

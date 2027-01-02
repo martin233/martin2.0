@@ -108,6 +108,7 @@ class RestTimerService : Service() {
         unregisterScreenOnReceiverSafely()
         serviceScope.cancel()
         if (!preserveNotificationOnDestroy) {
+            restTimerController.cancelScheduledPhaseRepushes()
             clearNotificationOnly(this)
         }
         super.onDestroy()
@@ -229,6 +230,7 @@ class RestTimerService : Service() {
 
     private fun stopForegroundAndSelf() {
         unregisterScreenOnReceiverSafely()
+        restTimerController.cancelScheduledPhaseRepushes()
         preserveNotificationOnDestroy = false
         isInForeground = false
         isServiceRunning = false
@@ -370,7 +372,8 @@ class RestTimerService : Service() {
                 .setColorized(false)
                 .setContentTitle("Rest Complete — $label")
                 .setContentText("Ready for your next set")
-                .setCategory(NotificationCompat.CATEGORY_ALARM)
+                .setCategory(NotificationCompat.CATEGORY_STATUS)
+                .setSilent(true)
                 .setVisibility(visibility)
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setAutoCancel(true)
@@ -382,7 +385,8 @@ class RestTimerService : Service() {
                     .setSmallIcon(R.drawable.ic_stat_timer)
                     .setContentTitle("Rest Complete")
                     .setContentText("Ready for your next set")
-                    .setCategory(NotificationCompat.CATEGORY_ALARM)
+                    .setCategory(NotificationCompat.CATEGORY_STATUS)
+                    .setSilent(true)
                     .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                     .setPriority(NotificationCompat.PRIORITY_HIGH)
                     .setAutoCancel(true)

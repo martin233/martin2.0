@@ -1,6 +1,5 @@
 package com.martin.fitness.ui.screens.prs
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -23,12 +22,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,12 +37,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -62,8 +66,10 @@ import com.martin.fitness.ui.components.ColorOsMotionMode
 import com.martin.fitness.ui.components.LabeledPillField
 import com.martin.fitness.ui.components.MartinCard
 import com.martin.fitness.ui.components.SemanticBadge
+import com.martin.fitness.ui.components.colorOsContour
 import com.martin.fitness.ui.components.colorOsInteractiveSurface
 import com.martin.fitness.ui.theme.LocalAppStyle
+import com.martin.fitness.ui.theme.LocalIsDarkTheme
 import com.martin.fitness.ui.theme.LocalSemanticColors
 import dev.irisui.core.IrisTheme
 import dev.irisui.effects.IrisHaptic
@@ -104,14 +110,14 @@ fun PrsVolumeScreen(
             verticalArrangement = Arrangement.spacedBy(style.sectionSpacing)
         ) {
             if (largeTitle != null) {
-                item(key = "iris_prs_header") {
+                item(key = "iris_prs_header", contentType = "large_title") {
                     Box(modifier = Modifier.clickable(onClick = onOpenWeekPicker)) {
                         largeTitle()
                     }
                 }
             }
         // Section 1: 5-Anchor Epley 1RM Dashboard
-        item(key = "epley_dashboard") {
+        item(key = "epley_dashboard", contentType = "epley_dashboard") {
             MartinCard {
                 Text(
                     text = "5-Anchor Epley 1RM Dashboard",
@@ -121,7 +127,7 @@ fun PrsVolumeScreen(
                 Text(
                     text = "Auto-computed from Set 1 of all 5 ★ anchors across W1–W7 (Weight × (1 + Reps/30)).",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = IrisTheme.colors.contentSecondary
                 )
 
                 Spacer(Modifier.height(14.dp))
@@ -152,7 +158,7 @@ fun PrsVolumeScreen(
                             Text(
                                 text = anchor.shortName,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = IrisTheme.colors.contentSecondary
                             )
                         }
                     }
@@ -172,7 +178,7 @@ fun PrsVolumeScreen(
         }
 
         // Section 1.5: Bodyweight & Relative Strength Card
-        item(key = "bodyweight_relative_strength") {
+        item(key = "bodyweight_relative_strength", contentType = "bodyweight_card") {
             BodyweightRelativeStrengthCard(
                 logs = state.bodyweightLogs,
                 latestWeightKg = state.latestBodyweightKg,
@@ -182,7 +188,7 @@ fun PrsVolumeScreen(
         }
 
         // Section 2: 15-Muscle Weekly Set Audit (Planned vs Completed W-X toggle)
-        item(key = "volume_audit") {
+        item(key = "volume_audit", contentType = "volume_audit") {
             var showCompletedVolume by remember { mutableStateOf(false) }
             val audit = if (showCompletedVolume) state.completedVolumeAudit else state.volumeAudit
             val optimalCount = audit.perMuscle.count { it.status == VolumeStatus.OPTIMAL }
@@ -205,7 +211,7 @@ fun PrsVolumeScreen(
                                 "Live sum from your active split vs optimal Min/Max bounds"
                             },
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = IrisTheme.colors.contentSecondary
                         )
                     }
                     SemanticBadge(
@@ -232,7 +238,7 @@ fun PrsVolumeScreen(
         }
 
         // Section 3: 12-Week Body & Recovery Log Header
-        item(key = "body_header") {
+        item(key = "body_header", contentType = "section_header") {
             Column {
                 Text(
                     text = "12-Week Body & Recovery Log",
@@ -242,12 +248,16 @@ fun PrsVolumeScreen(
                 Text(
                     text = "Skip-proof weekly & total Δ weight (blank weeks are skipped cleanly) + auto-summed weekly Zone 2 minutes.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = IrisTheme.colors.contentSecondary
                 )
             }
         }
 
-        items(state.bodyLogs, key = { "body_${it.entity.id}" }) { row ->
+        items(
+            items = state.bodyLogs,
+            key = { "body_${it.entity.id}" },
+            contentType = { "body_recovery_card" }
+        ) { row ->
             BodyRecoveryWeekCard(
                 row = row,
                 onUpdate = viewModel::updateBodyLog
@@ -318,61 +328,55 @@ private fun AnchorMultiLineChart(
                 )
             }
 
-            Canvas(
+            Box(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxSize()
                     .padding(vertical = 8.dp, horizontal = 6.dp)
-            ) {
-                val width = size.width
-                val height = size.height
-
-                // Horizontal grid lines
-                for (i in 0..2) {
-                    val y = height * (i / 2f)
-                    drawLine(
-                        color = gridColor.copy(alpha = 0.55f),
-                        start = Offset(0f, y),
-                        end = Offset(width, y),
-                        strokeWidth = 1.dp.toPx()
-                    )
-                }
-
-                // Plot each of the 5 anchors across W1..W7
-                anchors.forEachIndexed { index, anchor ->
-                    val lineColor = AnchorLinePalette[index % AnchorLinePalette.size]
-                    val sorted = anchor.weeklyEpley1Rm.entries.sortedBy { it.key }
-                    if (sorted.isEmpty()) return@forEachIndexed
-
-                    val path = Path()
-                    val coords = sorted.map { (week, value) ->
-                        val x = ((week - 1).toFloat() / 6f) * width
-                        val normalized = ((value - minVal) / range).toFloat().coerceIn(0f, 1f)
-                        val y = height - (normalized * height)
-                        Offset(x, y)
+                    .drawWithCache {
+                        val width = size.width
+                        val height = size.height
+                        val gridStrokePx = 1.dp.toPx()
+                        val lineStroke = Stroke(width = 2.6.dp.toPx(), cap = StrokeCap.Round)
+                        val dotRadiusPx = 4.dp.toPx()
+                        val resolvedGridColor = gridColor.copy(alpha = 0.55f)
+                        val series = anchors.mapIndexedNotNull { index, anchor ->
+                            val sorted = anchor.weeklyEpley1Rm.entries.sortedBy { it.key }
+                            if (sorted.isEmpty()) return@mapIndexedNotNull null
+                            val lineColor = AnchorLinePalette[index % AnchorLinePalette.size]
+                            val path = Path()
+                            val coords = sorted.map { (week, value) ->
+                                val x = ((week - 1).toFloat() / 6f) * width
+                                val normalized = ((value - minVal) / range).toFloat().coerceIn(0f, 1f)
+                                val y = height - (normalized * height)
+                                Offset(x, y)
+                            }
+                            coords.forEachIndexed { idx, pt ->
+                                if (idx == 0) path.moveTo(pt.x, pt.y) else path.lineTo(pt.x, pt.y)
+                            }
+                            Triple(lineColor, path, coords)
+                        }
+                        onDrawBehind {
+                            for (i in 0..2) {
+                                val y = height * (i / 2f)
+                                drawLine(
+                                    color = resolvedGridColor,
+                                    start = Offset(0f, y),
+                                    end = Offset(width, y),
+                                    strokeWidth = gridStrokePx
+                                )
+                            }
+                            series.forEach { (lineColor, path, coords) ->
+                                if (coords.size >= 2) {
+                                    drawPath(path = path, color = lineColor, style = lineStroke)
+                                }
+                                coords.forEach { pt ->
+                                    drawCircle(color = lineColor, radius = dotRadiusPx, center = pt)
+                                }
+                            }
+                        }
                     }
-
-                    coords.forEachIndexed { idx, pt ->
-                        if (idx == 0) path.moveTo(pt.x, pt.y) else path.lineTo(pt.x, pt.y)
-                    }
-
-                    if (coords.size >= 2) {
-                        drawPath(
-                            path = path,
-                            color = lineColor,
-                            style = Stroke(width = 2.6.dp.toPx(), cap = StrokeCap.Round)
-                        )
-                    }
-
-                    coords.forEach { pt ->
-                        drawCircle(
-                            color = lineColor,
-                            radius = 4.dp.toPx(),
-                            center = pt
-                        )
-                    }
-                }
-            }
+            )
         }
 
         // X-axis W1..W7 labels
@@ -393,34 +397,34 @@ private fun AnchorMultiLineChart(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AnchorSummaryRow(
     anchor: AnchorProgressionUi,
     lineColor: Color
 ) {
     val semantics = LocalSemanticColors.current
+    val isDark = LocalIsDarkTheme.current
     val rowBg = IrisTheme.colors.field
     val rowShape = IrisTheme.shapes.small
-    Row(
+    val hasBadges = anchor.relativeStrengthRatio != null || (anchor.gainKg != null && anchor.gainPercent != null)
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .colorOsInteractiveSurface(
+            .clip(rowShape)
+            .background(rowBg)
+            .colorOsContour(
                 shape = rowShape,
-                backgroundColor = rowBg,
-                contourStyle = ColorOsContourStyle.RECESSED_PILL,
-                motionMode = ColorOsMotionMode.VERTICAL_LIST_SAFE,
-                haptic = null,
-                withGlow = true,
-                onClick = null
+                style = ColorOsContourStyle.RECESSED_PILL,
+                isDark = isDark
             )
             .padding(horizontal = 10.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.weight(1f)
+            modifier = Modifier.fillMaxWidth()
         ) {
             Box(
                 modifier = Modifier
@@ -432,7 +436,7 @@ private fun AnchorSummaryRow(
                 Text(
                     text = anchor.shortName,
                     style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = IrisTheme.colors.content,
                     softWrap = false,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -444,7 +448,7 @@ private fun AnchorSummaryRow(
                         "No top sets logged yet"
                     },
                     style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = IrisTheme.colors.contentSecondary,
                     softWrap = false,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -452,33 +456,36 @@ private fun AnchorSummaryRow(
             }
         }
 
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (anchor.relativeStrengthRatio != null) {
-                SemanticBadge(
-                    text = RelativeStrengthCalculator.formatRatio(anchor.relativeStrengthRatio),
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                )
-            }
-            if (anchor.gainKg != null && anchor.gainPercent != null) {
-                val positive = anchor.gainKg >= 0.0
-                val sign = if (positive) "+" else ""
-                val gainText = String.format(
-                    Locale.US,
-                    "%s%.1f kg (%s%.1f%%)",
-                    sign,
-                    anchor.gainKg,
-                    sign,
-                    anchor.gainPercent
-                )
-                SemanticBadge(
-                    text = gainText,
-                    containerColor = if (positive) semantics.optimalGreenContainer else semantics.sprintRoseContainer,
-                    contentColor = if (positive) semantics.optimalGreenOnContainer else semantics.sprintRoseOnContainer
-                )
+        if (hasBadges) {
+            FlowRow(
+                modifier = Modifier.padding(start = 18.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                if (anchor.relativeStrengthRatio != null) {
+                    SemanticBadge(
+                        text = RelativeStrengthCalculator.formatRatio(anchor.relativeStrengthRatio),
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                }
+                if (anchor.gainKg != null && anchor.gainPercent != null) {
+                    val positive = anchor.gainKg >= 0.0
+                    val sign = if (positive) "+" else ""
+                    val gainText = String.format(
+                        Locale.US,
+                        "%s%.1f kg (%s%.1f%%)",
+                        sign,
+                        anchor.gainKg,
+                        sign,
+                        anchor.gainPercent
+                    )
+                    SemanticBadge(
+                        text = gainText,
+                        containerColor = if (positive) semantics.optimalGreenContainer else semantics.sprintRoseContainer,
+                        contentColor = if (positive) semantics.optimalGreenOnContainer else semantics.sprintRoseOnContainer
+                    )
+                }
             }
         }
     }
@@ -532,7 +539,7 @@ private fun MuscleVolumeRow(item: MuscleVolumeAuditItem) {
                 Text(
                     text = "${item.sets} sets (${item.minSets}–${item.maxSets})",
                     style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = IrisTheme.colors.contentSecondary,
                     maxLines = 1,
                     softWrap = false
                 )
@@ -550,6 +557,7 @@ private fun MuscleVolumeRow(item: MuscleVolumeAuditItem) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun BodyRecoveryWeekCard(
     row: BodyRecoveryWeekUi,
@@ -557,36 +565,91 @@ private fun BodyRecoveryWeekCard(
 ) {
     val entity = row.entity
     val semantics = LocalSemanticColors.current
+    val focusManager = LocalFocusManager.current
 
-    var weightText by remember(entity.id, entity.fastedWeightKg) {
+    // Keyed strictly by entity.id; sync from Room only while unfocused so mid-keystroke decimals survive.
+    var weightText by remember(entity.id) {
         mutableStateOf(entity.fastedWeightKg?.let { TrainingCalculators.formatWeight(it) } ?: "")
     }
-    var waistText by remember(entity.id, entity.waistCm) {
+    var waistText by remember(entity.id) {
         mutableStateOf(entity.waistCm?.let { TrainingCalculators.formatWeight(it) } ?: "")
     }
-    var chestText by remember(entity.id, entity.chestCm) {
+    var chestText by remember(entity.id) {
         mutableStateOf(entity.chestCm?.let { TrainingCalculators.formatWeight(it) } ?: "")
     }
-    var armText by remember(entity.id, entity.armCm) {
+    var armText by remember(entity.id) {
         mutableStateOf(entity.armCm?.let { TrainingCalculators.formatWeight(it) } ?: "")
     }
-    var sleepText by remember(entity.id, entity.avgSleepHours) {
+    var sleepText by remember(entity.id) {
         mutableStateOf(entity.avgSleepHours?.let { TrainingCalculators.formatWeight(it) } ?: "")
     }
 
+    var weightFocused by remember(entity.id) { mutableStateOf(false) }
+    var sleepFocused by remember(entity.id) { mutableStateOf(false) }
+    var waistFocused by remember(entity.id) { mutableStateOf(false) }
+    var chestFocused by remember(entity.id) { mutableStateOf(false) }
+    var armFocused by remember(entity.id) { mutableStateOf(false) }
+
+    LaunchedEffect(entity.id, entity.fastedWeightKg, weightFocused) {
+        if (!weightFocused) {
+            val formatted = entity.fastedWeightKg?.let { TrainingCalculators.formatWeight(it) } ?: ""
+            if (weightText != formatted) weightText = formatted
+        }
+    }
+    LaunchedEffect(entity.id, entity.avgSleepHours, sleepFocused) {
+        if (!sleepFocused) {
+            val formatted = entity.avgSleepHours?.let { TrainingCalculators.formatWeight(it) } ?: ""
+            if (sleepText != formatted) sleepText = formatted
+        }
+    }
+    LaunchedEffect(entity.id, entity.waistCm, waistFocused) {
+        if (!waistFocused) {
+            val formatted = entity.waistCm?.let { TrainingCalculators.formatWeight(it) } ?: ""
+            if (waistText != formatted) waistText = formatted
+        }
+    }
+    LaunchedEffect(entity.id, entity.chestCm, chestFocused) {
+        if (!chestFocused) {
+            val formatted = entity.chestCm?.let { TrainingCalculators.formatWeight(it) } ?: ""
+            if (chestText != formatted) chestText = formatted
+        }
+    }
+    LaunchedEffect(entity.id, entity.armCm, armFocused) {
+        if (!armFocused) {
+            val formatted = entity.armCm?.let { TrainingCalculators.formatWeight(it) } ?: ""
+            if (armText != formatted) armText = formatted
+        }
+    }
+
+    val flushBodyRecovery: () -> Unit = {
+        onUpdate(
+            entity.copy(
+                fastedWeightKg = weightText.toDoubleOrNull(),
+                avgSleepHours = sleepText.toDoubleOrNull(),
+                waistCm = waistText.toDoubleOrNull(),
+                chestCm = chestText.toDoubleOrNull(),
+                armCm = armText.toDoubleOrNull()
+            )
+        )
+    }
+
     MartinCard(contentPadding = PaddingValues(14.dp)) {
-        Row(
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            itemVerticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 text = "Week ${entity.weekNumber}",
-                style = MaterialTheme.typography.titleSmall,
+                style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
+                color = IrisTheme.colors.content
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
                 if (row.weeklyDeltaKg != null) {
                     SemanticBadge(
                         text = "ΔW: ${TrainingCalculators.formatDelta(row.weeklyDeltaKg)}",
@@ -620,7 +683,15 @@ private fun BodyRecoveryWeekCard(
                     onUpdate(entity.copy(fastedWeightKg = clean.toDoubleOrNull()))
                 },
                 placeholder = "kg",
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = {
+                    flushBodyRecovery()
+                    focusManager.clearFocus()
+                }),
+                onFocusChange = { focused ->
+                    weightFocused = focused
+                    if (!focused) flushBodyRecovery()
+                },
                 modifier = Modifier.weight(1.2f)
             )
             LabeledPillField(
@@ -632,7 +703,15 @@ private fun BodyRecoveryWeekCard(
                     onUpdate(entity.copy(avgSleepHours = clean.toDoubleOrNull()))
                 },
                 placeholder = "h",
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = {
+                    flushBodyRecovery()
+                    focusManager.clearFocus()
+                }),
+                onFocusChange = { focused ->
+                    sleepFocused = focused
+                    if (!focused) flushBodyRecovery()
+                },
                 modifier = Modifier.weight(1f)
             )
         }
@@ -648,7 +727,15 @@ private fun BodyRecoveryWeekCard(
                     onUpdate(entity.copy(waistCm = clean.toDoubleOrNull()))
                 },
                 placeholder = "cm",
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = {
+                    flushBodyRecovery()
+                    focusManager.clearFocus()
+                }),
+                onFocusChange = { focused ->
+                    waistFocused = focused
+                    if (!focused) flushBodyRecovery()
+                },
                 modifier = Modifier.weight(1f)
             )
             LabeledPillField(
@@ -660,7 +747,15 @@ private fun BodyRecoveryWeekCard(
                     onUpdate(entity.copy(chestCm = clean.toDoubleOrNull()))
                 },
                 placeholder = "cm",
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = {
+                    flushBodyRecovery()
+                    focusManager.clearFocus()
+                }),
+                onFocusChange = { focused ->
+                    chestFocused = focused
+                    if (!focused) flushBodyRecovery()
+                },
                 modifier = Modifier.weight(1f)
             )
             LabeledPillField(
@@ -672,7 +767,15 @@ private fun BodyRecoveryWeekCard(
                     onUpdate(entity.copy(armCm = clean.toDoubleOrNull()))
                 },
                 placeholder = "cm",
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = {
+                    flushBodyRecovery()
+                    focusManager.clearFocus()
+                }),
+                onFocusChange = { focused ->
+                    armFocused = focused
+                    if (!focused) flushBodyRecovery()
+                },
                 modifier = Modifier.weight(1f)
             )
         }
@@ -709,7 +812,7 @@ private fun BodyweightRelativeStrengthCard(
                 Text(
                     text = "1RM ÷ BW strength ratios on your 5 ★ anchors.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = IrisTheme.colors.contentSecondary
                 )
             }
             if (sevenDayDeltaKg != null) {
@@ -762,7 +865,7 @@ private fun BodyweightRelativeStrengthCard(
                     text = "Log",
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
-                    color = if (canLog) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (canLog) Color.White else IrisTheme.colors.contentSecondary,
                     maxLines = 1,
                     softWrap = false
                 )
@@ -818,40 +921,46 @@ private fun BodyweightTrendSparkline(
             )
         }
         Spacer(Modifier.height(4.dp))
-        Canvas(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
                 .padding(horizontal = 4.dp, vertical = 2.dp)
-        ) {
-            val w = size.width
-            val h = size.height
-            drawLine(
-                color = gridColor.copy(alpha = 0.5f),
-                start = Offset(0f, h),
-                end = Offset(w, h),
-                strokeWidth = 1.dp.toPx()
-            )
-            val coords = logs.mapIndexed { idx, pt ->
-                val x = if (logs.size == 1) w / 2f else (idx.toFloat() / (logs.size - 1).toFloat()) * w
-                val norm = ((pt.weightKg - minVal) / range).toFloat().coerceIn(0f, 1f)
-                Offset(x, h - norm * h)
-            }
-            if (coords.size >= 2) {
-                val path = Path()
-                coords.forEachIndexed { i, pt ->
-                    if (i == 0) path.moveTo(pt.x, pt.y) else path.lineTo(pt.x, pt.y)
+                .drawWithCache {
+                    val w = size.width
+                    val h = size.height
+                    val gridStrokePx = 1.dp.toPx()
+                    val resolvedGridColor = gridColor.copy(alpha = 0.5f)
+                    val lineStroke = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round)
+                    val dotRadiusPx = 3.5.dp.toPx()
+                    val coords = logs.mapIndexed { idx, pt ->
+                        val x = if (logs.size == 1) w / 2f else (idx.toFloat() / (logs.size - 1).toFloat()) * w
+                        val norm = ((pt.weightKg - minVal) / range).toFloat().coerceIn(0f, 1f)
+                        Offset(x, h - norm * h)
+                    }
+                    val path = Path().apply {
+                        if (coords.size >= 2) {
+                            coords.forEachIndexed { i, pt ->
+                                if (i == 0) moveTo(pt.x, pt.y) else lineTo(pt.x, pt.y)
+                            }
+                        }
+                    }
+                    onDrawBehind {
+                        drawLine(
+                            color = resolvedGridColor,
+                            start = Offset(0f, h),
+                            end = Offset(w, h),
+                            strokeWidth = gridStrokePx
+                        )
+                        if (coords.size >= 2) {
+                            drawPath(path = path, color = lineColor, style = lineStroke)
+                        }
+                        coords.forEach { pt ->
+                            drawCircle(color = lineColor, radius = dotRadiusPx, center = pt)
+                        }
+                    }
                 }
-                drawPath(
-                    path = path,
-                    color = lineColor,
-                    style = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round)
-                )
-            }
-            coords.forEach { pt ->
-                drawCircle(color = lineColor, radius = 3.5.dp.toPx(), center = pt)
-            }
-        }
+        )
     }
 }
 

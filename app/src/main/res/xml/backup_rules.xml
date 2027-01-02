@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <!-- Exclude DataStore files containing local secrets/sync metadata (stored under files/datastore/) -->
+    <exclude domain="file" path="datastore/martin_update_preferences.preferences_pb" />
+    <exclude domain="file" path="datastore/martin_drive_backup_preferences.preferences_pb" />
+    <exclude domain="file" path="datastore/martin_rest_timer_state.preferences_pb" />
+    <!-- Exclude raw SQLite/WAL database files; Heracles provides transactional Google Drive & JSON backups -->
+    <exclude domain="database" path="." />
+</full-backup-content>

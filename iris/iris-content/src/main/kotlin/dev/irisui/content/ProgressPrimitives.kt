@@ -8,8 +8,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -23,12 +26,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.irisui.core.IrisIcon
 import dev.irisui.core.IrisIcons
 import dev.irisui.core.IrisText
@@ -257,8 +267,8 @@ fun IrisProgressCounterPill(
 }
 
 /**
- * Dismissible frosted-glass Iris floating action pill ("Next remaining: <Target> →")
- * designed to dock above the bottom bar/rest control without obscuring content.
+ * Dismissible 2-line frosted-glass "NEXT UP" floating card designed to dock cleanly above
+ * the bottom rest bar with full width for long exercise names and a top-lit hairline rim.
  */
 @Composable
 fun IrisFloatingNextPill(
@@ -270,25 +280,64 @@ fun IrisFloatingNextPill(
 ) {
     val colors = IrisTheme.colors
     val haptics = LocalColorOSHaptics.current
-    val pillShape = IrisTheme.shapes.pill
+    val cardShape = RoundedCornerShape(20.dp)
     val primaryInteraction = remember { MutableInteractionSource() }
     val dismissInteraction = remember { MutableInteractionSource() }
+    val irisBlue = Color(0xFF1A8CFF)
+    val rimBrush = remember(colors.isDark) {
+        if (colors.isDark) {
+            Brush.verticalGradient(
+                listOf(Color.White.copy(alpha = 0.14f), Color.White.copy(alpha = 0.04f))
+            )
+        } else {
+            Brush.verticalGradient(
+                listOf(Color.Black.copy(alpha = 0.08f), Color.Black.copy(alpha = 0.08f))
+            )
+        }
+    }
+    val lightInnerRimBrush = remember {
+        Brush.verticalGradient(
+            0.0f to Color.White.copy(alpha = 0.85f),
+            0.55f to Color.White.copy(alpha = 0.45f),
+            1.0f to Color.White.copy(alpha = 0.25f)
+        )
+    }
 
     Row(
         modifier = modifier
-            .height(44.dp)
-            .glass(pillShape, GlassDefaults.bottomBar())
-            .clip(pillShape)
-            .buttonRim(pillShape, strength = 0.26f)
-            .padding(start = 14.dp, end = 6.dp),
+            .fillMaxWidth()
+            .heightIn(min = 60.dp)
+            .glass(cardShape, GlassDefaults.bottomBar())
+            .clip(cardShape)
+            .drawWithCache {
+                val outline = cardShape.createOutline(size, layoutDirection, this)
+                val stroke = Stroke(width = 1.dp.toPx())
+                val insetPx = 1.25.dp.toPx()
+                val innerSize = Size(
+                    width = (size.width - insetPx * 2f).coerceAtLeast(1f),
+                    height = (size.height - insetPx * 2f).coerceAtLeast(1f)
+                )
+                val innerOutline = cardShape.createOutline(innerSize, layoutDirection, this)
+                val innerStroke = Stroke(width = 0.8.dp.toPx())
+                onDrawWithContent {
+                    drawContent()
+                    drawOutline(outline = outline, brush = rimBrush, style = stroke)
+                    if (!colors.isDark) {
+                        translate(left = insetPx, top = insetPx) {
+                            drawOutline(outline = innerOutline, brush = lightInnerRimBrush, style = innerStroke)
+                        }
+                    }
+                }
+            }
+            .padding(start = 16.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(
             modifier = Modifier
-                .weight(1f, fill = false)
+                .weight(1f)
                 .touchMotion(
-                    shape = pillShape,
+                    shape = cardShape,
                     dragAxes = TouchDragAxes.None,
                     claimAxes = TouchDragAxes.None,
                     highlightAlpha = 0f,
@@ -300,39 +349,62 @@ fun IrisFloatingNextPill(
                         haptics.perform(IrisHaptic.Selection)
                         onClick()
                     },
-                )
-                .padding(vertical = 8.dp),
+                ),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .size(7.dp)
-                    .clip(CircleShape)
-                    .background(colors.accent),
-            )
-            IrisText(
-                text = "$prefix $targetLabel",
-                style = IrisTheme.typography.label.copy(fontWeight = FontWeight.SemiBold),
-                color = colors.content,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
-            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(irisBlue),
+                    )
+                    IrisText(
+                        text = prefix.uppercase(),
+                        style = IrisTheme.typography.caption.copy(
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 0.8.sp,
+                        ),
+                        color = irisBlue,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+                IrisText(
+                    text = targetLabel,
+                    style = IrisTheme.typography.body.copy(
+                        fontSize = 15.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                    color = colors.content,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+
             IrisIcon(
                 imageVector = IrisIcons.ChevronRight,
                 contentDescription = "Jump to $targetLabel",
                 tint = colors.accentText,
-                size = 16.dp,
+                size = 18.dp,
             )
         }
 
         Box(
             modifier = Modifier
-                .size(30.dp)
+                .size(32.dp)
                 .clip(CircleShape)
-                .background(colors.content.copy(alpha = if (colors.isDark) 0.10f else 0.06f))
+                .background(colors.content.copy(alpha = if (colors.isDark) 0.08f else 0.05f))
                 .clickable(
                     interactionSource = dismissInteraction,
                     indication = null,
@@ -346,7 +418,7 @@ fun IrisFloatingNextPill(
             IrisIcon(
                 imageVector = IrisIcons.Close,
                 contentDescription = "Dismiss",
-                tint = colors.contentSecondary,
+                tint = colors.contentSecondary.copy(alpha = 0.72f),
                 size = 14.dp,
             )
         }

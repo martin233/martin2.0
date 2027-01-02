@@ -31,6 +31,52 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
+/**
+ * Pure merge helper for transactional set-log upserts.
+ *
+ * When [isCompleted] is `null` (normal typing, stepper adjustments, or focus-loss flushes),
+ * the existing persisted `isCompleted` state (and original `completedAtMillis`) is ALWAYS
+ * preserved so a trailing focus-loss flush can never revert a just-checked set back to `false`.
+ */
+internal object SetLogUpsertPolicy {
+    fun merge(
+        existing: WorkoutSetLogEntity?,
+        mesocycleId: Long,
+        weekNumber: Int,
+        dayOfWeek: Int,
+        exerciseId: Long,
+        setNumber: Int,
+        weightKg: Double?,
+        reps: Int?,
+        rir: Double?,
+        isCompleted: Boolean?,
+        isWarmup: Boolean,
+        nowMillis: Long
+    ): WorkoutSetLogEntity {
+        val resolvedCompleted = isCompleted ?: (existing?.isCompleted ?: false)
+        val resolvedCompletedAt = when {
+            !resolvedCompleted -> null
+            existing?.isCompleted == true && existing.completedAtMillis != null -> existing.completedAtMillis
+            else -> nowMillis
+        }
+        return (existing ?: WorkoutSetLogEntity(
+            mesocycleId = mesocycleId,
+            weekNumber = weekNumber,
+            dayOfWeek = dayOfWeek,
+            exerciseId = exerciseId,
+            setNumber = setNumber,
+            isWarmup = isWarmup
+        )).copy(
+            weightKg = weightKg,
+            reps = reps,
+            rir = rir,
+            isCompleted = resolvedCompleted,
+            completedAtMillis = resolvedCompletedAt,
+            isWarmup = isWarmup
+        )
+    }
+}
+
 data class SetLogBatchUpdate(
     val mesocycleId: Long,
     val weekNumber: Int,
@@ -198,6 +244,10 @@ class FitnessRepository(
         if (exerciseIds.isEmpty()) flowOf(emptyList())
         else workoutSetLogDao.observeHistoryForExercises(exerciseIds)
 
+    fun observeFullHistoryForExercises(exerciseIds: List<Long>): Flow<List<WorkoutSetLogEntity>> =
+        if (exerciseIds.isEmpty()) flowOf(emptyList())
+        else workoutSetLogDao.observeFullHistoryForExercises(exerciseIds)
+
     fun observeCompletedSetsForWeek(
         mesocycleId: Long,
         weekNumber: Int
@@ -287,26 +337,27 @@ class FitnessRepository(
         weightKg: Double?,
         reps: Int?,
         rir: Double?,
-        isCompleted: Boolean,
+        isCompleted: Boolean? = null,
         isWarmup: Boolean = false
     ) = withContext(Dispatchers.IO) {
-        val existing = workoutSetLogDao.findSet(mesocycleId, weekNumber, exerciseId, setNumber)
-        val updated = (existing ?: WorkoutSetLogEntity(
-            mesocycleId = mesocycleId,
-            weekNumber = weekNumber,
-            dayOfWeek = dayOfWeek,
-            exerciseId = exerciseId,
-            setNumber = setNumber,
-            isWarmup = isWarmup
-        )).copy(
-            weightKg = weightKg,
-            reps = reps,
-            rir = rir,
-            isCompleted = isCompleted,
-            completedAtMillis = if (isCompleted) System.currentTimeMillis() else null,
-            isWarmup = isWarmup
-        )
-        workoutSetLogDao.upsert(updated)
+        database.withTransaction {
+            val existing = workoutSetLogDao.findSet(mesocycleId, weekNumber, exerciseId, setNumber)
+            val updated = SetLogUpsertPolicy.merge(
+                existing = existing,
+                mesocycleId = mesocycleId,
+                weekNumber = weekNumber,
+                dayOfWeek = dayOfWeek,
+                exerciseId = exerciseId,
+                setNumber = setNumber,
+                weightKg = weightKg,
+                reps = reps,
+                rir = rir,
+                isCompleted = isCompleted,
+                isWarmup = isWarmup,
+                nowMillis = System.currentTimeMillis()
+            )
+            workoutSetLogDao.upsert(updated)
+        }
         if (!isWarmup) {
             MartinWidgetUpdater.refresh(context)
         }
@@ -852,7 +903,11 @@ class FitnessRepository(
                         tempoOrNote = seed.tempoOrNote,
                         setupCue = seed.setupCue,
                         swapAlternativesPipe = seed.swapAlternatives.joinToString("|"),
-                        isActive = true
+                        isActive = true,
+                        carriageWeightKg = if (
+                            seed.name.contains("Smith", ignoreCase = true) ||
+                            seed.name.contains("Barbell", ignoreCase = true)
+                        ) 20.0 else 0.0
                     )
                 }
             )

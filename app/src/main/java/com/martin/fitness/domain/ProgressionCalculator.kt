@@ -117,16 +117,16 @@ object ProgressionCalculator {
             val requiredCount = expectedWorkingSets.coerceAtLeast(1)
             if (workingSets.size < requiredCount) return null
             val evaluatedSets = workingSets.take(requiredCount)
+            val baseWeight = evaluatedSets.first().weightKg?.takeIf { it.isFinite() && it > 0.0 } ?: return null
 
             val allHitCeiling = evaluatedSets.all { set ->
                 val w = set.weightKg
                 val r = set.reps
                 val rirOk = set.rir == null || set.rir >= minRequiredRir - 1e-6
-                w != null && w > 0.0 && r != null && r >= targetBounds.maxReps && rirOk
+                w != null && w.isFinite() && w >= baseWeight - 1e-6 && r != null && r >= targetBounds.maxReps && rirOk
             }
             if (!allHitCeiling) return null
 
-            val baseWeight = evaluatedSets.first().weightKg ?: return null
             val nextWeight = roundToTwoDecimals(baseWeight + safeStep)
             return ProgressionRecommendation(
                 currentBaseWeightKg = baseWeight,

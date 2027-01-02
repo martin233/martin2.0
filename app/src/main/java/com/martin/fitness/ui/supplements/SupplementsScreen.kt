@@ -143,13 +143,13 @@ fun SupplementsScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             if (largeTitle != null) {
-                item(key = "supp_large_title") {
+                item(key = "supp_large_title", contentType = "large_title") {
                     largeTitle()
                 }
             }
 
             // Yesterday / Today Backfill Switcher
-            item(key = "supp_day_switcher") {
+            item(key = "supp_day_switcher", contentType = "day_switcher") {
                 AdaptiveSegmentedTabs(
                     options = listOf("Yesterday", "Today"),
                     selectedIndex = if (state.selectedDayOffset == -1) 0 else 1,
@@ -160,7 +160,7 @@ fun SupplementsScreen(
             }
 
             // Compact Adherence, 7-Day Streak & Low Stock Card
-            item(key = "supp_adherence_card") {
+            item(key = "supp_adherence_card", contentType = "adherence_card") {
                 val summary = state.dailySummary
                 val emerald = Color(0xFF22C55E)
                 MartinCard(
@@ -305,7 +305,7 @@ fun SupplementsScreen(
 
             // Empty stack fallback (only if user deleted/paused every item)
             if (state.slotGroups.isEmpty()) {
-                item(key = "supp_empty_state") {
+                item(key = "supp_empty_state", contentType = "empty_state") {
                     MartinCard {
                         Column(
                             modifier = Modifier
@@ -332,7 +332,11 @@ fun SupplementsScreen(
             }
 
             // Grouped Time-Slot Stack Cards (only non-empty slots rendered)
-            items(state.slotGroups, key = { "slot_${it.slot.key}" }) { group ->
+            items(
+                items = state.slotGroups,
+                key = { "slot_${it.slot.key}" },
+                contentType = { "slot_card" }
+            ) { group ->
                 SupplementSlotCard(
                     group = group,
                     onToggleItem = { viewModel.toggleSupplementTaken(it) },
@@ -347,7 +351,7 @@ fun SupplementsScreen(
 
             // Collapsible Paused (N) section so disabling the only item in a slot never hides it permanently
             if (state.pausedItems.isNotEmpty()) {
-                item(key = "supp_paused_section") {
+                item(key = "supp_paused_section", contentType = "paused_section") {
                     val chevronRotation by animateFloatAsState(
                         targetValue = if (pausedExpanded) 180f else 0f,
                         label = "pausedChevron"
@@ -470,7 +474,7 @@ fun SupplementsScreen(
         val merged = PaddingValues(
             start = 16.dp,
             end = 16.dp,
-            top = scaffoldPadding.calculateTopPadding() + 8.dp,
+            top = scaffoldPadding.calculateTopPadding(),
             bottom = maxOf(scaffoldPadding.calculateBottomPadding(), navBottomInset) + 40.dp
         )
         listContent(merged) {
@@ -885,7 +889,6 @@ private fun SupplementEditorSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .imePadding()
                 .padding(horizontal = 20.dp)
                 .padding(top = 6.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)

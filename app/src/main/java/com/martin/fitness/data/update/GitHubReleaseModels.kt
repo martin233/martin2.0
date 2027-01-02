@@ -11,6 +11,8 @@ data class GitHubReleaseDto(
     val tagName: String,
     val name: String = "",
     val body: String = "",
+    val draft: Boolean = false,
+    val prerelease: Boolean = false,
     val assets: List<GitHubAssetDto> = emptyList()
 )
 
@@ -66,16 +68,29 @@ object GitHubReleaseParser {
 
     fun parseLatestApkRelease(rawJson: String): AppUpdateRelease? {
         val dto = json.decodeFromString<GitHubReleaseDto>(rawJson)
-        val apkAsset = dto.assets.firstOrNull { it.name.endsWith(".apk", ignoreCase = true) }
-            ?: return null
+        return selectApkRelease(dto)
+    }
+
+    /**
+     * Pure release filter: skips drafts, prereleases, blank tags, and releases lacking
+     * a downloadable `.apk` asset.
+     */
+    fun selectApkRelease(dto: GitHubReleaseDto): AppUpdateRelease? {
+        if (dto.draft || dto.prerelease) return null
+        val cleanTag = dto.tagName.trim()
+        if (cleanTag.isEmpty()) return null
+        val apkAsset = dto.assets.firstOrNull { asset ->
+            asset.name.endsWith(".apk", ignoreCase = true) &&
+                (asset.browserDownloadUrl.isNotBlank() || asset.id > 0L)
+        } ?: return null
         return AppUpdateRelease(
-            tagName = dto.tagName.trim(),
-            title = dto.name.trim().ifBlank { dto.tagName.trim() },
+            tagName = cleanTag,
+            title = dto.name.trim().ifBlank { cleanTag },
             changelog = dto.body.trim(),
             assetId = apkAsset.id,
             assetName = apkAsset.name,
             assetSizeBytes = apkAsset.size,
-            browserDownloadUrl = apkAsset.browserDownloadUrl
+            browserDownloadUrl = apkAsset.browserDownloadUrl.trim()
         )
     }
 }

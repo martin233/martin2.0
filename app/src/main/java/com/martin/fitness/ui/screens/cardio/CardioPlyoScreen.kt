@@ -97,13 +97,13 @@ fun CardioPlyoScreen(
             verticalArrangement = Arrangement.spacedBy(style.sectionSpacing)
         ) {
             if (largeTitle != null) {
-                item(key = "iris_cardio_header") {
+                item(key = "iris_cardio_header", contentType = "large_title") {
                     Box(modifier = Modifier.clickable(onClick = onOpenWeekPicker)) {
                         largeTitle()
                     }
                 }
             } else {
-                item(key = "cardio_week_banner") {
+                item(key = "cardio_week_banner", contentType = "week_banner") {
                     WeekWaveBanner(
                         activeWeek = state.activeWeek,
                         onSelectWeek = viewModel::selectWeek
@@ -111,7 +111,11 @@ fun CardioPlyoScreen(
                 }
             }
 
-            items(state.entries, key = { it.id }) { entry ->
+            items(
+                items = state.entries,
+                key = { it.id },
+                contentType = { it.sessionType.name }
+            ) { entry ->
                 when (entry.sessionType) {
                     CardioSessionType.SPRINTS -> SprintsLogCard(
                         entry = entry,
@@ -130,7 +134,7 @@ fun CardioPlyoScreen(
                 }
             }
 
-            item(key = "cardio_bottom_clearance") {
+            item(key = "cardio_bottom_clearance", contentType = "spacer") {
                 Spacer(Modifier.height(16.dp))
             }
         }
@@ -180,7 +184,7 @@ private fun SprintsLogCard(
                     Text(
                         text = "W2–W5 · Uphill or Spin Bike (full recovery)",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = IrisTheme.colors.contentSecondary,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -320,7 +324,7 @@ private fun PlyoPrimerLogCard(
                     Text(
                         text = "Box Jump or Depth → Box",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = IrisTheme.colors.contentSecondary,
                         maxLines = 1,
                         softWrap = false,
                         overflow = TextOverflow.Ellipsis
@@ -562,7 +566,7 @@ private fun Zone2LogCard(
                     Text(
                         text = "Target: 25–30 min @ 120–135 bpm, strict nasal breathing",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = IrisTheme.colors.contentSecondary
                     )
                 }
             }
@@ -625,7 +629,7 @@ private fun Zone2LogCard(
                 Text(
                     text = "Keeps intensity true aerobic Zone 2 without cortisol creep",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = IrisTheme.colors.contentSecondary
                 )
             }
             AdaptiveSwitch(

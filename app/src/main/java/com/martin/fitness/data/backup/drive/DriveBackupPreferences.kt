@@ -29,7 +29,20 @@ data class DriveBackupSettings(
     val lastCloudBackupStatus: String = ""
 )
 
-class DriveBackupPreferences(private val context: Context) {
+interface DriveBackupMetadataStore {
+    val settingsFlow: Flow<DriveBackupSettings>
+    suspend fun currentSettings(): DriveBackupSettings
+    suspend fun markConnected(accountEmail: String? = null, clearEmailIfNull: Boolean = false)
+    suspend fun updateAccountEmail(accountEmail: String?)
+    suspend fun setAutoBackupOnWifiEnabled(enabled: Boolean)
+    suspend fun recordBackupSuccess(epochMs: Long, status: String)
+    suspend fun syncRemoteBackupMetadata(newestEpochMs: Long?)
+    suspend fun recordReconnectRequired(status: String = DriveBackupPreferences.STATUS_RECONNECT_REQUIRED)
+    suspend fun recordBackupStatus(status: String)
+    suspend fun markDisconnected()
+}
+
+class DriveBackupPreferences(private val context: Context) : DriveBackupMetadataStore {
 
     private object Keys {
         val DRIVE_CONNECTED = booleanPreferencesKey("drive_connected")
@@ -40,7 +53,7 @@ class DriveBackupPreferences(private val context: Context) {
         val LAST_CLOUD_BACKUP_STATUS = stringPreferencesKey("last_cloud_backup_status")
     }
 
-    val settingsFlow: Flow<DriveBackupSettings> = context.driveBackupDataStore.data.map { prefs ->
+    override val settingsFlow: Flow<DriveBackupSettings> = context.driveBackupDataStore.data.map { prefs ->
         DriveBackupSettings(
             driveConnected = prefs[Keys.DRIVE_CONNECTED] ?: false,
             driveAccountEmail = prefs[Keys.DRIVE_ACCOUNT_EMAIL].orEmpty(),
@@ -51,9 +64,9 @@ class DriveBackupPreferences(private val context: Context) {
         )
     }
 
-    suspend fun currentSettings(): DriveBackupSettings = settingsFlow.first()
+    override suspend fun currentSettings(): DriveBackupSettings = settingsFlow.first()
 
-    suspend fun markConnected(accountEmail: String? = null, clearEmailIfNull: Boolean = false) {
+    override suspend fun markConnected(accountEmail: String?, clearEmailIfNull: Boolean) {
         context.driveBackupDataStore.edit { prefs ->
             prefs[Keys.DRIVE_CONNECTED] = true
             prefs[Keys.NEEDS_RECONNECT] = false
@@ -69,7 +82,7 @@ class DriveBackupPreferences(private val context: Context) {
         }
     }
 
-    suspend fun updateAccountEmail(accountEmail: String?) {
+    override suspend fun updateAccountEmail(accountEmail: String?) {
         val cleaned = accountEmail?.trim().orEmpty()
         if (cleaned.isEmpty()) return
         context.driveBackupDataStore.edit { prefs ->
@@ -77,13 +90,13 @@ class DriveBackupPreferences(private val context: Context) {
         }
     }
 
-    suspend fun setAutoBackupOnWifiEnabled(enabled: Boolean) {
+    override suspend fun setAutoBackupOnWifiEnabled(enabled: Boolean) {
         context.driveBackupDataStore.edit { prefs ->
             prefs[Keys.AUTO_BACKUP_WIFI] = enabled
         }
     }
 
-    suspend fun recordBackupSuccess(epochMs: Long, status: String) {
+    override suspend fun recordBackupSuccess(epochMs: Long, status: String) {
         context.driveBackupDataStore.edit { prefs ->
             prefs[Keys.DRIVE_CONNECTED] = true
             prefs[Keys.NEEDS_RECONNECT] = false
@@ -92,20 +105,30 @@ class DriveBackupPreferences(private val context: Context) {
         }
     }
 
-    suspend fun recordReconnectRequired(status: String = STATUS_RECONNECT_REQUIRED) {
+    override suspend fun syncRemoteBackupMetadata(newestEpochMs: Long?) {
+        context.driveBackupDataStore.edit { prefs ->
+            prefs[Keys.NEEDS_RECONNECT] = false
+            prefs[Keys.LAST_CLOUD_BACKUP_EPOCH_MS] = newestEpochMs?.takeIf { it > 0L } ?: 0L
+            if (prefs[Keys.LAST_CLOUD_BACKUP_STATUS] == STATUS_RECONNECT_REQUIRED) {
+                prefs[Keys.LAST_CLOUD_BACKUP_STATUS] = ""
+            }
+        }
+    }
+
+    override suspend fun recordReconnectRequired(status: String) {
         context.driveBackupDataStore.edit { prefs ->
             prefs[Keys.NEEDS_RECONNECT] = true
             prefs[Keys.LAST_CLOUD_BACKUP_STATUS] = status
         }
     }
 
-    suspend fun recordBackupStatus(status: String) {
+    override suspend fun recordBackupStatus(status: String) {
         context.driveBackupDataStore.edit { prefs ->
             prefs[Keys.LAST_CLOUD_BACKUP_STATUS] = status
         }
     }
 
-    suspend fun markDisconnected() {
+    override suspend fun markDisconnected() {
         context.driveBackupDataStore.edit { prefs ->
             prefs[Keys.DRIVE_CONNECTED] = false
             prefs[Keys.DRIVE_ACCOUNT_EMAIL] = ""

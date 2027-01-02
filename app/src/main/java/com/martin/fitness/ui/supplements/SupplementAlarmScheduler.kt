@@ -21,6 +21,7 @@ import com.martin.fitness.domain.SupplementSlot
 import com.martin.fitness.domain.WorkoutNotificationActionPolicy
 import com.martin.fitness.domain.WorkoutSessionPhase
 import com.martin.fitness.ui.notifications.LiveNotificationPermissionHelper
+import com.martin.fitness.ui.notifications.NotificationPreferences
 import com.martin.fitness.ui.notifications.UnfinishedWorkoutReminderScheduler
 import kotlinx.coroutines.flow.first
 import java.time.LocalDate
@@ -30,7 +31,8 @@ import java.time.ZonedDateTime
 class SupplementAlarmScheduler(
     private val context: Context,
     private val preferences: SupplementReminderPreferences,
-    private val repository: FitnessRepository
+    private val repository: FitnessRepository,
+    private val notificationPreferences: NotificationPreferences? = null
 ) {
 
     suspend fun rescheduleAllSlots() {
@@ -127,7 +129,7 @@ class SupplementAlarmScheduler(
     }
 
     @SuppressLint("MissingPermission")
-    fun postSlotReminderNotification(
+    suspend fun postSlotReminderNotification(
         slot: SupplementSlot,
         untakenItems: List<SupplementItemEntity>,
         dateIso: String,
@@ -136,6 +138,10 @@ class SupplementAlarmScheduler(
     ) {
         if (untakenItems.isEmpty()) return
         if (!LiveNotificationPermissionHelper.canPostNotifications(context)) return
+
+        val showLockscreenDetails = runCatching {
+            notificationPreferences?.notificationSettingsFlow?.first()?.showLockscreenDetails
+        }.getOrNull() ?: true
 
         ensureSupplementChannel(context)
 
@@ -171,6 +177,12 @@ class SupplementAlarmScheduler(
             if (item.dosage.isNotBlank()) "${item.name} ${item.dosage}" else item.name
         }
 
+        val visibility = if (showLockscreenDetails) {
+            NotificationCompat.VISIBILITY_PUBLIC
+        } else {
+            NotificationCompat.VISIBILITY_PRIVATE
+        }
+
         val builder = NotificationCompat.Builder(context, SUPPLEMENT_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_pill)
             .setContentTitle(title)
@@ -178,9 +190,26 @@ class SupplementAlarmScheduler(
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setPriority(if (isFollowUp) NotificationCompat.PRIORITY_DEFAULT else NotificationCompat.PRIORITY_HIGH)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setVisibility(visibility)
             .setAutoCancel(true)
             .setContentIntent(openPendingIntent)
+
+        if (!showLockscreenDetails) {
+            val publicVersion = NotificationCompat.Builder(context, SUPPLEMENT_CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_pill)
+                .setContentTitle("Supplement Reminder")
+                .setContentText("Time for your scheduled stack")
+                .setCategory(NotificationCompat.CATEGORY_REMINDER)
+                .setPriority(if (isFollowUp) NotificationCompat.PRIORITY_DEFAULT else NotificationCompat.PRIORITY_HIGH)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .setAutoCancel(true)
+                .setContentIntent(openPendingIntent)
+                .apply {
+                    if (isFollowUp) setSilent(true)
+                }
+                .build()
+            builder.setPublicVersion(publicVersion)
+        }
 
         resolvedActions.forEach { actionType ->
             when (actionType) {

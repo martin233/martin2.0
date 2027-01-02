@@ -7,7 +7,12 @@ import com.martin.fitness.data.local.MartinDatabase
 import com.martin.fitness.domain.CsvExporter
 import com.martin.fitness.domain.CsvSetExportRow
 import com.martin.fitness.domain.DefaultProgramSeed
+import com.martin.fitness.domain.SupplementSlot
+import com.martin.fitness.ui.notifications.UnfinishedWorkoutReminderScheduler
+import com.martin.fitness.ui.screens.today.WarmupChecklistPreferences
+import com.martin.fitness.ui.supplements.SupplementAlarmScheduler
 import com.martin.fitness.ui.theme.ThemePreferences
+import com.martin.fitness.ui.timer.RestTimerController
 import com.martin.fitness.widget.MartinWidgetUpdater
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -15,6 +20,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -29,7 +36,11 @@ data class ExportedBackupJson(
 class BackupManager(
     private val context: Context,
     private val database: MartinDatabase,
-    private val themePreferences: ThemePreferences
+    private val themePreferences: ThemePreferences,
+    private val restTimerController: RestTimerController? = null,
+    private val reminderScheduler: UnfinishedWorkoutReminderScheduler? = null,
+    private val supplementAlarmScheduler: SupplementAlarmScheduler? = null,
+    private val warmupChecklistPreferences: WarmupChecklistPreferences? = null
 ) {
 
     suspend fun exportToJsonString(prettyPrint: Boolean = true): Result<ExportedBackupJson> =
@@ -118,16 +129,47 @@ class BackupManager(
                 }
             }
 
-            // applySettings() already triggers MartinWidgetUpdater.refresh(context)
             themePreferences.applySettings(snapshot.themeSettings)
+            runPostRestoreRuntimeCleanup()
             "Restored ${snapshot.workoutSetLogs.size} sets & ${snapshot.exercisePlans.size} exercises."
+        }
+    }
+
+    /**
+     * Shared post-restore / mesocycle-reset cleanup hook:
+     * - Dismisses any active rest countdown, Doze alarm, persisted rest snapshot, and Live Pill
+     * - Cancels & resyncs unfinished workout inactivity reminders and supplement slot alarms
+     * - Clears stale warm-up drill check-offs
+     * - Immediately refreshes all Glance home-screen widgets
+     */
+    suspend fun runPostRestoreRuntimeCleanup() {
+        withContext(Dispatchers.Main.immediate) {
+            restTimerController?.resetForRestoreOrMesocycleChange()
+        }
+        withContext(Dispatchers.IO) {
+            runCatching {
+                reminderScheduler?.cancelReminder(clearActivity = true)
+                reminderScheduler?.rescheduleIfWorkoutActive()
+            }
+            runCatching {
+                supplementAlarmScheduler?.let { scheduler ->
+                    SupplementSlot.entries.forEach { slot ->
+                        scheduler.cancelSlotNotificationAndFollowUp(slot)
+                    }
+                    scheduler.rescheduleAllSlots()
+                }
+            }
+            runCatching {
+                warmupChecklistPreferences?.clearAll()
+            }
+            MartinWidgetUpdater.refreshImmediate(context)
         }
     }
 
     suspend fun importFromUri(uri: Uri): Result<String> = withContext(Dispatchers.IO) {
         runCatching {
             context.contentResolver.openInputStream(uri)?.use { stream ->
-                stream.bufferedReader(Charsets.UTF_8).readText()
+                readStreamWithLimit(stream, MAX_BACKUP_SIZE_BYTES)
             } ?: error("Unable to read selected backup file")
         }.fold(
             onSuccess = { raw -> importFromJsonString(raw) },
@@ -196,6 +238,7 @@ class BackupManager(
 
     companion object {
         const val CURRENT_SCHEMA_VERSION = 5
+        const val MAX_BACKUP_SIZE_BYTES = 10 * 1024 * 1024 // 10 MB safety cap
 
         private val prettyBackupJson = Json {
             prettyPrint = true
@@ -209,9 +252,25 @@ class BackupManager(
             encodeDefaults = true
         }
 
+        internal fun readStreamWithLimit(input: InputStream, maxBytes: Int = MAX_BACKUP_SIZE_BYTES): String {
+            val out = ByteArrayOutputStream()
+            val buffer = ByteArray(16 * 1024)
+            var total = 0
+            while (true) {
+                val read = input.read(buffer)
+                if (read == -1) break
+                total += read
+                require(total <= maxBytes) {
+                    "Backup file exceeds the ${maxBytes / (1024 * 1024)} MB safety limit."
+                }
+                out.write(buffer, 0, read)
+            }
+            return out.toString(Charsets.UTF_8.name())
+        }
+
         /**
-         * Pure validation helper ensuring malformed, unsupported-future-version, or incomplete JSON
-         * payloads are rejected cleanly in memory before any database write or clear occurs.
+         * Pure validation helper ensuring malformed, unsupported-future-version, multi-active-mesocycle,
+         * or incomplete JSON payloads are rejected cleanly in memory before any database write or clear occurs.
          */
         fun validateBackupJson(rawJson: String): Result<MartinBackupSnapshot> = runCatching {
             require(rawJson.isNotBlank()) { "Backup file is empty." }
@@ -222,8 +281,13 @@ class BackupManager(
             require(snapshot.mesocycles.isNotEmpty() && snapshot.exercisePlans.isNotEmpty()) {
                 "Backup file is missing mesocycle or program plan data."
             }
-            require(snapshot.mesocycles.any { it.isActive }) {
-                "Backup file has no active mesocycle."
+            val activeCount = snapshot.mesocycles.count { it.isActive }
+            require(activeCount == 1) {
+                if (activeCount == 0) {
+                    "Backup file has no active mesocycle."
+                } else {
+                    "Backup file contains multiple active mesocycles ($activeCount)."
+                }
             }
             snapshot
         }

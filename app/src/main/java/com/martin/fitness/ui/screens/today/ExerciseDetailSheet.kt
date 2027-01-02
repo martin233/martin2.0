@@ -76,6 +76,8 @@ import dev.irisui.core.IrisTheme
 import dev.irisui.effects.IrisHaptic
 import kotlinx.coroutines.delay
 
+private val SENTENCE_SPLIT_REGEX = Regex("(?<=\\.)\\s+")
+
 /**
  * Data payload for the Exercise Detail ("How-To") sheet.
  * Works seamlessly for both RepDB catalog items and custom / planned lifts.
@@ -121,7 +123,7 @@ fun ExerciseDetailSheet(
         val secondaryMuscles = catalog?.secondaryMuscles.orEmpty()
         val instructions = catalog?.instructions?.takeIf { it.isNotEmpty() }
             ?: data.fallbackSetupCue
-                .split(Regex("(?<=\\.)\\s+"))
+                .split(SENTENCE_SPLIT_REGEX)
                 .map { it.trim() }
                 .filter { it.isNotEmpty() }
         val showPinnedSwapCta = data.canSwapDirectly && onSwapToThis != null
@@ -417,7 +419,7 @@ private fun AnimatedPosePreviewCard(
 
     val containerShape = RoundedCornerShape(20.dp)
     val imageShape = RoundedCornerShape(16.dp)
-    val containerBg = if (isDark) Color(0xFF141518) else Color(0xFFF3F4F6)
+    val containerBg = if (isDark) colors.surface else Color(0xFFF3F4F6)
 
     Box(
         modifier = Modifier

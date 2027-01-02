@@ -69,3 +69,10 @@
 -keep class * implements androidx.glance.appwidget.action.ActionCallback {
     public <init>();
 }
+
+# ------------------------------------------------------------------------------
+# WorkManager CoroutineWorkers (reflection-instantiated)
+# ------------------------------------------------------------------------------
+-keep class * extends androidx.work.CoroutineWorker {
+    public <init>(android.content.Context, androidx.work.WorkerParameters);
+}

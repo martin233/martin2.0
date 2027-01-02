@@ -99,6 +99,71 @@ class IrisColors(
         anchorHighlight = anchorHighlight,
         destructiveContainer = destructiveContainer,
     )
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is IrisColors) return false
+        return isDark == other.isDark &&
+            background == other.background &&
+            surface == other.surface &&
+            surfaceElevated == other.surfaceElevated &&
+            surfaceVariant == other.surfaceVariant &&
+            field == other.field &&
+            glass == other.glass &&
+            sheet == other.sheet &&
+            dialog == other.dialog &&
+            content == other.content &&
+            contentSecondary == other.contentSecondary &&
+            contentTertiary == other.contentTertiary &&
+            divider == other.divider &&
+            accent == other.accent &&
+            onAccent == other.onAccent &&
+            destructive == other.destructive &&
+            switchTrackOff == other.switchTrackOff &&
+            pressOverlay == other.pressOverlay &&
+            scrim == other.scrim &&
+            rimHighlight == other.rimHighlight &&
+            rimShade == other.rimShade &&
+            accentText == other.accentText &&
+            contentVariant == other.contentVariant &&
+            contentSecondaryVariant == other.contentSecondaryVariant &&
+            contentQuaternary == other.contentQuaternary &&
+            trackEmpty == other.trackEmpty &&
+            anchorHighlight == other.anchorHighlight &&
+            destructiveContainer == other.destructiveContainer
+    }
+
+    override fun hashCode(): Int {
+        var result = isDark.hashCode()
+        result = 31 * result + background.hashCode()
+        result = 31 * result + surface.hashCode()
+        result = 31 * result + surfaceElevated.hashCode()
+        result = 31 * result + surfaceVariant.hashCode()
+        result = 31 * result + field.hashCode()
+        result = 31 * result + glass.hashCode()
+        result = 31 * result + sheet.hashCode()
+        result = 31 * result + dialog.hashCode()
+        result = 31 * result + content.hashCode()
+        result = 31 * result + contentSecondary.hashCode()
+        result = 31 * result + contentTertiary.hashCode()
+        result = 31 * result + divider.hashCode()
+        result = 31 * result + accent.hashCode()
+        result = 31 * result + onAccent.hashCode()
+        result = 31 * result + destructive.hashCode()
+        result = 31 * result + switchTrackOff.hashCode()
+        result = 31 * result + pressOverlay.hashCode()
+        result = 31 * result + scrim.hashCode()
+        result = 31 * result + rimHighlight.hashCode()
+        result = 31 * result + rimShade.hashCode()
+        result = 31 * result + accentText.hashCode()
+        result = 31 * result + contentVariant.hashCode()
+        result = 31 * result + contentSecondaryVariant.hashCode()
+        result = 31 * result + contentQuaternary.hashCode()
+        result = 31 * result + trackEmpty.hashCode()
+        result = 31 * result + anchorHighlight.hashCode()
+        result = 31 * result + destructiveContainer.hashCode()
+        return result
+    }
 }
 
 /** ColorOS blue (dark variant). Settings uses a slightly different blue (#428AF7). */

@@ -7,7 +7,8 @@ import com.martin.fitness.ui.notifications.LiveNotificationContentCalculator
 import com.martin.fitness.ui.notifications.LiveNotificationIcon
 import com.martin.fitness.ui.notifications.LivePillMode
 import com.martin.fitness.ui.notifications.NotificationSettings
-import com.martin.fitness.ui.notifications.RestTimerColorPhase
+import com.martin.fitness.ui.notifications.RestTimerPhase
+import com.martin.fitness.ui.notifications.RestTimerPhaseCalculator
 import com.martin.fitness.ui.notifications.TestLivePillState
 import com.martin.fitness.ui.timer.RestTimerState
 import org.junit.Assert.assertEquals
@@ -54,6 +55,7 @@ class LiveNotificationContentCalculatorTest {
         spec!!
         assertEquals(LivePillMode.RESTING, spec.mode)
         assertEquals(LiveNotificationIcon.REST_STOPWATCH, spec.icon)
+        assertEquals(RestTimerPhase.RECOVERING, spec.restPhase)
         // > 30s remaining -> Iris Blue (#1A8CFF)
         assertEquals(LiveNotificationContentCalculator.COLOR_REST_BLUE, spec.accentColorArgb)
         // Clean title without "Rest · " prefix
@@ -94,149 +96,215 @@ class LiveNotificationContentCalculatorTest {
     }
 
     @Test
-    fun restPhaseColors_transitionBlueAmberEmeraldAndPausedSlate() {
+    fun restPhaseColors_standardAndShortRests_exactBoundarySecondsAndPausedSlate() {
         // Verify exact hex values
-        assertEquals(0xFF1A8CFF.toInt(), LiveNotificationContentCalculator.COLOR_REST_BLUE)
-        assertEquals(0xFFFF9F0A.toInt(), LiveNotificationContentCalculator.COLOR_REST_AMBER)
-        assertEquals(0xFF30D158.toInt(), LiveNotificationContentCalculator.COLOR_REST_EMERALD)
+        assertEquals(0xFF1A8CFF.toInt(), RestTimerPhase.RECOVERING.colorArgb)
+        assertEquals(0xFFFF9F0A.toInt(), RestTimerPhase.GET_SET.colorArgb)
+        assertEquals(0xFF30D158.toInt(), RestTimerPhase.GO_TIME.colorArgb)
+        assertEquals(0xFF8E8E93.toInt(), RestTimerPhase.PAUSED.colorArgb)
 
-        // Standard 120s gym rest (> 30s Blue, <= 30s & > 10s Amber, <= 10s Emerald):
-        assertEquals(
-            RestTimerColorPhase.BLUE,
-            LiveNotificationContentCalculator.resolveRestTimerPhase(31_000L, 120_000L, isPaused = false)
-        )
-        assertEquals(
-            LiveNotificationContentCalculator.COLOR_REST_BLUE,
-            LiveNotificationContentCalculator.resolveRestPhaseColor(70_000L, 120_000L, isPaused = false)
-        )
-        assertEquals(
-            LiveNotificationContentCalculator.COLOR_REST_AMBER,
-            LiveNotificationContentCalculator.resolveRestPhaseColor(30_000L, 120_000L, isPaused = false)
-        )
-        assertEquals(
-            LiveNotificationContentCalculator.COLOR_REST_AMBER,
-            LiveNotificationContentCalculator.resolveRestPhaseColor(10_001L, 120_000L, isPaused = false)
-        )
-        assertEquals(
-            LiveNotificationContentCalculator.COLOR_REST_EMERALD,
-            LiveNotificationContentCalculator.resolveRestPhaseColor(10_000L, 120_000L, isPaused = false)
-        )
-        assertEquals(
-            LiveNotificationContentCalculator.COLOR_REST_EMERALD,
-            LiveNotificationContentCalculator.resolveRestPhaseColor(1_000L, 120_000L, isPaused = false)
-        )
-        // Paused -> Muted Slate
-        assertEquals(
-            LiveNotificationContentCalculator.COLOR_REST_PAUSED_SLATE,
-            LiveNotificationContentCalculator.resolveRestPhaseColor(70_000L, 120_000L, isPaused = true)
-        )
+        // Standard 180s rest (> 60s): > 30s Recovering, 11..30s Get Set, <= 10s Go Time
+        assertEquals(RestTimerPhase.RECOVERING, RestTimerPhaseCalculator.resolvePhase(31_000L, 180_000L, isPaused = false))
+        assertEquals(RestTimerPhase.GET_SET, RestTimerPhaseCalculator.resolvePhase(30_000L, 180_000L, isPaused = false))
+        assertEquals(RestTimerPhase.GET_SET, RestTimerPhaseCalculator.resolvePhase(11_000L, 180_000L, isPaused = false))
+        assertEquals(RestTimerPhase.GO_TIME, RestTimerPhaseCalculator.resolvePhase(10_000L, 180_000L, isPaused = false))
+        assertEquals(RestTimerPhase.GO_TIME, RestTimerPhaseCalculator.resolvePhase(0L, 180_000L, isPaused = false))
 
-        // Short 45s rest (> 50% = 22.5s Blue, <= 22.5s & > 10s Amber, <= 10s Emerald):
-        assertEquals(
-            LiveNotificationContentCalculator.COLOR_REST_BLUE,
-            LiveNotificationContentCalculator.resolveRestPhaseColor(23_000L, 45_000L, isPaused = false)
-        )
-        assertEquals(
-            LiveNotificationContentCalculator.COLOR_REST_AMBER,
-            LiveNotificationContentCalculator.resolveRestPhaseColor(22_500L, 45_000L, isPaused = false)
-        )
-        assertEquals(
-            LiveNotificationContentCalculator.COLOR_REST_EMERALD,
-            LiveNotificationContentCalculator.resolveRestPhaseColor(10_000L, 45_000L, isPaused = false)
-        )
+        // Standard 90s rest: exact boundary checks 31/30, 11/10, 0
+        assertEquals(RestTimerPhase.RECOVERING, RestTimerPhaseCalculator.resolvePhase(31_000L, 90_000L, isPaused = false))
+        assertEquals(RestTimerPhase.GET_SET, RestTimerPhaseCalculator.resolvePhase(30_000L, 90_000L, isPaused = false))
+        assertEquals(RestTimerPhase.GET_SET, RestTimerPhaseCalculator.resolvePhase(11_000L, 90_000L, isPaused = false))
+        assertEquals(RestTimerPhase.GO_TIME, RestTimerPhaseCalculator.resolvePhase(10_000L, 90_000L, isPaused = false))
+        assertEquals(RestTimerPhase.GO_TIME, RestTimerPhaseCalculator.resolvePhase(0L, 90_000L, isPaused = false))
+        assertEquals(RestTimerPhase.PAUSED, RestTimerPhaseCalculator.resolvePhase(70_000L, 90_000L, isPaused = true))
 
-        // Short 30s rest (> 50% = 15s Blue, 15s..10.001s Amber, <= 10s Emerald):
-        assertEquals(
-            LiveNotificationContentCalculator.COLOR_REST_BLUE,
-            LiveNotificationContentCalculator.resolveRestPhaseColor(16_000L, 30_000L, isPaused = false)
-        )
-        assertEquals(
-            LiveNotificationContentCalculator.COLOR_REST_AMBER,
-            LiveNotificationContentCalculator.resolveRestPhaseColor(12_000L, 30_000L, isPaused = false)
-        )
-        assertEquals(
-            LiveNotificationContentCalculator.COLOR_REST_EMERALD,
-            LiveNotificationContentCalculator.resolveRestPhaseColor(10_000L, 30_000L, isPaused = false)
-        )
+        // Short 45s rest (<= 60s): > 50% (22.5s) Blue, > 20% (9s)..50% Amber, <= 20% (9s) Emerald
+        assertEquals(RestTimerPhase.RECOVERING, RestTimerPhaseCalculator.resolvePhase(23_000L, 45_000L, isPaused = false))
+        assertEquals(RestTimerPhase.GET_SET, RestTimerPhaseCalculator.resolvePhase(22_500L, 45_000L, isPaused = false))
+        assertEquals(RestTimerPhase.GET_SET, RestTimerPhaseCalculator.resolvePhase(9_001L, 45_000L, isPaused = false))
+        assertEquals(RestTimerPhase.GO_TIME, RestTimerPhaseCalculator.resolvePhase(9_000L, 45_000L, isPaused = false))
+        assertEquals(RestTimerPhase.GO_TIME, RestTimerPhaseCalculator.resolvePhase(0L, 45_000L, isPaused = false))
 
-        // 15s Test Live Pill (> 7.5s Blue, 7.5s..5.001s Amber, <= 5s Emerald):
-        assertEquals(
-            LiveNotificationContentCalculator.COLOR_REST_BLUE,
-            LiveNotificationContentCalculator.resolveRestPhaseColor(8_000L, 15_000L, isPaused = false)
-        )
-        assertEquals(
-            LiveNotificationContentCalculator.COLOR_REST_AMBER,
-            LiveNotificationContentCalculator.resolveRestPhaseColor(7_000L, 15_000L, isPaused = false)
-        )
-        assertEquals(
-            LiveNotificationContentCalculator.COLOR_REST_AMBER,
-            LiveNotificationContentCalculator.resolveRestPhaseColor(5_500L, 15_000L, isPaused = false)
-        )
-        assertEquals(
-            LiveNotificationContentCalculator.COLOR_REST_EMERALD,
-            LiveNotificationContentCalculator.resolveRestPhaseColor(5_000L, 15_000L, isPaused = false)
-        )
+        // Short 15s Settings test pill (<= 60s): > 50% (7.5s) Blue, > 20% (3s)..50% Amber, <= 20% (3s) Emerald
+        assertEquals(RestTimerPhase.RECOVERING, RestTimerPhaseCalculator.resolvePhase(8_000L, 15_000L, isPaused = false))
+        assertEquals(RestTimerPhase.GET_SET, RestTimerPhaseCalculator.resolvePhase(7_500L, 15_000L, isPaused = false))
+        assertEquals(RestTimerPhase.GET_SET, RestTimerPhaseCalculator.resolvePhase(3_001L, 15_000L, isPaused = false))
+        assertEquals(RestTimerPhase.GO_TIME, RestTimerPhaseCalculator.resolvePhase(3_000L, 15_000L, isPaused = false))
+        assertEquals(RestTimerPhase.GO_TIME, RestTimerPhaseCalculator.resolvePhase(0L, 15_000L, isPaused = false))
     }
 
     @Test
     fun phaseBoundaryRepushSchedule_computesExactDelays_andReschedulesCleanlyOnAdjustments() {
-        // Fresh 90s rest: exact repushes at 60s (30s left -> Amber) and 80s (10s left -> Emerald)
+        // Fresh 90s rest: exact repushes at 60s (30s left -> Get Set) and 80s (10s left -> Go Time)
         assertEquals(
             60_000L,
-            LiveNotificationContentCalculator.nextRestPhaseTransitionDelayMs(90_000L, 90_000L, isPaused = false)
+            RestTimerPhaseCalculator.nextTransitionDelayMs(90_000L, 90_000L, isPaused = false)
         )
         assertEquals(
             listOf(60_000L, 80_000L),
-            LiveNotificationContentCalculator.computePhaseRepushScheduleMs(90_000L, 90_000L, isPaused = false)
+            RestTimerPhaseCalculator.computeRepushScheduleMs(90_000L, 90_000L, isPaused = false)
         )
 
-        // User taps -15s when 40s remain -> 25s remain (immediately Amber), only 10s boundary left in 15s
+        // Fresh 180s rest: exact repushes at 150s (30s left) and 170s (10s left)
         assertEquals(
-            RestTimerColorPhase.AMBER,
-            LiveNotificationContentCalculator.resolveRestTimerPhase(25_000L, 90_000L, isPaused = false)
+            listOf(150_000L, 170_000L),
+            RestTimerPhaseCalculator.computeRepushScheduleMs(180_000L, 180_000L, isPaused = false)
+        )
+
+        // User taps -15s when 40s remain -> 25s remain (immediately Get Set), only 10s boundary left in 15s
+        assertEquals(
+            RestTimerPhase.GET_SET,
+            RestTimerPhaseCalculator.resolvePhase(25_000L, 90_000L, isPaused = false)
         )
         assertEquals(
             15_000L,
-            LiveNotificationContentCalculator.nextRestPhaseTransitionDelayMs(25_000L, 90_000L, isPaused = false)
+            RestTimerPhaseCalculator.nextTransitionDelayMs(25_000L, 90_000L, isPaused = false)
         )
         assertEquals(
             listOf(15_000L),
-            LiveNotificationContentCalculator.computePhaseRepushScheduleMs(25_000L, 90_000L, isPaused = false)
+            RestTimerPhaseCalculator.computeRepushScheduleMs(25_000L, 90_000L, isPaused = false)
         )
 
-        // User taps +15s when 20s remain -> 35s remain (back in Blue), reschedules 5s -> Amber & 25s -> Emerald
+        // User taps +15s when 20s remain -> 35s remain (back in Recovering), reschedules 5s & 25s
         assertEquals(
-            RestTimerColorPhase.BLUE,
-            LiveNotificationContentCalculator.resolveRestTimerPhase(35_000L, 90_000L, isPaused = false)
+            RestTimerPhase.RECOVERING,
+            RestTimerPhaseCalculator.resolvePhase(35_000L, 90_000L, isPaused = false)
         )
         assertEquals(
             5_000L,
-            LiveNotificationContentCalculator.nextRestPhaseTransitionDelayMs(35_000L, 90_000L, isPaused = false)
+            RestTimerPhaseCalculator.nextTransitionDelayMs(35_000L, 90_000L, isPaused = false)
         )
         assertEquals(
             listOf(5_000L, 25_000L),
-            LiveNotificationContentCalculator.computePhaseRepushScheduleMs(35_000L, 90_000L, isPaused = false)
+            RestTimerPhaseCalculator.computeRepushScheduleMs(35_000L, 90_000L, isPaused = false)
         )
 
-        // Short 45s rest +15s at 40s remaining -> expandedTotal = 55s, Amber at 27.5s, Emerald at 10s
+        // Short 45s rest +15s at 40s remaining -> expandedTotal = 55s (still <= 60s short rest):
+        // 50% = 27.5s, 20% = 11s -> delays 27_500ms & 44_000ms
         assertEquals(
-            listOf(27_500L, 45_000L),
-            LiveNotificationContentCalculator.computePhaseRepushScheduleMs(55_000L, 55_000L, isPaused = false)
+            listOf(27_500L, 44_000L),
+            RestTimerPhaseCalculator.computeRepushScheduleMs(55_000L, 55_000L, isPaused = false)
         )
 
-        // Already in final Emerald phase (<= 10s), paused, or 0ms -> no further repushes scheduled
-        assertNull(
-            LiveNotificationContentCalculator.nextRestPhaseTransitionDelayMs(10_000L, 90_000L, isPaused = false)
+        // 15s Settings test pill: 50% = 7.5s (delay 7_500ms), 20% = 3s (delay 12_000ms)
+        assertEquals(
+            listOf(7_500L, 12_000L),
+            RestTimerPhaseCalculator.computeRepushScheduleMs(15_000L, 15_000L, isPaused = false)
+        )
+
+        // Already in final Go Time phase, paused, or 0ms -> no further repushes scheduled
+        assertNull(RestTimerPhaseCalculator.nextTransitionDelayMs(10_000L, 90_000L, isPaused = false))
+        assertEquals(emptyList<Long>(), RestTimerPhaseCalculator.computeRepushScheduleMs(8_000L, 90_000L, isPaused = false))
+        assertNull(RestTimerPhaseCalculator.nextTransitionDelayMs(50_000L, 90_000L, isPaused = true))
+        assertNull(RestTimerPhaseCalculator.nextTransitionDelayMs(0L, 90_000L, isPaused = false))
+    }
+
+    @Test
+    fun restProgressBarTickCadence_distinguishesShortVsStandard_snapsOnPhaseBoundaries_andStopsWhenPaused() {
+        // Short rests (<= 60s, incl. 15s Settings test pill) tick every 1s
+        assertEquals(1_000L, RestTimerPhaseCalculator.progressBarTickIntervalMs(15_000L, isPaused = false))
+        assertEquals(1_000L, RestTimerPhaseCalculator.progressBarTickIntervalMs(45_000L, isPaused = false))
+        assertEquals(1_000L, RestTimerPhaseCalculator.progressBarTickIntervalMs(60_000L, isPaused = false))
+
+        // Standard rests (> 60s) tick every 2s
+        assertEquals(2_000L, RestTimerPhaseCalculator.progressBarTickIntervalMs(90_000L, isPaused = false))
+        assertEquals(2_000L, RestTimerPhaseCalculator.progressBarTickIntervalMs(180_000L, isPaused = false))
+
+        // Paused or zero duration -> null (zero polling)
+        assertNull(RestTimerPhaseCalculator.progressBarTickIntervalMs(90_000L, isPaused = true))
+        assertNull(RestTimerPhaseCalculator.progressBarTickIntervalMs(0L, isPaused = false))
+
+        // Standard 90s rest: 2s tick far from boundaries, snaps immediately to 30s & 10s boundaries
+        assertEquals(2_000L, RestTimerPhaseCalculator.nextProgressBarRepushDelayMs(50_000L, 90_000L, isPaused = false))
+        assertEquals(500L, RestTimerPhaseCalculator.nextProgressBarRepushDelayMs(30_500L, 90_000L, isPaused = false))
+        assertEquals(1_200L, RestTimerPhaseCalculator.nextProgressBarRepushDelayMs(11_200L, 90_000L, isPaused = false))
+        assertEquals(2_000L, RestTimerPhaseCalculator.nextProgressBarRepushDelayMs(8_000L, 90_000L, isPaused = false))
+        assertEquals(600L, RestTimerPhaseCalculator.nextProgressBarRepushDelayMs(600L, 90_000L, isPaused = false))
+
+        // Short 15s test pill: 1s tick, snaps cleanly to 7.5s (50%) and 3s (20%)
+        assertEquals(1_000L, RestTimerPhaseCalculator.nextProgressBarRepushDelayMs(12_000L, 15_000L, isPaused = false))
+        assertEquals(500L, RestTimerPhaseCalculator.nextProgressBarRepushDelayMs(8_000L, 15_000L, isPaused = false))
+
+        // After +15s extends a 55s short rest to 70s -> automatically switches to 2s standard cadence
+        assertEquals(2_000L, RestTimerPhaseCalculator.progressBarTickIntervalMs(70_000L, isPaused = false))
+
+        // Paused or expired -> null
+        assertNull(RestTimerPhaseCalculator.nextProgressBarRepushDelayMs(40_000L, 90_000L, isPaused = true))
+        assertNull(RestTimerPhaseCalculator.nextProgressBarRepushDelayMs(0L, 90_000L, isPaused = false))
+    }
+
+    @Test
+    fun activeWorkoutSubtitle_stripsEquipmentParens_truncatesLongNames_andFallsBackCleanly() {
+        // Strips trailing parenthetical equipment tags so "Lying Leg Curl · 5/20 sets" fits cleanly on 1 line
+        assertEquals(
+            "Lying Leg Curl · 5/20 sets",
+            LiveNotificationContentCalculator.formatActiveWorkoutSubtitle(
+                exerciseName = "Lying Leg Curl (Machine)",
+                completedWorkingSets = 5,
+                totalWorkingSets = 20
+            )
         )
         assertEquals(
-            emptyList<Long>(),
-            LiveNotificationContentCalculator.computePhaseRepushScheduleMs(8_000L, 90_000L, isPaused = false)
+            "Face Pull · 12/19 sets",
+            LiveNotificationContentCalculator.formatActiveWorkoutSubtitle(
+                exerciseName = "Face Pull (Cable)",
+                completedWorkingSets = 12,
+                totalWorkingSets = 19
+            )
         )
-        assertNull(
-            LiveNotificationContentCalculator.nextRestPhaseTransitionDelayMs(50_000L, 90_000L, isPaused = true)
+        assertEquals(
+            "Lateral Raise · 6/24 sets",
+            LiveNotificationContentCalculator.formatActiveWorkoutSubtitle(
+                exerciseName = "Lateral Raise (Dumbbell)",
+                completedWorkingSets = 6,
+                totalWorkingSets = 24
+            )
         )
-        assertNull(
-            LiveNotificationContentCalculator.nextRestPhaseTransitionDelayMs(0L, 90_000L, isPaused = false)
+        assertEquals(
+            "Smith Machine RDL · 4/20 sets",
+            LiveNotificationContentCalculator.formatActiveWorkoutSubtitle(
+                exerciseName = "Smith Machine RDL (Alt: DB RDL)",
+                completedWorkingSets = 4,
+                totalWorkingSets = 20
+            )
+        )
+
+        // Long exercise name truncates cleanly within 19 chars so "· X/Y sets" never wraps onto line 2
+        val longSub = LiveNotificationContentCalculator.formatActiveWorkoutSubtitle(
+            exerciseName = "Incline Converging Chest Press (Machine)",
+            completedWorkingSets = 7,
+            totalWorkingSets = 18
+        )
+        assertTrue(longSub.endsWith("… · 7/18 sets"))
+        assertTrue(longSub.substringBefore(" · ").length <= LiveNotificationContentCalculator.MAX_SUBTITLE_EXERCISE_CHARS)
+        assertFalse(longSub.contains("Machine"))
+
+        // Null / blank exercise falls back cleanly to sets count or "Live Workout"
+        assertEquals(
+            "Live · 18/18 sets",
+            LiveNotificationContentCalculator.formatActiveWorkoutSubtitle(
+                exerciseName = null,
+                completedWorkingSets = 18,
+                totalWorkingSets = 18
+            )
+        )
+        assertEquals(
+            "Live Workout",
+            LiveNotificationContentCalculator.formatActiveWorkoutSubtitle(
+                exerciseName = "   ",
+                completedWorkingSets = 0,
+                totalWorkingSets = 0
+            )
+        )
+
+        // Exercise with 0 total sets shows just the cleaned base name
+        assertEquals(
+            "Hack Squat",
+            LiveNotificationContentCalculator.formatActiveWorkoutSubtitle(
+                exerciseName = "Hack Squat (Machine)",
+                completedWorkingSets = 0,
+                totalWorkingSets = 0
+            )
         )
     }
 
@@ -306,7 +374,7 @@ class LiveNotificationContentCalculatorTest {
         assertEquals(LiveNotificationIcon.WORKOUT_DUMBBELL, spec.icon)
         assertEquals(LiveNotificationContentCalculator.COLOR_ACTIVE_WORKOUT_BLUE, spec.accentColorArgb)
         assertEquals("Wednesday · Legs A", spec.title)
-        assertEquals("Live · 9/18 sets", spec.subText)
+        assertEquals("Hack Squat · 9/18 sets", spec.subText)
         assertEquals("Next: Hack Squat (Set 2/3)", spec.contentText)
         assertEquals(500, spec.progressValue)
         assertTrue(spec.usesChronometer)
@@ -317,6 +385,8 @@ class LiveNotificationContentCalculatorTest {
         assertEquals(3, spec.dayOfWeek)
         assertEquals(301L, spec.nextExerciseId)
         assertEquals(150, spec.defaultRestSeconds)
+        assertEquals(9, spec.completedWorkingSets)
+        assertEquals(18, spec.totalWorkingSets)
         assertEquals(listOf(LiveNotificationAction.START_REST, LiveNotificationAction.OPEN), spec.actions)
         assertFalse(spec.colorized)
     }
@@ -551,7 +621,9 @@ class LiveNotificationContentCalculatorTest {
         )!!
         assertEquals(NotificationCompat.VISIBILITY_PRIVATE, workoutSpec.visibility)
         assertEquals("Workout Active", workoutSpec.publicRedactedTitle)
+        assertEquals("Live Session", workoutSpec.publicRedactedSubText)
         assertFalse(workoutSpec.publicRedactedTitle.contains("Push"))
+        assertFalse(workoutSpec.publicRedactedSubText.contains("Incline"))
         assertFalse(workoutSpec.publicRedactedContentText.contains("Incline"))
 
         val restSpec = LiveNotificationContentCalculator.compute(

@@ -1,6 +1,5 @@
 package com.martin.fitness.ui.theme
 
-import android.app.Activity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.LocalContentColor
@@ -9,11 +8,8 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalView
-import androidx.core.view.WindowCompat
 import dev.irisui.core.IrisColors
 import dev.irisui.core.IrisTypography
 import dev.irisui.core.irisDarkColors
@@ -83,7 +79,7 @@ private val ColorOsLightScheme = lightColorScheme(
     surface = Color(0xFFF6F6F6),
     onSurface = Color(0xFF191919),
     surfaceVariant = Color(0xFFFFFFFF),
-    onSurfaceVariant = Color(0xFF8A8A8E),
+    onSurfaceVariant = Color(0xFF5E5E63),
     surfaceContainerLowest = Color(0xFFFFFFFF),
     surfaceContainerLow = Color(0xFFFAFAFA),
     surfaceContainer = Color(0xFFFFFFFF),
@@ -119,28 +115,18 @@ fun MartinTheme(
         DarkMode.LIGHT -> false
     }
 
-    val baseScheme = if (isDark) ColorOsDarkScheme else ColorOsLightScheme
-    val colorScheme = if (isDark && settings.amoledBlack) {
-        baseScheme.withAmoledOverride()
-    } else {
-        baseScheme
+    val colorScheme = remember(isDark, settings.amoledBlack) {
+        val baseScheme = if (isDark) ColorOsDarkScheme else ColorOsLightScheme
+        if (isDark && settings.amoledBlack) baseScheme.withAmoledOverride() else baseScheme
     }
 
     val styleTokens = remember { AppStyleTokens() }
-    val semanticColors = semanticColorsFor(isDark = isDark)
-    val irisColors = irisColorsFor(isDark = isDark, amoledBlack = settings.amoledBlack)
+    val semanticColors = remember(isDark) { semanticColorsFor(isDark = isDark) }
+    val irisColors = remember(isDark, settings.amoledBlack) {
+        irisColorsFor(isDark = isDark, amoledBlack = settings.amoledBlack)
+    }
     val oppoTypography = remember { martinTypographyFor(OppoSansFontFamily) }
     val irisTypography = remember { IrisTypography().withFontFamily(OppoSansFontFamily) }
-
-    val view = LocalView.current
-    if (!view.isInEditMode) {
-        SideEffect {
-            val window = (view.context as? Activity)?.window ?: return@SideEffect
-            val insetsController = WindowCompat.getInsetsController(window, view)
-            insetsController.isAppearanceLightStatusBars = !isDark
-            insetsController.isAppearanceLightNavigationBars = !isDark
-        }
-    }
 
     CompositionLocalProvider(
         LocalAppStyle provides styleTokens,
